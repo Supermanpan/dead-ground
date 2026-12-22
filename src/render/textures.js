@@ -25,39 +25,69 @@ export function speckle(g,w,h,n,cols,smin,smax){
   g.globalAlpha = 1;
 }
 export function facadeTex(base, brick, litChance){
-  return canvasTex(512,512,function(g,w,h){
+  return canvasTex(1024,1024,function(g,w,h){
     g.fillStyle = base; g.fillRect(0,0,w,h);
     if (brick){
-      g.strokeStyle = "rgba(0,0,0,.28)"; g.lineWidth = 2;
-      for (var y=0;y<h;y+=16){ g.beginPath(); g.moveTo(0,y); g.lineTo(w,y); g.stroke();
-        for (var x=((y/16)%2)*24;x<w;x+=48){ g.beginPath(); g.moveTo(x,y); g.lineTo(x,y+16); g.stroke(); } }
-      speckle(g,w,h,1600,["rgba(0,0,0,.5)","rgba(255,220,190,.35)"],2,7);
-    } else {
-      speckle(g,w,h,2200,["rgba(0,0,0,.45)","rgba(255,255,255,.28)"],2,6);
-      for (var s=0;s<12;s++){ g.fillStyle="rgba(18,18,16,"+rand(0.12,0.34)+")";
-        g.fillRect(rand(0,w),0,rand(6,30),h); }
+      for (var y=0;y<h;y+=20) for (var x=((y/20)%2)*-24;x<w;x+=48){
+        g.fillStyle=choice(["rgba(0,0,0,.22)","rgba(0,0,0,.08)","rgba(255,200,160,.10)","rgba(120,40,20,.18)"]);
+        g.fillRect(x+1,y+1,46,18);
+        g.fillStyle="rgba(190,180,165,.22)"; g.fillRect(x,y,48,1.5); g.fillRect(x,y,1.5,20);
+      }
     }
-    /* windows */
+    speckle(g,w,h,9000,["rgba(0,0,0,.45)","rgba(255,235,215,.22)"],1,4);
+    soft(g,w,h,60,["rgba(0,0,0,.35)","rgba(60,50,35,.25)"],20,110);
+    for (var s=0;s<30;s++){                                  /* rain streaks */
+      var sx=rand(0,w), sy=rand(0,h*0.7), sh=rand(60,320);
+      var st=g.createLinearGradient(0,sy,0,sy+sh);
+      st.addColorStop(0,"rgba(8,8,6,.45)"); st.addColorStop(1,"rgba(8,8,6,0)");
+      g.fillStyle=st; g.fillRect(sx,sy,rand(4,22),sh);
+    }
     var cols=6, rows=7, ww=w/cols, hh=h/rows;
+    for (var f=0;f<rows;f++){ g.fillStyle="rgba(0,0,0,.35)"; g.fillRect(0,f*hh,w,5);
+      g.fillStyle="rgba(210,200,185,.18)"; g.fillRect(0,f*hh+5,w,4); }
     for (var cx=0;cx<cols;cx++) for (var ry=0;ry<rows;ry++){
-      var x=cx*ww+ww*0.24, y2=ry*hh+hh*0.2, wid=ww*0.52, hei=hh*0.56;
-      g.fillStyle="rgba(0,0,0,.6)"; g.fillRect(x-3,y2-3,wid+6,hei+6);
+      var x=cx*ww+ww*0.24, y2=ry*hh+hh*0.2, wid=ww*0.52, hei=hh*0.58;
+      g.fillStyle="rgba(0,0,0,.75)"; g.fillRect(x-8,y2-10,wid+16,hei+18);
+      g.fillStyle="#6d675c"; g.fillRect(x-5,y2-5,wid+10,hei+10);
       var r=Math.random();
-      if (r<litChance){ g.fillStyle=choice(["#ffb45e","#ffd28a","#ff9a3d"]);
-        g.globalAlpha=rand(0.55,1); g.fillRect(x,y2,wid,hei); g.globalAlpha=1; }
-      else if (r<litChance+0.18){ g.fillStyle="#0a0c0e"; g.fillRect(x,y2,wid,hei);
-        g.strokeStyle="rgba(190,205,220,.5)"; g.lineWidth=1.4;
-        g.beginPath(); g.moveTo(x,y2); g.lineTo(x+wid*rand(.3,.8),y2+hei);
-        g.moveTo(x+wid,y2+hei*0.3); g.lineTo(x+wid*0.3,y2+hei); g.stroke(); }
-      else { var gr=g.createLinearGradient(x,y2,x,y2+hei);
-        gr.addColorStop(0,"#232d38"); gr.addColorStop(1,"#10151c");
-        g.fillStyle=gr; g.fillRect(x,y2,wid,hei); }
-      g.fillStyle="rgba(0,0,0,.55)"; g.fillRect(x+wid/2-1.5,y2,3,hei);
+      var gr=g.createLinearGradient(x,y2,x+wid,y2+hei);
+      if (r<litChance){ gr.addColorStop(0,"#ffd28a"); gr.addColorStop(1,"#b9641f"); }
+      else { gr.addColorStop(0,"#2a3644"); gr.addColorStop(0.5,"#151c25"); gr.addColorStop(1,"#0a0d12"); }
+      g.fillStyle=gr; g.fillRect(x,y2,wid,hei);
+      if (r<litChance){ g.fillStyle="rgba(40,18,6,.5)"; g.fillRect(x,y2,wid*rand(0.15,0.45),hei); }
+      else if (r>0.8){ g.fillStyle="#050607"; g.beginPath(); g.moveTo(x+wid*0.2,y2+hei);
+        g.lineTo(x+wid*rand(0.3,0.5),y2+hei*rand(0.2,0.6)); g.lineTo(x+wid*rand(0.6,0.9),y2+hei*rand(0.3,0.8));
+        g.lineTo(x+wid,y2+hei); g.fill(); }
+      else if (r>0.68){ g.fillStyle="#4a3520"; g.save(); g.translate(x+wid/2,y2+hei/2);
+        for (var pl=-1;pl<=1;pl++){ g.rotate(rand(-0.12,0.12)); g.fillRect(-wid/2-6,pl*hei*0.3-9,wid+12,18); }
+        g.restore(); }
+      g.fillStyle="#524d44"; g.fillRect(x+wid/2-3,y2,6,hei); g.fillRect(x,y2+hei*0.42,wid,5);
+      g.fillStyle="#8a8375"; g.fillRect(x-10,y2+hei+5,wid+20,8);
+      g.fillStyle="rgba(0,0,0,.5)"; g.fillRect(x-10,y2+hei+13,wid+20,6);
     }
     var gr2=g.createLinearGradient(0,h*0.72,0,h);
-    gr2.addColorStop(0,"rgba(0,0,0,0)"); gr2.addColorStop(1,"rgba(0,0,0,.62)");
+    gr2.addColorStop(0,"rgba(0,0,0,0)"); gr2.addColorStop(1,"rgba(0,0,0,.68)");
     g.fillStyle=gr2; g.fillRect(0,0,w,h);
   },1,1);
+}
+/* soft round blotches: stains, grime, damp */
+export function soft(g,w,h,n,cols,rmin,rmax){
+  for (var i=0;i<n;i++){
+    var x=rand(0,w), y=rand(0,h), r=rand(rmin,rmax);
+    var gr=g.createRadialGradient(x,y,0,x,y,r);
+    gr.addColorStop(0,choice(cols)); gr.addColorStop(1,"rgba(0,0,0,0)");
+    g.fillStyle=gr; g.fillRect(x-r,y-r,r*2,r*2);
+  }
+}
+export function crack(g,x,y,a,steps,width){
+  g.strokeStyle="rgba(6,6,7,.8)";
+  for (var j=0;j<steps;j++){
+    a+=rand(-0.7,0.7);
+    var nx=x+Math.cos(a)*rand(10,30), ny=y+Math.sin(a)*rand(10,30);
+    g.lineWidth=width*(1-j/steps*0.7); g.beginPath(); g.moveTo(x,y); g.lineTo(nx,ny); g.stroke();
+    if (width>1.2&&Math.random()<0.18) crack(g,nx,ny,a+choice([-1.2,1.2]),Math.ceil(steps/3),width*0.5);
+    x=nx; y=ny;
+  }
 }
 export function glowSprite(color, size, opacity){
   var c=document.createElement("canvas"); c.width=c.height=128;
@@ -75,20 +105,19 @@ export function glowSprite(color, size, opacity){
 
 /** Runs this module's start-up statements. Called once, in order, by main.js. */
 export function initRenderTextures() {
-texAsphalt = canvasTex(512,512,function(g,w,h){
-  g.fillStyle = "#2b2c2e"; g.fillRect(0,0,w,h);
-  speckle(g,w,h,5200,["#1e1f21","#36383b","#414347","#26272a","#4a4c4a"],1,4);
-  for (var i=0;i<26;i++){ /* stains + cracks */
-    g.strokeStyle = "rgba(12,12,13,"+rand(0.25,0.6)+")"; g.lineWidth = rand(1,2.4);
-    g.beginPath(); var x=rand(0,w), y=rand(0,h); g.moveTo(x,y);
-    for (var j=0;j<5;j++){ x+=rand(-46,46); y+=rand(-46,46); g.lineTo(x,y); } g.stroke();
+texAsphalt = canvasTex(1024,1024,function(g,w,h){
+  g.fillStyle = "#303133"; g.fillRect(0,0,w,h);
+  soft(g,w,h,70,["rgba(12,12,14,.5)","rgba(70,70,68,.28)","rgba(52,44,34,.3)"],30,150);
+  speckle(g,w,h,42000,["#151618","#3e4043","#55575a","#222325","#6a6a64","#4b453c"],1,3.4);
+  for (var p=0;p<7;p++){                                   /* repair patches */
+    var px=rand(40,w-200), py=rand(40,h-160), pw=rand(60,190), ph=rand(40,120);
+    g.fillStyle="rgba(16,16,18,.55)"; g.fillRect(px,py,pw,ph);
+    g.strokeStyle="rgba(5,5,6,.8)"; g.lineWidth=2.5; g.strokeRect(px,py,pw,ph);
   }
-  for (var k=0;k<9;k++){
-    var gr=g.createRadialGradient(rand(0,w),rand(0,h),4,rand(0,w),rand(0,h),rand(40,120));
-    gr.addColorStop(0,"rgba(10,10,11,.5)"); gr.addColorStop(1,"rgba(10,10,11,0)");
-    g.fillStyle=gr; g.fillRect(0,0,w,h);
-  }
-}, 16, 16);
+  for (var i=0;i<34;i++) crack(g,rand(0,w),rand(0,h),rand(0,6.3),rand(3,11),rand(1,2.8));
+  soft(g,w,h,18,["rgba(4,4,5,.65)"],8,40);                  /* oil */
+}, 15, 15);
+texAsphalt.anisotropy=8;
 texConcrete = canvasTex(256,256,function(g,w,h){
   g.fillStyle = "#7d7f7c"; g.fillRect(0,0,w,h);
   speckle(g,w,h,2400,["#6a6c69","#8d8f8a","#5c5e5b","#989a94"],1,4);

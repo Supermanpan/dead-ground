@@ -56,7 +56,18 @@ export function makeSign(text,x,y,z,ry,color,w){
 }
 export function wallBox(x,z,w,d,h,mat,y0){
   y0=y0||0;
-  var m=mesh(box(w,h,d),mat||MAT.darkConc,x,y0+h/2,z);
+  /* own geometry with UVs in metres, so long walls do not stretch the texture */
+  var geo=new THREE.BoxGeometry(w,h,d), uv=geo.attributes.uv;
+  var faces=[[d,h],[d,h],[w,d],[w,d],[w,h],[w,h]];
+  for (var i=0;i<uv.count;i++){
+    var f=faces[Math.floor(i/4)];
+    uv.setXY(i,uv.getX(i)*f[0]/6,uv.getY(i)*f[1]/6);
+  }
+  var wm=mat||MAT.darkConc;
+  if (wm.map&&!wm.emissiveMap){   /* lift walls facing away from the moon out of pure black */
+    wm.emissive.setHex(0x262b34); wm.emissiveMap=wm.map; wm.needsUpdate=true;
+  }
+  var m=mesh(geo,wm,x,y0+h/2,z);
   addObstacle(x,z,w/2,d/2,y0+h,y0);
   return m;
 }

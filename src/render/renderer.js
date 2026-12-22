@@ -57,9 +57,9 @@ amb = new THREE.AmbientLight(0x333d4f, 0.78); scene.add(amb);
 
 /* shared materials / geometries */
 MAT = {
-  asphalt: new THREE.MeshStandardMaterial({map:texAsphalt, roughness:0.96, metalness:0}),
-  concrete:new THREE.MeshStandardMaterial({map:texConcrete, roughness:0.92, metalness:0}),
-  darkConc:new THREE.MeshStandardMaterial({map:texConcrete, color:0x8a8d88, roughness:0.95}),
+  asphalt: new THREE.MeshStandardMaterial({map:texAsphalt, bumpMap:texAsphalt, bumpScale:2.2, roughness:0.86, metalness:0.04}),
+  concrete:new THREE.MeshStandardMaterial({map:texConcrete, bumpMap:texConcrete, bumpScale:1.6, roughness:0.92, metalness:0}),
+  darkConc:new THREE.MeshStandardMaterial({map:texConcrete, bumpMap:texConcrete, bumpScale:2, color:0xc4c6c0, roughness:0.95, emissive:0x262b34, emissiveMap:texConcrete}),
   rust:    new THREE.MeshStandardMaterial({map:texRust, roughness:0.85, metalness:0.35}),
   steel:   new THREE.MeshStandardMaterial({color:0x3c4148, roughness:0.42, metalness:0.85}),
   blackMetal:new THREE.MeshStandardMaterial({color:0x1b1d20, roughness:0.48, metalness:0.8}),

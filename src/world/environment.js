@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { choice, lerp, rand } from "../core/utils";
-import { facadeTex, glowSprite } from "../render/textures.js";
+import { canvasTex, facadeTex, glowSprite, soft } from "../render/textures.js";
 import { MAT, addObstacle, box, cyl, mesh, scene } from "../render/renderer.js";
 
 export var ARENA;
@@ -45,7 +45,7 @@ ARENA = 88;
   function facadeMat(base,brick,lit){
     var t=facadeTex(base,brick,lit);
     return new THREE.MeshStandardMaterial({map:t,emissive:0xffffff,emissiveMap:t,
-      emissiveIntensity:0.34,roughness:0.94});
+      emissiveIntensity:0.3,roughness:0.94,bumpMap:t,bumpScale:2.5});
   }
   var facades = [
     facadeMat("#5a463c",true,0.12), facadeMat("#686862",false,0.16),
@@ -91,17 +91,56 @@ ARENA = 88;
     var sil=new THREE.Mesh(box(rand(14,26),bh,14), silMat);
     sil.position.set(Math.cos(a)*r,bh/2,Math.sin(a)*r); scene.add(sil);
   }
-  /* stars + moon sprite */
-  var starGeo=new THREE.BufferGeometry(), sp=[];
-  for (var st=0;st<700;st++){
-    var sa=rand(0,Math.PI*2), se=rand(0.18,1.4), sr=260;
-    sp.push(Math.cos(sa)*Math.cos(se)*sr, Math.sin(se)*sr, Math.sin(sa)*Math.cos(se)*sr);
-  }
-  starGeo.setAttribute("position", new THREE.Float32BufferAttribute(sp,3));
-  scene.add(new THREE.Points(starGeo, new THREE.PointsMaterial({
-    color:0xbcccdf,size:1.15,sizeAttenuation:false,transparent:true,opacity:0.75,fog:false})));
-  var moonSpr=glowSprite("rgba(190,210,240,.85)",34,0.95);
+  /* night sky: horizon glow from the burning city, clouds, stars, moon */
+  var sky=canvasTex(2048,1024,function(g,w,h){
+    var gr=g.createLinearGradient(0,0,0,h);
+    gr.addColorStop(0,"#03050b"); gr.addColorStop(0.3,"#0a101d"); gr.addColorStop(0.44,"#1a2233");
+    gr.addColorStop(0.5,"#3a2a2a"); gr.addColorStop(0.55,"#0c1017"); gr.addColorStop(1,"#0c1017");
+    g.fillStyle=gr; g.fillRect(0,0,w,h);
+    for (var st=0;st<1400;st++){ g.fillStyle="rgba(215,228,255,"+rand(0.15,0.9)+")";
+      var s=Math.random()<0.04?2.2:1.1; g.fillRect(rand(0,w),Math.pow(Math.random(),1.5)*h*0.42,s,s); }
+    for (var c=0;c<170;c++){
+      var x=rand(0,w), y=rand(h*0.18,h*0.47), r=rand(30,130);
+      g.save(); g.translate(x,y); g.scale(2.6,0.55);
+      var cl=g.createRadialGradient(0,0,0,0,0,r);
+      cl.addColorStop(0,choice(["rgba(70,82,108,.22)","rgba(20,24,34,.4)","rgba(92,66,62,.16)"])); cl.addColorStop(1,"rgba(0,0,0,0)");
+      g.fillStyle=cl; g.fillRect(-r,-r,r*2,r*2); g.restore();
+    }
+  });
+  sky.mapping=THREE.EquirectangularReflectionMapping;
+  scene.background=sky;
+  var moonSpr=glowSprite("rgba(190,210,240,.55)",46,0.8);
   moonSpr.position.set(-150,175,-120); moonSpr.material.fog=false; scene.add(moonSpr);
+  var moonDisc=new THREE.Mesh(new THREE.SphereGeometry(7,32,20), new THREE.MeshBasicMaterial({fog:false,
+    map:canvasTex(512,256,function(g,w,h){ g.fillStyle="#e4ebf5"; g.fillRect(0,0,w,h);
+      soft(g,w,h,90,["rgba(120,130,150,.5)","rgba(150,158,175,.45)"],5,40); })}));
+  moonDisc.position.set(-147,171.5,-117.6); scene.add(moonDisc);
+
+  /* lamp light pooling on the road, and street litter */
+  var paper=new THREE.InstancedMesh(new THREE.PlaneGeometry(0.34,0.24),
+    new THREE.MeshStandardMaterial({color:0x8d8a7c,roughness:1,side:THREE.DoubleSide}),420);
+  var weed=new THREE.InstancedMesh(new THREE.ConeGeometry(0.025,0.34,4),
+    new THREE.MeshStandardMaterial({color:0x4e5a30,roughness:1}),2400);
+  var m4=new THREE.Matrix4(), q=new THREE.Quaternion(), e=new THREE.Euler(),
+    v=new THREE.Vector3(), sc=new THREE.Vector3(), col=new THREE.Color();
+  for (var n=0;n<420;n++){
+    e.set(-Math.PI/2+rand(-0.15,0.15),0,rand(0,6.3)); q.setFromEuler(e);
+    v.set(rand(-84,84),0.03,rand(-84,84)); sc.setScalar(rand(0.3,1.2));
+    paper.setMatrixAt(n,m4.compose(v,q,sc));
+    paper.setColorAt(n,col.setHSL(rand(0.05,0.16),rand(0.05,0.35),rand(0.3,0.75)));
+  }
+  var cx=0, cz=0;
+  for (var k=0;k<2400;k++){
+    if (k%12===0){
+      var edge=choice([-47.2,-41.8,41.8,47.2,-84,84]), along=rand(-84,84);
+      if (Math.random()<0.5){ cx=edge; cz=along; } else { cx=along; cz=edge; }
+      if (Math.random()<0.35){ cx=rand(-84,84); cz=rand(-84,84); }
+    }
+    e.set(rand(-0.5,0.5),rand(0,6.3),rand(-0.5,0.5)); q.setFromEuler(e);
+    v.set(cx+rand(-0.3,0.3),0.12,cz+rand(-0.3,0.3)); sc.set(1,rand(0.4,1.4),1);
+    weed.setMatrixAt(k,m4.compose(v,q,sc));
+  }
+  paper.receiveShadow=true; weed.receiveShadow=true; scene.add(paper); scene.add(weed);
 
   /* sidewalks */
   [[0,-44.5,96,5],[0,44.5,96,5],[-44.5,0,5,96],[44.5,0,5,96]].forEach(function(s){
@@ -111,6 +150,11 @@ ARENA = 88;
 
   /* streetlights */
   window.__lampLights=[];
+  var poolMat=new THREE.MeshBasicMaterial({transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,
+    map:canvasTex(128,128,function(g){
+      var gr=g.createRadialGradient(64,64,4,64,64,63);
+      gr.addColorStop(0,"rgba(255,170,80,.22)"); gr.addColorStop(0.6,"rgba(255,140,60,.07)"); gr.addColorStop(1,"rgba(0,0,0,0)");
+      g.fillStyle=gr; g.fillRect(0,0,128,128); })});
   var lampPos=[[-16,-16],[16,-16],[-16,16],[16,16],[0,-30],[0,30],[-30,0],[30,0],[0,-47],[47,0],[0,47],[-47,0],[64,-64],[-64,64]];
   lampPos.forEach(function(p,i){
     var g=new THREE.Group(); g.position.set(p[0],0,p[1]); scene.add(g);
@@ -125,6 +169,8 @@ ARENA = 88;
     bulb.castShadow=false;
     var glow=glowSprite("rgba(255,166,77,.8)",5.2,0.5);
     glow.position.set(2.05,6.3,0); g.add(glow);
+    var pool=new THREE.Mesh(new THREE.PlaneGeometry(9,9), poolMat);
+    pool.rotation.x=-Math.PI/2; pool.position.set(2.05,0.05+i*0.0004,0); g.add(pool);
     if (i%2===0){
       var pl=new THREE.PointLight(0xffa64d, 55, 30, 1.9);
       pl.position.set(p[0]+Math.cos(toward)*2.05, 6.2, p[1]+Math.sin(toward)*2.05);

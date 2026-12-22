@@ -1,50 +1,78 @@
 import * as THREE from "three";
 import { rand } from "../core/utils";
-import { glowSprite } from "../render/textures.js";
+import { glowSprite, texRust } from "../render/textures.js";
 import { MAT, addObstacle, box, cyl, mesh, scene, sph } from "../render/renderer.js";
 
 export var barrels, fireBarrels;
  /* ambient burning barrels */
+/* A side view ([x,y] points) extruded across the width. Four-value points are curves [x,y,ctrlX,ctrlY]. */
+function sideShape(points,width,bevel,mat,parent){
+  var shape=new THREE.Shape();
+  points.forEach(function(p,i){
+    if (i===0) shape.moveTo(p[0],p[1]);
+    else if (p.length===4) shape.quadraticCurveTo(p[2],p[3],p[0],p[1]);
+    else shape.lineTo(p[0],p[1]);
+  });
+  var geo=new THREE.ExtrudeGeometry(shape,{depth:width-bevel*2,bevelThickness:bevel,bevelSize:bevel,
+    bevelOffset:-bevel,bevelSegments:3,curveSegments:14});
+  geo.translate(0,0,-(width-bevel*2)/2);
+  return mesh(geo,mat,0,0,0,parent);
+}
 export function makeCar(x,z,ry,color,burnt,y){
   var g=new THREE.Group(); g.position.set(x,y||0,z); g.rotation.y=ry; scene.add(g);
-  var paint=new THREE.MeshStandardMaterial({color:burnt?0x24211e:color,roughness:burnt?0.95:0.38,metalness:burnt?0.1:0.55});
-  var body=mesh(box(4.4,0.62,1.85), paint, 0,0.62,0,g);
-  mesh(box(4.5,0.3,1.9), paint, 0,0.34,0,g);
-  var cabin=mesh(box(2.25,0.58,1.68), MAT.glass, -0.18,1.18,0,g);
-  mesh(box(2.35,0.09,1.74), paint, -0.18,1.5,0,g);
-  mesh(box(0.5,0.16,1.7), MAT.blackMetal, 2.28,0.42,0,g);   /* bumpers */
-  mesh(box(0.4,0.16,1.7), MAT.blackMetal, -2.28,0.42,0,g);
-  var lightMat=new THREE.MeshStandardMaterial({color:0xd8d4b8,emissive:0x55503a,emissiveIntensity:0.4,roughness:0.3});
-  [-0.62,0.62].forEach(function(zo){
-    mesh(box(0.08,0.2,0.44), burnt?MAT.blackMetal:lightMat, 2.24,0.68,zo,g);
-    mesh(box(0.08,0.16,0.4), new THREE.MeshStandardMaterial({color:0x6e1610,roughness:0.4}), -2.24,0.68,zo,g);
+  var paint=new THREE.MeshStandardMaterial(burnt
+    ?{map:texRust,color:0x55453a,roughness:0.95,metalness:0.2,bumpMap:texRust,bumpScale:3}
+    :{color:new THREE.Color(color).multiplyScalar(1.5),roughness:0.3,metalness:0.35});
+  /* body with wheel arches */
+  sideShape([[2.3,0.36],[2.34,0.66],[2.18,0.86,2.34,0.82],[1.05,0.98,1.6,0.96],[-1.55,1.02],[-2.22,0.94,-2.1,1.04],
+    [-2.3,0.42],[-1.93,0.3],[-1.45,0.82,-1.93,0.82],[-0.97,0.3,-0.97,0.82],[0.97,0.3],[1.45,0.82,0.97,0.82],[1.93,0.3,1.93,0.82]],
+    1.86,0.09,paint,g);
+  /* glasshouse and roof */
+  sideShape([[1.08,0.94],[0.42,1.48,0.66,1.42],[-0.85,1.51,-0.2,1.57],[-1.62,0.98,-1.4,1.42]],1.66,0.07,MAT.glass,g);
+  sideShape([[0.5,1.46],[0.36,1.54],[-0.85,1.56,-0.25,1.62],[-1.0,1.47]],1.69,0.04,paint,g);
+  [0.45,-0.35].forEach(function(px){ mesh(box(0.09,0.54,1.69), paint, px-0.12,1.23,0,g); });
+  mesh(box(0.34,0.22,1.8), MAT.blackMetal, 2.24,0.44,0,g);   /* bumpers */
+  mesh(box(0.3,0.22,1.8), MAT.blackMetal, -2.22,0.46,0,g);
+  mesh(box(0.06,0.16,0.8), MAT.blackMetal, 2.33,0.66,0,g);   /* grille */
+  var lightMat=new THREE.MeshStandardMaterial({color:0xf0ecd4,emissive:0x8a8060,emissiveIntensity:0.5,roughness:0.15,metalness:0.4});
+  var tail=new THREE.MeshStandardMaterial({color:0x8e1a10,emissive:0x3a0604,roughness:0.25});
+  [-0.68,0.68].forEach(function(zo){
+    mesh(box(0.07,0.15,0.34), burnt?MAT.blackMetal:lightMat, 2.31,0.7,zo,g);
+    mesh(box(0.07,0.14,0.34), burnt?MAT.blackMetal:tail, -2.29,0.78,zo,g);
+    mesh(box(0.12,0.1,0.2), paint, 0.92,1.07,zo*1.55,g);       /* mirrors */
   });
-  [[1.45,0.86],[1.45,-0.86],[-1.45,0.86],[-1.45,-0.86]].forEach(function(wp){
-    var w=mesh(cyl(0.36,0.36,0.26,16), MAT.tire, wp[0],0.36,wp[1],g);
-    w.rotation.x=Math.PI/2;
-    var hub=mesh(cyl(0.17,0.17,0.28,10), MAT.steel, wp[0],0.36,wp[1],g);
-    hub.rotation.x=Math.PI/2;
+  [[1.45,0.82],[1.45,-0.82],[-1.45,0.82],[-1.45,-0.82]].forEach(function(wp){
+    var w=mesh(new THREE.TorusGeometry(0.27,0.11,12,24), MAT.tire, wp[0],0.38,wp[1],g);
+    var rim=mesh(cyl(0.2,0.2,0.16,18), burnt?MAT.rust:MAT.steel, wp[0],0.38,wp[1],g);
+    rim.rotation.x=Math.PI/2;
+    mesh(cyl(0.06,0.06,0.22,10), MAT.blackMetal, wp[0],0.38,wp[1],g).rotation.x=Math.PI/2;
+    if (burnt) w.scale.y=0.86;
   });
-  if (Math.random()<0.6){ /* open door */
-    var door=mesh(box(1.05,0.85,0.07), paint, 0.55,0.78,1.25,g);
-    door.rotation.y=rand(0.7,1.2);
-  }
   if (burnt) g.rotation.z=rand(-0.03,0.03);
   var alongX=Math.abs(Math.cos(ry))>0.7;
   addObstacle(x,z, alongX?2.35:1.15, alongX?1.15:2.35, (y||0)+1.55, y||0);
   return g;
 }
 export function makeCrate(x,z,y,s,ry){
-  var c=mesh(box(s,s,s), Math.random()<0.5?MAT.wood:MAT.woodDark, x,y+s/2,z);
-  c.rotation.y=ry||0;
-  var e1=mesh(box(s*1.02,s*0.12,s*1.02), MAT.woodDark, x,y+s*0.5,z); e1.rotation.y=ry||0;
-  return c;
+  var g=new THREE.Group(); g.position.set(x,y+s/2,z); g.rotation.y=ry||0; scene.add(g);
+  mesh(box(s*0.94,s*0.94,s*0.94), MAT.woodDark, 0,0,0,g);
+  var t=s*0.1, h=s/2-t/2;
+  [-h,h].forEach(function(a){
+    [-h,h].forEach(function(b){
+      mesh(box(s,t,t), MAT.wood, 0,a,b,g); mesh(box(t,s,t), MAT.wood, a,0,b,g); mesh(box(t,t,s), MAT.wood, a,b,0,g);
+    });
+  });
+  [-1,1].forEach(function(f){
+    mesh(box(s*1.18,t*0.8,t*0.4), MAT.wood, 0,0,f*s*0.48,g).rotation.z=Math.PI/4*f;
+  });
+  return g;
 }
 export function makeBarrier(x,z,ry){
   var g=new THREE.Group(); g.position.set(x,0,z); g.rotation.y=ry; scene.add(g);
-  mesh(box(2.6,0.55,0.62), MAT.concrete, 0,0.28,0,g);
-  mesh(box(2.6,0.5,0.34), MAT.concrete, 0,0.78,0,g);
-  var stripe=mesh(box(2.62,0.16,0.64), MAT.cone, 0,0.5,0,g); stripe.castShadow=false;
+  /* Jersey barrier: the profile runs across the wall, so turn it a quarter. */
+  var inner=new THREE.Group(); inner.rotation.y=Math.PI/2; g.add(inner);
+  sideShape([[-0.36,0],[0.36,0],[0.36,0.1],[0.2,0.34],[0.12,1.02],[-0.12,1.02],[-0.2,0.34],[-0.36,0.1]],2.6,0.03,MAT.concrete,inner);
+  var stripe=mesh(box(2.62,0.14,0.32), MAT.cone, 0,0.66,0,g); stripe.castShadow=false;
   var alongX=Math.abs(Math.cos(ry))>0.7;
   addObstacle(x,z, alongX?1.35:0.45, alongX?0.45:1.35, 1.05);
 }
@@ -161,13 +189,18 @@ fireBarrels = [];
   /* dead trees */
   [[-36,30],[36,-30],[36,34],[-36,-34]].forEach(function(p){
     var g=new THREE.Group(); g.position.set(p[0],0,p[1]); scene.add(g);
-    var trunk=mesh(cyl(0.13,0.26,3.6,8), MAT.woodDark, 0,1.8,0,g);
-    trunk.rotation.z=rand(-0.08,0.08);
-    for (var br=0;br<6;br++){
-      var branch=mesh(cyl(0.02,0.07,rand(1.2,2.2),6), MAT.woodDark, 0,3.3,0,g);
-      branch.rotation.set(rand(-0.9,0.9),rand(0,6.3),rand(0.5,1.1));
-      branch.position.y=rand(2.7,3.6);
-    }
+    /* bare tree: each limb forks into thinner ones */
+    (function limbs(parent,len,r,depth){
+      var seg=mesh(cyl(r*0.62,r,len,depth>1?9:5), MAT.woodDark, 0,len/2,0,parent);
+      seg.castShadow=depth>1;
+      if (depth===0) return;
+      var forks=depth>2?3:2;
+      for (var f=0;f<forks;f++){
+        var joint=new THREE.Group(); joint.position.y=len*rand(0.62,1); parent.add(joint);
+        joint.rotation.set(0,f*Math.PI*2/forks+rand(-0.5,0.5),rand(0.35,0.95),"YXZ");
+        limbs(joint,len*rand(0.58,0.76),r*0.56,depth-1);
+      }
+    })(g,2.6,0.24,4);
     addObstacle(p[0],p[1],0.4,0.4,3.6);
   });
   /* perimeter wreck ring so arena edge reads as blocked */
