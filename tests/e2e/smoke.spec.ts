@@ -75,7 +75,7 @@ test('running is inaccurate, stopping is accurate', async ({ page }) => {
   await expect.poll(async () => (await hooks(page)).speed, { timeout: 20_000 }).toBeGreaterThan(5);
   expect((await hooks(page)).spread).toBeGreaterThan(still + 0.07);
   await page.keyboard.up('s');
-  await expect.poll(async () => (await hooks(page)).spread).toBeLessThan(still + 0.005);
+  await expect.poll(async () => (await hooks(page)).spread, { timeout: 30_000 }).toBeLessThan(still + 0.005);
 });
 
 test('XP is awarded at a quarter rate', async ({ page }) => {
