@@ -72,6 +72,7 @@ export function showPause(){
   if (NET.mode==="solo") S.paused=true; else NET.pauseOverlay=true;
   S.mouseDown=false; S.rmbHeld=false;
   $("paused").classList.remove("hidden");
+  delete $("exitbtn").dataset.armed; $("exitbtn").textContent="Exit to menu";
   $("pausehint").textContent="Click Resume to lock the mouse and keep playing. Esc pauses.";
   hideLockHint();
 }

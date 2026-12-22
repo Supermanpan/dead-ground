@@ -19,12 +19,12 @@ export function initUiMenu() {
   }
   var mb=$("menubtn");
   if (mb) mb.addEventListener("click",exitToMenu);
-  /* leaving mid-run throws the run away, so ask for a second click */
-  var xb=$("exitbtn"), armed=0;
+  /* leaving mid-run throws the run away, so ask for a second click;
+     opening the pause menu again (showPause) disarms it */
+  var xb=$("exitbtn");
   xb.addEventListener("click",function(){
-    if (Date.now()-armed<3000){ armed=0; xb.textContent="Exit to menu"; exitToMenu(); return; }
-    armed=Date.now(); xb.textContent="Click again to end run";
-    setTimeout(function(){ if (Date.now()-armed>=2900) xb.textContent="Exit to menu"; },3000);
+    if (xb.dataset.armed){ exitToMenu(); return; }
+    xb.dataset.armed="1"; xb.textContent="Click again to end run";
   });
   buildMetaUI();
 })();

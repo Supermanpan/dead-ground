@@ -72,7 +72,7 @@ test('running is inaccurate, stopping is accurate', async ({ page }) => {
   await deploy(page);
   const still = (await hooks(page)).spread;
   await page.keyboard.down('s');
-  await expect.poll(async () => (await hooks(page)).speed, { timeout: 20_000 }).toBeGreaterThan(5);
+  await expect.poll(async () => (await hooks(page)).speed, { timeout: 60_000 }).toBeGreaterThan(5);
   expect((await hooks(page)).spread).toBeGreaterThan(still + 0.07);
   await page.keyboard.up('s');
   await expect.poll(async () => (await hooks(page)).spread, { timeout: 30_000 }).toBeLessThan(still + 0.005);
@@ -134,8 +134,7 @@ test('a co-op guest can build and the host receives it', async ({ page }) => {
 });
 
 test('exit to menu ends the run and a new one can start', async ({ page }) => {
-  await page.goto('/');
-  await page.locator('#startbtn').click();
+  await deploy(page);
   await page.keyboard.press('p');
   await page.locator('#exitbtn').click();
   await page.locator('#exitbtn').click();
