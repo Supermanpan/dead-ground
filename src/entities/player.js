@@ -1,0 +1,160 @@
+import * as THREE from "three";
+import { S } from "../core/state.js";
+import { $, REDUCED, clamp, lerp, rand } from "../core/utils";
+import { sfx } from "../audio/gunSounds.js";
+import { camera } from "../render/renderer.js";
+import { groundHeightAt } from "../world/zones.js";
+import { fireArc } from "../render/particles.js";
+import { viewmodel } from "../render/guns.js";
+import { WEAPONS } from "../game/state.js";
+import { magSize } from "../game/upgrades.js";
+import { joyVec, keys, touchSprint } from "../input/input.js";
+import { collideCircle } from "../game/collision.js";
+import { damageZombie, tryFire } from "../combat/weapons.js";
+import { updateHUD, updateWeaponUI } from "../ui/hud.js";
+import { NET } from "../net/common.js";
+import { netGoDown } from "../net/players.js";
+import { gameOver } from "../game/flow.js";
+
+
+/* ============================== player ============================== */
+export function hurtPlayer(dmg,fromX,fromZ){
+  if (!S.G||S.G.over) return;
+  if (NET.mode!=="solo"&&(NET.downed||NET.dead)) return;
+  var absorbed=Math.min(S.player.armor,dmg*0.5);
+  S.player.armor-=absorbed;
+  dmg-=absorbed;
+  S.player.hp-=dmg;
+  S.player.hurtT=0.55;
+  if (!REDUCED) S.G.shake=Math.min(1,S.G.shake+0.34);
+  sfx.hurt();
+  if (fromX!==undefined){
+    var ang=Math.atan2(fromX-S.player.pos.x,fromZ-S.player.pos.z);
+    var rel=ang-(S.player.yaw+Math.PI);
+    var dd=$("dmgdir");
+    dd.style.transform="translate(-50%,-50%) rotate("+(-rel*180/Math.PI)+"deg)";
+    dd.style.opacity=1;
+    clearTimeout(dd._t);
+    dd._t=setTimeout(function(){ dd.style.opacity=0; },650);
+  }
+  updateHUD();
+  if (S.player.hp<=0){
+    S.player.hp=0;
+    if (NET.mode!=="solo") netGoDown();
+    else gameOver();
+  }
+}
+export function updatePlayer(dt){
+  var st=S.G.stats;
+  var crouch=keys["control"]||keys["c"];
+  var fwd=0,str=0;
+  if (keys["w"]) fwd+=1;
+  if (keys["s"]) fwd-=1;
+  if (keys["a"]) str-=1;
+  if (keys["d"]) str+=1; /* arrows turn the camera (updateFallbackLook) */
+  if (joyVec.active){ str=joyVec.x; fwd=-joyVec.y; }
+  /* Shift = sprint (replaces walk): fast, generous, no stamina.
+     Sprinting widens spread and blocks ADS (see currentSpread/updatePlayer). */
+  var wantSprint=(keys["shift"]||touchSprint)&&!crouch&&fwd>0.1&&!NET.downed;
+  S.G.sprinting=!!wantSprint;
+  var maxSpeed=(crouch?2.3:(S.G.sprinting?7.7:5.35))*st.speedMul*(S.G.adrenalineT>0?1.22:1)*(S.G.overdriveT>0?1.18:1);
+  if (NET.downed) maxSpeed=1.15;
+  if (S.G.ads>0.5) maxSpeed*=0.55;
+  var sin=Math.sin(S.player.yaw), cos=Math.cos(S.player.yaw);
+  var wishX=(-sin*fwd+cos*str), wishZ=(-cos*fwd-sin*str);
+  var wl=Math.hypot(wishX,wishZ);
+  if (wl>1){ wishX/=wl; wishZ/=wl; }
+  var accel=S.player.grounded?42:7;
+  S.player.vel.x+=wishX*accel*dt;
+  S.player.vel.z+=wishZ*accel*dt;
+  var friction=S.player.grounded?Math.pow(0.0001,dt):Math.pow(0.55,dt);
+  if (wl<0.05&&S.player.grounded){ S.player.vel.x*=friction; S.player.vel.z*=friction; }
+  var spd=Math.hypot(S.player.vel.x,S.player.vel.z);
+  if (spd>maxSpeed&&S.player.grounded){
+    S.player.vel.x*=maxSpeed/spd; S.player.vel.z*=maxSpeed/spd; spd=maxSpeed;
+  }
+  S.player.pos.x+=S.player.vel.x*dt;
+  S.player.pos.z+=S.player.vel.z*dt;
+  collideCircle(S.player.pos,S.player.radius,S.player.pos.y);
+  /* jump / gravity / ramps & decks */
+  var floorY=groundHeightAt(S.player.pos.x,S.player.pos.z,S.player.pos.y);
+  if (keys[" "]&&S.player.grounded&&!crouch&&!NET.downed){
+    S.player.vy=5.1; S.player.grounded=false;
+  }
+  if (S.player.grounded){
+    if (floorY<S.player.pos.y-0.75){ S.player.grounded=false; S.player.vy=0; }
+    else S.player.pos.y=floorY;
+  }
+  if (!S.player.grounded){
+    S.player.vy-=14.5*dt;
+    S.player.pos.y+=S.player.vy*dt;
+    floorY=groundHeightAt(S.player.pos.x,S.player.pos.z,S.player.pos.y);
+    if (S.player.pos.y<=floorY){
+      S.player.pos.y=floorY; S.player.grounded=true;
+      S.player.landDip=REDUCED?0:clamp(-S.player.vy*0.016,0.05,0.16);
+      S.player.vy=0; sfx.land();
+    }
+  }
+  /* eye height, bob, footsteps */
+  var targetEye=NET.dead?0.45:(NET.downed?0.62:(crouch?1.08:1.62));
+  S.player.eyeH=lerp(S.player.eyeH,targetEye,dt*11);
+  if (spd>0.6&&S.player.grounded){
+    S.player.bobT+=dt*spd*1.55;
+    S.player.stepT-=dt*spd;
+    if (S.player.stepT<=0){ S.player.stepT=S.G.sprinting?3.4:2.5; sfx.step(spd>4); }
+  }
+  S.player.landDip=lerp(S.player.landDip,0,dt*9);
+  S.player.hurtT=Math.max(0,S.player.hurtT-dt);
+  /* regen + adrenaline */
+  if (st.regen>0&&!NET.downed&&!NET.dead) S.player.hp=Math.min(S.player.maxhp,S.player.hp+st.regen*dt);
+  S.G.adrenalineT=Math.max(0,S.G.adrenalineT-dt);
+  /* ADS */
+  var wantAds=(S.rmbHeld||S.touchAds)&&S.G.reloadT<=0&&S.G.switchT<=0&&!S.G.sprinting;
+  S.G.ads=clamp(S.G.ads+(wantAds?dt*7:-dt*8),0,1);
+  var w=WEAPONS[S.G.weapon];
+  var targetFov=lerp(S.baseFov+(S.G.sprinting?6:0),w.adsFov,S.G.ads*S.G.ads*(3-2*S.G.ads));
+  if (Math.abs(camera.fov-targetFov)>0.05){
+    camera.fov=targetFov; camera.updateProjectionMatrix();
+  }
+  var scoped=w.scope&&S.G.ads>0.82;
+  $("scope").style.display=scoped?"block":"none";
+  $("cross").style.visibility=scoped?"hidden":"visible";
+  viewmodel.visible=!scoped;
+  /* reload / switch timers */
+  if (S.G.reloadT>0){
+    S.G.reloadT-=dt;
+    if (S.G.reloadT<=0){
+      var i=S.G.weapon, need=magSize(i)-S.G.ammo[i];
+      var take=Math.min(need,S.G.reserve[i]);
+      S.G.ammo[i]+=take;
+      if (S.G.reserve[i]!==Infinity) S.G.reserve[i]-=take;
+      updateWeaponUI();
+    }
+  }
+  if (S.G.switchT>0) S.G.switchT-=dt;
+  S.G.spreadBloom=Math.max(0,S.G.spreadBloom-dt*0.09);
+  S.G.recoil=lerp(S.G.recoil,0,dt*9);
+  tryFire(dt);
+  /* static field strikes (guest static fields run on the host) */
+  if (st.staticField&&NET.mode!=="guest"){
+    S.G.staticT=(S.G.staticT||0)-dt;
+    if (S.G.staticT<=0){
+      S.G.staticT=4;
+      var near=S.G.zombies.filter(function(z){ return !z.dead; })
+        .sort(function(a,b){
+          return Math.hypot(a.pos.x-S.player.pos.x,a.pos.z-S.player.pos.z)-
+                 Math.hypot(b.pos.x-S.player.pos.x,b.pos.z-S.player.pos.z);
+        }).slice(0,2+st.staticField);
+      near.forEach(function(z){
+        if (Math.hypot(z.pos.x-S.player.pos.x,z.pos.z-S.player.pos.z)<17){
+          fireArc(new THREE.Vector3(z.pos.x+rand(-1,1),z.pos.y+13,z.pos.z+rand(-1,1)),
+                  new THREE.Vector3(z.pos.x,z.pos.y+1.5,z.pos.z));
+          z.stunT=Math.max(z.stunT,0.5);
+          damageZombie(z,(22+st.staticField*14)*st.dmgMul,
+            {point:new THREE.Vector3(z.pos.x,1.5,z.pos.z)});
+        }
+      });
+      if (near.length) sfx.zap();
+    }
+  }
+}

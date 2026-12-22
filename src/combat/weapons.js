@@ -1,0 +1,546 @@
+import * as THREE from "three";
+import { S } from "../core/state.js";
+import { $, REDUCED, clamp, lerp, rand } from "../core/utils";
+import { sfx } from "../audio/gunSounds.js";
+import { glowSprite } from "../render/textures.js";
+import { camera, obstacles, scene } from "../render/renderer.js";
+import { barrels } from "../world/props.js";
+import { addDecal, bloodPS, fireArc, fireTracer, sparkPS, spawnParticles } from "../render/particles.js";
+import { flashCore, flashLight, flashSprite, gunModels, muzzleFlash } from "../render/guns.js";
+import { WEAPONS } from "../game/state.js";
+import { magSize } from "../game/upgrades.js";
+import { keys, touchFire } from "../input/input.js";
+import { rayBox, raySegment, raySphere } from "../game/collision.js";
+import { pendingBooms } from "../entities/companions.js";
+import { spawnOrb, spawnPickup } from "../game/pickups.js";
+import { showHitmarker, showKillPop, spawnDmgNumber, updateHUD, updateWeaponUI } from "../ui/hud.js";
+import { gainXP } from "../game/leveling.js";
+import { feedItem, launchGrenade, meleeSwing, onBossKilled, onNestZombieKilled } from "../game/meta.js";
+import { NET, netBroadcastShotFx, netCreditKill, netFx, netHurtAllInRadius, netPlayerName, netRewardGuests, netSend, netSendTo } from "../net/common.js";
+
+export var _origin, _shootDir, _hitPoint, _muzzleWorld;
+
+
+/* ============================== weapons ============================== */
+export function switchWeapon(i){
+  if (!S.G||i===S.G.weapon||S.G.switchT>0||S.G.over||!S.G.unlocked[i]) return;
+  S.G.prevWeapon=S.G.weapon; S.G.weapon=i;
+  S.G.switchT=0.34; S.G.reloadT=0; S.G.ads=0;
+  sfx.swap(); updateWeaponUI();
+}
+export function startReload(){
+  if (!S.G||S.G.reloadT>0||S.G.switchT>0||S.G.over||WEAPONS[S.G.weapon].melee) return;
+  var i=S.G.weapon;
+  if (S.G.ammo[i]>=magSize(i)) return;
+  if (S.G.reserve[i]<=0){ sfx.dry(); showReloadMsg("NO AMMO"); return; }
+  S.G.reloadT=WEAPONS[i].reload*S.G.stats.reloadMul;
+  S.G.reloadDur=S.G.reloadT;
+  sfx.reload1();
+  setTimeout(function(){ sfx.reload2(); },Math.max(120,S.G.reloadT*620));
+  updateWeaponUI();
+}
+export function showReloadMsg(txt){
+  $("reloadmsg").textContent=txt;
+}
+export function currentSpread(){
+  var w=WEAPONS[S.G.weapon], st=S.G.stats;
+  var speed=Math.hypot(S.player.vel.x,S.player.vel.z);
+  var moveF=clamp(speed/5.2,0,1.25);
+  var spread=w.spread+w.moveSpread*moveF+S.G.spreadBloom;
+  if (!S.player.grounded) spread+=0.075;
+  if (keys["control"]) spread*=0.55;
+  if (S.G.sprinting) spread*=1.9;
+  if (st.laser&&!w.melee) spread*=0.55;
+  spread*=lerp(1,0.28,S.G.ads);
+  return spread;
+}
+export function tryFire(dt){
+  S.G.fireT-=dt;
+  var w=WEAPONS[S.G.weapon];
+  var want=(S.mouseDown||touchFire);
+  var rate=w.rate*S.G.stats.rateMul*(S.G.adrenalineT>0?1.25:1)*(S.G.overdriveT>0?1.35:1);
+  if (w.id==="pistol"&&S.G.stats.akimbo) rate*=1.4;
+  if (S.G.reloadT>0||S.G.switchT>0||S.paused||S.leveling||S.G.over||
+      (NET.mode!=="solo"&&(NET.downed||NET.dead))){ S.mouseClicked=false; return; }
+  /* A click that starts and ends between frames still fires once:
+     mouseClicked alone is enough, holding only repeats auto weapons. */
+  if (((want&&w.auto)||S.mouseClicked)&&S.G.fireT<=0){
+    if (S.G.ammo[S.G.weapon]<=0){
+      sfx.dry(); S.G.fireT=0.3; S.mouseClicked=false;
+      if (S.G.reserve[S.G.weapon]>0) startReload();
+      else if (S.G.weapon!==2) switchWeapon(2);
+      return;
+    }
+    S.G.fireT=1/rate;
+    if (!w.melee) S.G.ammo[S.G.weapon]--;
+    S.G.shots++;
+    fireWeapon(w);
+    if (S.G.ammo[S.G.weapon]===0&&S.G.reserve[S.G.weapon]>0) setTimeout(startReload,180);
+    updateWeaponUI();
+  }
+  S.mouseClicked=false;
+}
+export function fireWeapon(w){
+  sfx[w.sfx]();
+  var st=S.G.stats;
+  camera.getWorldPosition(_origin);
+  /* recoil */
+  var kick=w.kick*(1-S.G.ads*0.45);
+  S.player.pitch=clamp(S.player.pitch+kick*rand(0.8,1.2),-1.45,1.45);
+  S.player.yaw+=rand(-kick,kick)*0.35;
+  S.G.recoil=Math.min(1,S.G.recoil+w.kick*9);
+  S.G.spreadBloom=Math.min(0.05,S.G.spreadBloom+w.kick*0.55);
+  if (!REDUCED) S.G.shake=Math.min(0.5,S.G.shake+w.kick*1.6);
+  /* muzzle flash */
+  var gm=gunModels[S.G.weapon];
+  _muzzleWorld.copy(gm.muzzle);
+  gm.group.localToWorld(_muzzleWorld);
+  muzzleFlash.position.copy(gm.group.position).add(gm.muzzle);
+  muzzleFlash.position.z-=0.04;
+  flashSprite.material.opacity=w.melee?0:0.95;
+  flashSprite.material.rotation=rand(0,6.3);
+  flashSprite.scale.setScalar(rand(0.34,0.5)*(w.id==="shotgun"?1.6:1));
+  flashCore.material.opacity=w.melee?0:1;
+  flashLight.position.copy(_muzzleWorld);
+  flashLight.intensity=w.melee?0:(w.id==="shotgun"?46:30);
+  spawnParticles(sparkPS,_muzzleWorld.x,_muzzleWorld.y,_muzzleWorld.z,
+    w.id==="shotgun"?10:5,0xffb45e,2.2,0.16,-1);
+
+  if (w.melee){
+    if (NET.mode==="guest"){ S.G.meleeT=0.32; netSend({t:"melee"}); }
+    else { meleeSwing(w); netBroadcastShotFx(w,_muzzleWorld,null); }
+    return;
+  }
+  if (w.grenade){
+    if (NET.mode==="guest"){
+      camera.getWorldDirection(_shootDir);
+      netSend({t:"grenade",dir:[_shootDir.x,_shootDir.y,_shootDir.z]});
+      launchGrenade(w); /* local visual only; host simulates the real one */
+      S.grenades[S.grenades.length-1].visualOnly=true;
+    } else { launchGrenade(w); netBroadcastShotFx(w,_muzzleWorld,null); }
+    return;
+  }
+  var spread=currentSpread();
+  var pellets=w.pellets+((w.id==="pistol"&&st.akimbo)?1:0);
+  var dirs=[];
+  for (var p=0;p<pellets;p++){
+    camera.getWorldDirection(_shootDir);
+    _shootDir.x+=rand(-spread,spread);
+    _shootDir.y+=rand(-spread,spread);
+    _shootDir.z+=rand(-spread,spread);
+    _shootDir.normalize();
+    dirs.push([_shootDir.x,_shootDir.y,_shootDir.z]);
+    shootRay(_origin,_shootDir,w);
+  }
+  if (NET.mode==="guest")
+    netSend({t:"shot",weapon:S.G.weapon,origin:[_origin.x,_origin.y,_origin.z],dirs:dirs});
+  else if (NET.mode==="host")
+    netBroadcastShotFx(w,_muzzleWorld,null);
+}
+export function shootRay(origin,dir,w){
+  var st=S.G.stats;
+  var predict=(NET.mode==="guest");
+  var summary={hits:0,head:false,kill:false,dmg:0,point:null};
+  /* world blockers */
+  var blockT=140;
+  if (dir.y<-0.001) blockT=Math.min(blockT,Math.max(0.5,-(origin.y-S.player.pos.y)/dir.y));
+  for (var i=0;i<obstacles.length;i++){
+    if (obstacles[i].barrel) continue;
+    var t=rayBox(origin,dir,obstacles[i]);
+    if (t>0.4&&t<blockT) blockT=t;
+  }
+  /* barrels */
+  var hitBarrel=null, barrelT=Infinity;
+  barrels.forEach(function(b){
+    if (b.dead) return;
+    var bt=raySegment(origin,dir,b.x,b.z,b.y-0.45,b.y+0.45,0.37);
+    if (bt>0&&bt<barrelT){ barrelT=bt; hitBarrel=b; }
+  });
+  /* zombies sorted by distance */
+  var hits=[];
+  S.G.zombies.forEach(function(z){
+    if (z.dead) return;
+    var s=z.mesh.scale;
+    var fx=Math.sin(z.mesh.group.rotation.y), fz=Math.cos(z.mesh.group.rotation.y);
+    var headC={x:z.pos.x+fx*0.17*s,y:z.pos.y+1.7*s,z:z.pos.z+fz*0.17*s};
+    var ht=raySphere(origin,dir,headC,0.2*s);
+    var bt=raySegment(origin,dir,z.pos.x,z.pos.z,z.pos.y+0.15,z.pos.y+1.56*s,0.36*s*((z.type==="brute"||z.type==="armored")?1.3:1));
+    if (ht>0&&(bt<0||ht<bt+0.15)) hits.push({z:z,t:ht,head:true});
+    else if (bt>0) hits.push({z:z,t:bt,head:false});
+  });
+  hits.sort(function(a,b){ return a.t-b.t; });
+  var maxHits=1+st.pierce+(w.pierce||0), dealt=0, endT=Math.min(blockT,barrelT);
+  for (var h=0;h<hits.length&&dealt<maxHits;h++){
+    var hit=hits[h];
+    if (hit.t>blockT||hit.t>barrelT) break;
+    dealt++;
+    endT=hit.t;
+    _hitPoint.copy(origin).addScaledVector(dir,hit.t);
+    if (predict){
+      spawnParticles(bloodPS,_hitPoint.x,_hitPoint.y,_hitPoint.z,7,0x6e120c,2.4,0.5,7);
+      summary.hits++; summary.head=summary.head||hit.head;
+      summary.point=[_hitPoint.x,_hitPoint.y,_hitPoint.z];
+      continue;
+    }
+    var fall=clamp(1-Math.max(0,hit.t-w.falloff*0.45)/w.falloff,0.25,1);
+    var dmg=w.dmg*st.dmgMul*fall*rand(0.92,1.08);
+    var crit=Math.random()<st.crit;
+    if (hit.head) dmg*=st.headMul;
+    if (crit) dmg*=2.5;
+    S.G.hits++;
+    damageZombie(hit.z,dmg,{head:hit.head,crit:crit,point:_hitPoint.clone(),
+      dir:dir.clone(),elemental:true,ownerId:NET.currentOwner||null});
+    summary.hits++; summary.head=summary.head||hit.head;
+    summary.kill=summary.kill||hit.z.dead; summary.dmg+=dmg;
+    summary.point=[_hitPoint.x,_hitPoint.y,_hitPoint.z];
+    if (!NET.currentOwner) showHitmarker(hit.head?"head":(hit.z.dead?"kill":""));
+    if (st.explosive>0) splashDamage(_hitPoint,1.5+st.explosive*0.35,
+      13*st.explosive*st.dmgMul,hit.z,0xff8a3d);
+    if (st.explosiveTips>0) splashDamage(_hitPoint,1.1+st.explosiveTips*0.4,
+      11*st.explosiveTips*st.dmgMul,hit.z,0xffb45e);
+  }
+  if (hitBarrel&&barrelT<=blockT&&(dealt===0||barrelT<endT)){
+    endT=barrelT;
+    _hitPoint.copy(origin).addScaledVector(dir,barrelT);
+    spawnParticles(sparkPS,_hitPoint.x,_hitPoint.y,_hitPoint.z,6,0xffc98a,2.4,0.3,5);
+    if (!predict){
+      hitBarrel.hp-=w.dmg*st.dmgMul;
+      if (hitBarrel.hp<=0) explodeBarrel(hitBarrel);
+    }
+  } else if (dealt===0&&blockT<140){
+    _hitPoint.copy(origin).addScaledVector(dir,blockT);
+    spawnParticles(bloodPS,_hitPoint.x,_hitPoint.y,_hitPoint.z,5,0x8a8d88,1.6,0.4,6);
+    spawnParticles(sparkPS,_hitPoint.x,_hitPoint.y,_hitPoint.z,3,0xffd98a,2.2,0.22,5);
+    endT=blockT;
+  }
+  _hitPoint.copy(origin).addScaledVector(dir,Math.min(endT,120));
+  fireTracer(_muzzleWorld.clone(),_hitPoint.clone(),
+    S.G.stats.storm>0&&Math.random()<0.3?0xbfe6ff:0xffd98a);
+  if (NET.mode==="host")
+    netFx({kind:"tracer",from:[_muzzleWorld.x,_muzzleWorld.y,_muzzleWorld.z],
+      to:[_hitPoint.x,_hitPoint.y,_hitPoint.z],color:0xffd98a},
+      NET.currentOwner||null);
+  return summary;
+}
+export function splashDamage(center,radius,dmg,exclude,color){
+  sfx.splash();
+  if (NET.mode==="host") netFx({kind:"splash",x:center.x,y:center.y,z:center.z,
+    r:radius,color:color||0xff8a3d});
+  spawnParticles(sparkPS,center.x,center.y,center.z,16,color||0xff8a3d,4.5,0.4,3);
+  var glow=glowSprite("rgba(255,150,60,.9)",radius*1.5,0.8);
+  glow.position.copy(center); scene.add(glow);
+  S.tempGlows.push({sprite:glow,t:0,life:0.22});
+  S.G.zombies.forEach(function(z){
+    if (z.dead||z===exclude) return;
+    var d=Math.hypot(z.pos.x-center.x,z.pos.z-center.z);
+    if (d<radius&&Math.abs(z.pos.y+1-center.y)<3.6)
+      damageZombie(z,dmg*(1-d/radius*0.6),
+        {point:center.clone(),ownerId:NET.currentOwner||null});
+  });
+}
+export function explodeZombie(z,ownerId){
+  ownerId=ownerId||NET.currentOwner||null;
+  var R=4.5, cy=z.pos.y+0.9;
+  sfx.boom();
+  if (NET.mode==="host") netFx({kind:"boom",x:z.pos.x,y:cy,z:z.pos.z,r:R});
+  spawnParticles(sparkPS,z.pos.x,cy,z.pos.z,64,0xff9a3d,8,0.7,4,3);
+  spawnParticles(sparkPS,z.pos.x,cy,z.pos.z,30,0xffd98a,5.5,0.45,2,2.5);
+  spawnParticles(bloodPS,z.pos.x,cy,z.pos.z,34,0x6e120c,4,0.8,8);
+  var glow=glowSprite("rgba(255,140,50,1)",6.5,0.95);
+  glow.position.set(z.pos.x,cy,z.pos.z); scene.add(glow);
+  S.tempGlows.push({sprite:glow,t:0,life:0.32});
+  flashLight.position.set(z.pos.x,cy+0.8,z.pos.z); flashLight.intensity=110;
+  addDecal(z.pos.x,z.pos.z,2.2,z.pos.y);
+  var c=new THREE.Vector3(z.pos.x,cy,z.pos.z);
+  S.G.zombies.slice().forEach(function(o){
+    if (o.dead||o===z) return;
+    var d=Math.hypot(o.pos.x-z.pos.x,o.pos.z-z.pos.z);
+    if (d<R&&Math.abs(o.pos.y-z.pos.y)<3.4){
+      if (o.type==="exploder") o.fuseT=o.fuseT>0?Math.min(o.fuseT,0.2):0.2;
+      damageZombie(o,135*(1-d/R*0.6),{point:c.clone(),knock:7*(1-d/R),chain:true,
+        ownerId:ownerId});
+    }
+  });
+  var pd=Math.hypot(S.player.pos.x-z.pos.x,S.player.pos.z-z.pos.z);
+  netHurtAllInRadius(z.pos.x,z.pos.y,z.pos.z,R,32,0.65);
+  if (!REDUCED) S.G.shake=Math.min(1,S.G.shake+clamp(1-pd/24,0.08,0.7));
+}
+export function explodeBarrel(b){
+  if (NET.mode==="guest"){ b.group.visible=false; return; }
+  if (b.dead) return;
+  b.dead=true; b.group.visible=false; b.respawnT=26;
+  sfx.boom();
+  if (NET.mode==="host") netFx({kind:"boom",x:b.x,y:b.y+0.3,z:b.z,r:5.6});
+  var by=b.y-0.5;
+  var c=new THREE.Vector3(b.x,b.y+0.2,b.z);
+  spawnParticles(sparkPS,b.x,by+0.8,b.z,70,0xff9a3d,8,0.7,4,3);
+  spawnParticles(sparkPS,b.x,by+0.8,b.z,34,0xffd98a,5.5,0.45,2,2.5);
+  spawnParticles(bloodPS,b.x,by+1,b.z,30,0x2c2c2c,3.6,1.1,-1.2,2);
+  var glow=glowSprite("rgba(255,140,50,1)",7.5,0.95);
+  glow.position.copy(c); scene.add(glow);
+  S.tempGlows.push({sprite:glow,t:0,life:0.34});
+  flashLight.position.set(b.x,by+1.6,b.z); flashLight.intensity=120;
+  addDecal(b.x,b.z,2.6,by);
+  var R=5.6;
+  S.G.zombies.slice().forEach(function(z){
+    if (z.dead) return;
+    var d=Math.hypot(z.pos.x-b.x,z.pos.z-b.z);
+    if (d<R&&Math.abs(z.pos.y-by)<3.6)
+      damageZombie(z,190*(1-d/R*0.65),{point:c.clone(),knock:7*(1-d/R),chain:true,
+        ownerId:NET.currentOwner||null});
+  });
+  var pd=Math.hypot(S.player.pos.x-b.x,S.player.pos.z-b.z);
+  netHurtAllInRadius(b.x,by,b.z,R*0.8,34,1,NET.currentOwner||NET.myId);
+  if (!REDUCED) S.G.shake=Math.min(1,S.G.shake+clamp(1.1-pd/26,0.1,0.75));
+  barrels.forEach(function(o){
+    if (!o.dead&&o!==b&&Math.hypot(o.x-b.x,o.z-b.z)<R*0.85){
+      setTimeout(function(){ explodeBarrel(o); },rand(90,240));
+    }
+  });
+}
+
+
+export function damageZombie(z,dmg,opts){
+  if (!z||z.dead) return;
+  opts=opts||{};
+  var st=opts.stats||S.G.stats;
+  if (z.type==="armored"&&opts.dir){
+    var fx=Math.sin(z.mesh.group.rotation.y), fz=Math.cos(z.mesh.group.rotation.y);
+    var frontal=-(opts.dir.x*fx+opts.dir.z*fz);
+    if (frontal>0.35){
+      dmg*=opts.head?0.55:0.22;
+      var apt=opts.point||new THREE.Vector3(z.pos.x,z.pos.y+1.3,z.pos.z);
+      spawnParticles(sparkPS,apt.x,apt.y,apt.z,7,0xffd98a,3,0.3,5);
+      sfx.clank();
+      if (Math.random()<0.3) spawnDmgNumber(apt,"ARMORED",{crit:true});
+    } else if (frontal<-0.35) dmg*=1.35; /* weak from behind */
+  }
+  if (z.acidStacks>0) dmg*=1+z.acidStacks*0.08;
+  if (z.burnStacks>0&&st.napalm) dmg*=1+st.napalm*0.12;
+  if (z.frozenT>0&&st.shatter) dmg*=1+st.shatter*0.6;
+  z.hp-=dmg;
+  z.flashT=0.09;
+  var pt=opts.point||new THREE.Vector3(z.pos.x,z.pos.y+1.3,z.pos.z);
+  spawnParticles(bloodPS,pt.x,pt.y,pt.z,opts.head?16:10,0x6e120c,2.6,0.55,7);
+  spawnParticles(bloodPS,pt.x,pt.y,pt.z,5,0x9c1f14,1.8,0.45,7);
+  if (Math.random()<0.4) addDecal(z.pos.x+rand(-0.4,0.4),z.pos.z+rand(-0.4,0.4),rand(0.5,1),z.pos.y);
+  if (opts.dir){
+    var kb=(opts.knock||(z.type==="brute"?0.25:0.85));
+    z.pos.x+=opts.dir.x*kb*0.14; z.pos.z+=opts.dir.z*kb*0.14;
+  }
+  if (opts.knock){
+    var dx=z.pos.x-pt.x, dz=z.pos.z-pt.z, dl=Math.hypot(dx,dz)||1;
+    z.pos.x+=dx/dl*opts.knock*0.22; z.pos.z+=dz/dl*opts.knock*0.22;
+  }
+  if (dmg>=8) spawnDmgNumber(pt,Math.round(dmg),opts);
+  if (opts.elemental) applyElementals(z,pt,dmg,opts);
+  sfx.hit();
+  if (opts.head) sfx.headshot();
+  if (z.hp<=0){
+    killZombie(z,opts);
+    if (opts.companion){
+      S.G.companionKills=(S.G.companionKills||0)+1;
+      if (S.perfNow-S.lastCompanionPop>3){
+        S.lastCompanionPop=S.perfNow;
+        showKillPop((opts.source||"Companion")+" kill — XP dropped");
+      }
+    }
+  }
+  else updateZombieHpBar(z);
+}
+export function applyElementals(z,pt,baseDmg,opts){
+  var st=(opts&&opts.stats)||S.G.stats;
+  var ownerId=(opts&&opts.ownerId)||NET.currentOwner||null;
+  /* FIRE: ignite, stacking burn */
+  if (st.fire>0&&!z.dead){
+    var wasBurning=z.burnStacks>0;
+    z.burnStacks=Math.min(3+st.fire,z.burnStacks+1);
+    z.burnT=3+(st.napalm||0)*2;
+    z.burnDps=(5+st.fire*3.4)*st.dmgMul*st.elemMul*(st.evoPlasma?1.6:1);
+    z.burnOwner=ownerId; z.burnStats=st;
+    if (!wasBurning) sfx.ignite();
+    spawnParticles(sparkPS,pt.x,pt.y,pt.z,8,0xff7a2e,2.2,0.4,-2.5);
+  }
+  /* FROST: chill stacks -> freeze */
+  if (st.frost>0&&!z.dead){
+    z.chillStacks=Math.min(5,z.chillStacks+1);
+    z.chillT=2.6;
+    spawnParticles(sparkPS,pt.x,pt.y,pt.z,7,0x9feaff,1.8,0.45,1.5);
+    if (z.chillStacks>=5&&z.frozenT<=0){
+      z.frozenT=1.1+st.frost*0.22;
+      z.chillStacks=0;
+      sfx.freeze();
+      spawnParticles(sparkPS,z.pos.x,1.2,z.pos.z,26,0xcdf4ff,3,0.6,3);
+      spawnDmgNumber(new THREE.Vector3(z.pos.x,2.1,z.pos.z),"FROZEN",{frost:true});
+    }
+  }
+  /* ACID: corrosion stacks */
+  if (st.acid>0&&!z.dead){
+    z.acidStacks=Math.min(6,z.acidStacks+1);
+    z.acidT=4;
+    sfx.acid();
+    z.acidDps=(3.5+st.acid*2.6)*st.dmgMul*st.elemMul*(st.evoNapalmGas?1.7:1);
+    z.acidOwner=ownerId; z.acidStats=st;
+    spawnParticles(bloodPS,pt.x,pt.y,pt.z,7,0x7ee63a,1.9,0.5,6);
+  }
+  /* STORM: chain lightning */
+  if (st.storm>0&&!z.dead){
+    chainLightning(z,baseDmg,st,ownerId);
+  }
+  /* VOID: implosion chance */
+  if (st.voidLv>0&&!z.dead&&Math.random()<0.1+st.voidLv*0.045){
+    voidImplode(z,st,ownerId);
+  }
+}
+export function chainLightning(source,baseDmg,st,ownerId){
+  st=st||S.G.stats;
+  var chains=2+st.storm;
+  var range=9.5*(1+(st.overcharge||0)*0.4);
+  var dmg=((10+st.storm*7)*st.dmgMul+baseDmg*0.22)*st.elemMul*(st.evoPlasma?1.55:1);
+  var from=new THREE.Vector3(source.pos.x,source.pos.y+1.45,source.pos.z);
+  var hitSet=[source], current=source;
+  sfx.zap();
+  for (var i=0;i<chains;i++){
+    var best=null,bd=range*range;
+    S.G.zombies.forEach(function(o){
+      if (o.dead||hitSet.indexOf(o)>=0) return;
+      var d2=(o.pos.x-current.pos.x)*(o.pos.x-current.pos.x)+
+             (o.pos.z-current.pos.z)*(o.pos.z-current.pos.z);
+      if (d2<bd){ bd=d2; best=o; }
+    });
+    if (!best) break;
+    var to=new THREE.Vector3(best.pos.x,best.pos.y+1.45,best.pos.z);
+    fireArc(from.clone(),to.clone());
+    best.stunT=Math.max(best.stunT,0.32+(st.overcharge||0)*0.3);
+    if (st.evoPlasma&&!best.dead){ best.burnStacks=Math.min(4,best.burnStacks+2);
+      best.burnT=3; best.burnDps=(8+st.fire*4)*st.dmgMul*st.elemMul; }
+    hitSet.push(best);
+    damageZombie(best,dmg,{point:to.clone(),storm:true,stats:st,
+      ownerId:ownerId||NET.currentOwner||null});
+    dmg*=0.72;
+    from=to; current=best;
+  }
+  /* arc back into the source for the visual */
+  if (hitSet.length>1){
+    source.stunT=Math.max(source.stunT,0.22);
+    spawnParticles(sparkPS,source.pos.x,1.5,source.pos.z,10,0x9fdcff,2.8,0.3,2);
+  }
+}
+export function voidImplode(z,st,ownerId){
+  st=st||S.G.stats;
+  var R=5.5+st.voidLv;
+  if (NET.mode==="host") netFx({kind:"void",x:z.pos.x,y:z.pos.y+1.2,z:z.pos.z});
+  var c=new THREE.Vector3(z.pos.x,z.pos.y+1.2,z.pos.z);
+  var glow=glowSprite("rgba(170,100,255,.95)",4.6,0.9);
+  glow.position.copy(c); scene.add(glow);
+  S.tempGlows.push({sprite:glow,t:0,life:0.3});
+  spawnParticles(sparkPS,c.x,c.y,c.z,34,0xb46bff,4.6,0.5,0);
+  sfx.voidProc();
+  S.G.zombies.forEach(function(o){
+    if (o.dead) return;
+    var dx=z.pos.x-o.pos.x, dz=z.pos.z-o.pos.z, d=Math.hypot(dx,dz);
+    if (d<R&&d>0.4){
+      var pull=clamp(d-0.7,0,2.6)*(o.type==="brute"?0.35:1);
+      o.pos.x+=dx/d*pull; o.pos.z+=dz/d*pull;
+      o.stunT=Math.max(o.stunT,0.45);
+      if (st.evoBlackIce) o.frozenT=Math.max(o.frozenT,1.6);
+      damageZombie(o,(16+st.voidLv*11)*st.dmgMul*st.elemMul*(st.evoBlackIce?1.5:1),
+        {point:c.clone(),stats:st,ownerId:ownerId||NET.currentOwner||null});
+    }
+  });
+  spawnDmgNumber(new THREE.Vector3(z.pos.x,2.2,z.pos.z),"VOID",{voidDmg:true});
+}
+export function killZombie(z,opts){
+  if (z.dead) return;
+  z.dead=true; z.deathT=0;
+  z.deathDir=opts&&opts.dir?1:(Math.random()<0.5?1:-1);
+  S.G.kills++;
+  var st=(opts&&opts.stats)||S.G.stats;
+  var ownerId=(opts&&opts.ownerId)||NET.currentOwner||null;
+  var ownerName=netPlayerName(ownerId);
+  if (NET.mode==="host") netCreditKill(ownerId);
+  sfx.kill();
+  if (Math.random()<0.10||z.type==="brute"||z.type==="armored"){
+    S.G.coresRun+=1;
+    if (NET.mode==="host") netRewardGuests({cores:1});
+  }
+  if (z.boss) onBossKilled(z);
+  else if (["brute","screamer","armored","stalker","spitter","leaper","exploder"].indexOf(z.type)>=0)
+    feedItem((NET.mode!=="solo"?ownerName+" ▸ ":"")+z.type+" down");
+  if (S.G.objective&&S.G.objective.kind==="nest"&&z.nestTarget) onNestZombieKilled(z);
+  showKillPop({brute:"Brute down",screamer:"Screamer silenced",armored:"Armored down",
+    stalker:"Stalker down",spitter:"Spitter down",leaper:"Leaper down"}[z.type]||"");
+  spawnParticles(bloodPS,z.pos.x,z.pos.y+1.1,z.pos.z,z.type==="brute"?44:24,0x6e120c,3.4,0.8,8);
+  addDecal(z.pos.x,z.pos.z,z.type==="brute"?1.9:1.25,z.pos.y);
+  z.mesh.hpBg.visible=false; z.mesh.hpFg.visible=false;
+  /* elemental death effects */
+  if (z.burnStacks>0&&st.wildfire){
+    splashDamage(new THREE.Vector3(z.pos.x,0.9,z.pos.z),2.6+st.wildfire*0.5,
+      26*st.wildfire*st.dmgMul,z,0xff7a2e);
+    S.G.zombies.forEach(function(o){
+      if (!o.dead&&Math.hypot(o.pos.x-z.pos.x,o.pos.z-z.pos.z)<4.2){
+        o.burnStacks=Math.max(o.burnStacks,2); o.burnT=3;
+        o.burnDps=z.burnDps;
+      }
+    });
+  }
+  if (z.frozenT>0&&st.shatter){
+    spawnParticles(sparkPS,z.pos.x,1.1,z.pos.z,36,0xcdf4ff,4.4,0.6,6);
+    splashDamage(new THREE.Vector3(z.pos.x,1,z.pos.z),2.8,20*st.shatter*st.dmgMul,z,0x9feaff);
+  }
+  if (z.acidStacks>0&&st.plague){
+    S.acidPools.push({x:z.pos.x,z:z.pos.z,y:z.pos.y,r:2.3,t:0,life:4+st.plague,
+      dps:16*st.plague*st.dmgMul,mesh:makeAcidPoolMesh(z.pos.x,z.pos.z,z.pos.y)});
+  }
+  if (st.lifesteal>0){
+    if (ownerId&&NET.mode==="host"&&ownerId!==NET.myId)
+      netSendTo(ownerId,{t:"heal",amt:st.lifesteal});
+    else S.player.hp=Math.min(S.player.maxhp,S.player.hp+st.lifesteal);
+  }
+  if (z.type==="screamer") sfx.scream();
+  if (z.type==="exploder"&&(z.fuseT>0||(opts&&opts.chain)))
+    pendingBooms.push({z:z,t:0.14,ownerId:ownerId});
+  if (st.adrenaline>0){
+    if (ownerId&&NET.mode==="host"&&ownerId!==NET.myId)
+      netSendTo(ownerId,{t:"adrenaline",dur:1.6+st.adrenaline*0.5});
+    else S.G.adrenalineT=1.6+st.adrenaline*0.5;
+  }
+  if (NET.mode==="host"){
+    /* co-op: XP is shared with the whole squad, no orb race */
+    gainXP(z.xp);
+    netRewardGuests({xp:z.xp});
+  } else {
+    /* XP orbs */
+    var orbs=z.type==="brute"?5:(z.xp>=8?3:(z.xp>=5?2:1));
+    for (var i=0;i<orbs;i++) spawnOrb(z.pos.x+rand(-0.5,0.5),z.pos.z+rand(-0.5,0.5),
+      Math.ceil(z.xp/orbs),z.pos.y);
+  }
+  /* drops */
+  var roll=Math.random();
+  if (roll<0.055||(z.type==="brute"&&roll<0.5)) spawnPickup(z.pos.x,z.pos.z,"medkit");
+  else if (roll<0.14) spawnPickup(z.pos.x,z.pos.z,"ammo");
+  updateHUD();
+}
+export function makeAcidPoolMesh(x,z,y){
+  var m=new THREE.Mesh(new THREE.CircleGeometry(2.3,22),
+    new THREE.MeshBasicMaterial({color:0x4da31e,transparent:true,opacity:0.5,depthWrite:false}));
+  m.rotation.x=-Math.PI/2; m.position.set(x,(y||0)+0.03,z); m.renderOrder=2;
+  scene.add(m); return m;
+}
+export function updateZombieHpBar(z){
+  var f=clamp(z.hp/z.maxhp,0,1);
+  var show=f<1&&!z.dead;
+  z.mesh.hpBg.visible=show; z.mesh.hpFg.visible=show;
+  if (show){
+    z.mesh.hpFg.scale.x=0.9*f;
+    z.mesh.hpFg.material.color.set(f>0.5?0x9be33d:(f>0.25?0xffb04e:0xff5147));
+  }
+}
+
+/** Runs this module's start-up statements. Called once, in order, by main.js. */
+export function initCombatWeapons() {
+_origin = new THREE.Vector3(); _shootDir = new THREE.Vector3(); _hitPoint = new THREE.Vector3();
+_muzzleWorld = new THREE.Vector3();
+S.tempGlows = [];
+S.acidPools = [];
+}
