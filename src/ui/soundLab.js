@@ -1,7 +1,7 @@
 import { S } from "../core/state.js";
 import { $ } from "../core/utils";
 import { AK_SAMPLE_IDX, GUN_BASE, GUN_PROFILES, gunSoundSel, previewGun, saveGunSoundSel, saveMouseSens, syncMuteButtons } from "../audio/gunSounds.js";
-import { aimMode, setAimMode, toggleMute } from "../input/input.js";
+import { toggleMute } from "../input/input.js";
 
 export var labKind;
 
@@ -69,13 +69,6 @@ document.querySelectorAll(".sensslider").forEach(function(sl){
   });
 });
 syncSensUI();
-document.querySelectorAll(".aimbtn").forEach(function(b){
-  b.addEventListener("click",function(){
-    setAimMode(b.getAttribute("data-aim"), false);
-    b.blur();
-  });
-});
-setAimMode(aimMode, false);
 $("soundbtn1").addEventListener("click",openSoundLab);
 $("soundbtn2").addEventListener("click",openSoundLab);
 $("labclose").addEventListener("click",closeSoundLab);

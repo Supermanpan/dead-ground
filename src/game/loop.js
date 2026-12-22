@@ -6,7 +6,7 @@ import { updateInteractables, updateZone } from "../world/zones.js";
 import { bloodPS, sparkPS, spawnParticles, updateArcs, updateAsh, updateDecals, updateParticles, updateTracers } from "../render/particles.js";
 import { animateZombie } from "../entities/zombies.js";
 import { viewmodel } from "../render/guns.js";
-import { updateCursorState, updateFallbackLook } from "../input/input.js";
+import { updateCursorState, updateKeyLook } from "../input/input.js";
 import { collideCircle } from "./collision.js";
 import { updateCompanions } from "../entities/companions.js";
 import { updateOrbs, updatePickups } from "./pickups.js";
@@ -79,7 +79,7 @@ export function frame(now){
     } else if (S.G&&(NET.mode!=="solo"||(!S.paused&&!S.leveling))){
       if (!S.G.over){
         S.G.t+=dt;
-        updateFallbackLook(dt);
+        updateKeyLook(dt);
         if (!NET.dead) updatePlayer(dt);
         if (NET.mode==="guest"){
           netUpdateGuestWorld(dt);

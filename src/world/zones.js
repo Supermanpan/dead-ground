@@ -97,7 +97,7 @@ export function lootCrate(x,z,y){
       } else if (roll<0.9){
         S.G.overdriveT=20; showKillPop("Loot: OVERDRIVE 20s — faster fire + move");
       } else {
-        gainXP(12); showKillPop("Loot: +12 XP");
+        gainXP(12); showKillPop("Loot: +3 XP");
       }
       sfx.pickup();
       spawnParticles(sparkPS,this.x,(this.y||0)+1,this.z,26,0x37e0c8,3,0.6,-1);

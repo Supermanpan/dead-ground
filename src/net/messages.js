@@ -46,7 +46,7 @@ export function netHostHandleMessage(conn,msg){
     var pl={id:id,name:name,slot:slot,color:NET_COLORS[slot],
       x:sp[0],y:0,z:sp[1],yaw:0,pitch:0,vx:0,vz:0,weapon:0,
       hp:100,maxhp:100,armor:0,downed:false,dead:false,level:1,kills:0,
-      sprinting:false,crouch:false,grounded:true,reviveFrac:0,bleedFrac:0,
+      crouch:false,grounded:true,reviveFrac:0,bleedFrac:0,
       stats:freshStats(),unlocked:[true,true,true,false,false,false,false,false],
       comp:{turrets:[],drones:[],medDrones:[]},reviveIntent:null};
     pl.proxy=netMakeProxy(pl);
@@ -93,7 +93,7 @@ export function netHostHandleMessage(conn,msg){
       pl.armor=clamp(parseFloat(msg.armor)||0,0,2000);
       pl.downed=!!msg.downed; pl.dead=!!msg.dead;
       pl.level=clamp(msg.level|0,1,200);
-      pl.sprinting=!!msg.sprinting; pl.crouch=!!msg.crouch;
+      pl.crouch=!!msg.crouch;
       pl.grounded=msg.grounded!==false;
       pl.bleedFrac=clamp(parseFloat(msg.bleedFrac)||0,0,1);
       pl.reviveIntent=msg.revive||null;
@@ -231,7 +231,7 @@ export function netGuestHandleMessage(msg){
           NET.players[sp.id]={id:sp.id,name:sp.name,slot:sp.slot,
             color:sp.color,x:0,y:0,z:16,yaw:0,pitch:0,weapon:0,
             hp:100,maxhp:100,armor:0,downed:!!sp.downed,dead:!!sp.dead,
-            level:sp.level||1,kills:sp.kills||0,sprinting:false,
+            level:sp.level||1,kills:sp.kills||0,
             crouch:false,grounded:true};
         });
         netLocalRecord();
@@ -256,7 +256,7 @@ export function netGuestHandleMessage(msg){
           if (sp.id===NET.myId) return;
           var pl=NET.players[sp.id]||(NET.players[sp.id]={id:sp.id,x:0,y:0,
             z:16,yaw:0,pitch:0,weapon:0,hp:100,maxhp:100,armor:0,
-            sprinting:false,crouch:false,grounded:true});
+            crouch:false,grounded:true});
           pl.name=sp.name; pl.slot=sp.slot; pl.color=sp.color;
           pl.level=sp.level||pl.level||1;
           if (!NET.started){ pl.downed=!!sp.downed; pl.dead=!!sp.dead; }
@@ -418,7 +418,7 @@ export function netTick(dt){
         vx:r2(S.player.vel.x),vz:r2(S.player.vel.z),weapon:S.G.weapon,
         hp:Math.round(S.player.hp),maxhp:Math.round(S.player.maxhp),
         armor:Math.round(S.player.armor),downed:NET.downed,dead:NET.dead,
-        level:S.G.level,sprinting:!!S.G.sprinting,
+        level:S.G.level,
         crouch:!!(keys["control"]||keys["c"]),grounded:S.player.grounded,
         bleedFrac:r2(NET.downed?NET.bleedT/45:0),
         revive:NET.reviveIntent});

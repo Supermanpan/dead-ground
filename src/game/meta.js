@@ -512,7 +512,7 @@ CLASSES = {
 META_SHOP = [
  {id:"vitality",name:"Vitality Plating",max:5,cost:40,desc:"+20 max health per level, every run."},
  {id:"damage",name:"Ballistics Lab",max:5,cost:50,desc:"+6% bullet damage per level, every run."},
- {id:"speed",name:"Servo Legs",max:3,cost:45,desc:"+4% move & sprint speed per level."},
+ {id:"speed",name:"Servo Legs",max:3,cost:45,desc:"+4% move speed per level."},
  {id:"armor",name:"Issued Kevlar",max:3,cost:35,desc:"Start each run with +25 armor per level."},
  {id:"reroll",name:"Draft Reroll",max:3,cost:60,desc:"+1 reroll charge on every level-up draft."},
  {id:"banish",name:"Draft Banish",max:2,cost:80,desc:"+1 banish charge: remove a card from the pool for the run."},

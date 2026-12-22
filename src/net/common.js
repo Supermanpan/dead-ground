@@ -26,7 +26,7 @@ export function netLocalRecord(){
       color:NET_COLORS[NET.mySlot]||NET_COLORS[0],
       x:S.player.pos.x,y:S.player.pos.y,z:S.player.pos.z,yaw:S.player.yaw,pitch:0,
       vx:0,vz:0,weapon:0,hp:S.player.hp,maxhp:S.player.maxhp,armor:S.player.armor,
-      downed:false,dead:false,level:1,kills:0,sprinting:false,crouch:false,
+      downed:false,dead:false,level:1,kills:0,crouch:false,
       grounded:true,reviveFrac:0,bleedFrac:0};
     NET.players[NET.myId]=pl;
   }
@@ -43,7 +43,6 @@ export function netSyncLocalRecord(){
   pl.hp=S.player.hp; pl.maxhp=S.player.maxhp; pl.armor=S.player.armor;
   pl.downed=NET.downed; pl.dead=NET.dead;
   pl.level=S.G?S.G.level:1;
-  pl.sprinting=!!(S.G&&S.G.sprinting);
   pl.crouch=!!(keys["control"]||keys["c"]);
   pl.grounded=S.player.grounded;
   pl.bleedFrac=NET.downed?clamp(NET.bleedT/45,0,1):0;

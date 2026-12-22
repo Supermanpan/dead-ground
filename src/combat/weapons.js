@@ -9,6 +9,8 @@ import { addDecal, bloodPS, fireArc, fireTracer, sparkPS, spawnParticles } from 
 import { flashCore, flashLight, flashSprite, gunModels, muzzleFlash } from "../render/guns.js";
 import { WEAPONS } from "../game/state.js";
 import { magSize } from "../game/upgrades.js";
+import { movementSpread, sprayOffset } from "./ballistics";
+import { fullSpeed } from "../entities/player.js";
 import { keys, touchFire } from "../input/input.js";
 import { rayBox, raySegment, raySphere } from "../game/collision.js";
 import { pendingBooms } from "../entities/companions.js";
@@ -26,6 +28,7 @@ export function switchWeapon(i){
   if (!S.G||i===S.G.weapon||S.G.switchT>0||S.G.over||!S.G.unlocked[i]) return;
   S.G.prevWeapon=S.G.weapon; S.G.weapon=i;
   S.G.switchT=0.34; S.G.reloadT=0; S.G.ads=0;
+  S.G.recoilIdx=0;
   sfx.swap(); updateWeaponUI();
 }
 export function startReload(){
@@ -45,14 +48,26 @@ export function showReloadMsg(txt){
 export function currentSpread(){
   var w=WEAPONS[S.G.weapon], st=S.G.stats;
   var speed=Math.hypot(S.player.vel.x,S.player.vel.z);
-  var moveF=clamp(speed/5.2,0,1.25);
-  var spread=w.spread+w.moveSpread*moveF+S.G.spreadBloom;
-  if (!S.player.grounded) spread+=0.075;
-  if (keys["control"]) spread*=0.55;
-  if (S.G.sprinting) spread*=1.9;
+  var still=w.spread;
+  /* Aiming tightens standing accuracy only; it never hides movement error. */
+  if (w.id==="sniper") still=lerp(w.hipSpread,w.spread,S.G.ads);
+  else still*=lerp(1,0.6,S.G.ads);
+  if (keys["control"]||keys["c"]) still*=0.7;
+  var spread=still+movementSpread(w.moveSpread,speed,fullSpeed(),S.G.walking)+S.G.spreadBloom;
+  if (!S.player.grounded) spread+=w.airSpread;
   if (st.laser&&!w.melee) spread*=0.55;
-  spread*=lerp(1,0.28,S.G.ads);
   return spread;
+}
+/* The view follows part of the recoil and settles once you stop firing. */
+export function updateRecoil(dt){
+  var w=WEAPONS[S.G.weapon];
+  S.G.sinceShot+=dt;
+  var firing=S.G.sinceShot<1.25/w.rate;
+  if (!firing) S.G.recoilIdx=Math.max(0,S.G.recoilIdx-dt*22);
+  var to=firing?sprayOffset(w.id,S.G.recoilIdx):{yaw:0,pitch:0};
+  var k=Math.min(1,dt*(firing?20:9));
+  S.G.punchYaw=lerp(S.G.punchYaw,to.yaw,k);
+  S.G.punchPitch=lerp(S.G.punchPitch,to.pitch,k);
 }
 export function tryFire(dt){
   S.G.fireT-=dt;
@@ -84,13 +99,11 @@ export function fireWeapon(w){
   sfx[w.sfx]();
   var st=S.G.stats;
   camera.getWorldPosition(_origin);
-  /* recoil */
-  var kick=w.kick*(1-S.G.ads*0.45);
-  S.player.pitch=clamp(S.player.pitch+kick*rand(0.8,1.2),-1.45,1.45);
-  S.player.yaw+=rand(-kick,kick)*0.35;
+  /* This shot's place in the spray. Your own aim is never moved: pull
+     against the pattern to keep it on target. */
+  var off=sprayOffset(w.id,S.G.recoilIdx);
+  S.G.recoilIdx+=1; S.G.sinceShot=0;
   S.G.recoil=Math.min(1,S.G.recoil+w.kick*9);
-  S.G.spreadBloom=Math.min(0.05,S.G.spreadBloom+w.kick*0.55);
-  if (!REDUCED) S.G.shake=Math.min(0.5,S.G.shake+w.kick*1.6);
   /* muzzle flash */
   var gm=gunModels[S.G.weapon];
   _muzzleWorld.copy(gm.muzzle);
@@ -121,10 +134,12 @@ export function fireWeapon(w){
     return;
   }
   var spread=currentSpread();
+  S.G.spreadBloom=Math.min(0.02,S.G.spreadBloom+w.kick*0.2);
   var pellets=w.pellets+((w.id==="pistol"&&st.akimbo)?1:0);
   var dirs=[];
+  var yaw=S.player.yaw+off.yaw, pitch=S.player.pitch+off.pitch;
   for (var p=0;p<pellets;p++){
-    camera.getWorldDirection(_shootDir);
+    _shootDir.set(-Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),-Math.cos(yaw)*Math.cos(pitch));
     _shootDir.x+=rand(-spread,spread);
     _shootDir.y+=rand(-spread,spread);
     _shootDir.z+=rand(-spread,spread);

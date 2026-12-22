@@ -7,7 +7,7 @@ import { tryInteract } from "../world/zones.js";
 import { tracers } from "../render/particles.js";
 import { WEAPONS } from "../game/state.js";
 import { UPGRADES, unlockWeapon } from "../game/upgrades.js";
-import { aimMode, aimNoteCount, edgeVel, fallbackLook, keys, lastLockError, lockAttempts, lockKnownDenied, locked, requestLock, setAimMode, steerVel, toggleMute, updateCursorState } from "../input/input.js";
+import { keys, locked, requestLock, resumeGame, toggleMute, updateCursorState } from "../input/input.js";
 import { currentSpread, switchWeapon } from "../combat/weapons.js";
 import { callOrbital, companionShots, decoys, deployDecoy, redeployTurrets, syncCompanions } from "../entities/companions.js";
 import { spawnZombie } from "../game/spawning.js";
@@ -41,7 +41,6 @@ window.__deadGround={gunSoundSel:gunSoundSel, GUN_PROFILES:GUN_PROFILES,
   akSampleIdx:AK_SAMPLE_IDX,
   akSampleReady:function(){ return !!akBuf; },
   akVoices:function(){ return akVoices.length; },
-  aimMode:function(){ return aimMode; }, setAimMode:setAimMode,
   isLocked:function(){ return locked; },
   mixer:function(){
     return {master:mixer.master, guns:mixer.guns, fx:mixer.fx,
@@ -53,8 +52,7 @@ window.__deadGround={gunSoundSel:gunSoundSel, GUN_PROFILES:GUN_PROFILES,
     return {master:masterGain.gain.value, guns:gunMix.gain.value,
       fx:fxMix.gain.value, zombies:zombieMix.gain.value, ui:uiMix.gain.value,
       muted:S.muted};
-  },
-  lastLockError:function(){ return lastLockError; }};
+  }};
 window.__deadGround.state=function(){
   return {wave:S.G?S.G.wave:0,kills:S.G?S.G.kills:0,level:S.G?S.G.level:0,
     zombies:S.G?S.G.zombies.filter(function(z){return !z.dead;}).length:0,
@@ -65,12 +63,10 @@ window.__deadGround.state=function(){
     droneTargets:S.drones.filter(function(d){return d.target&&!d.target.dead;}).length,
     tracersVisible:tracers.filter(function(t){return t.mesh.visible;}).length,
     decoys:decoys.length,zone:S.G?S.G.zone:"",generator:!!(S.G&&S.G.generatorOn),
-    locked:locked, fallbackLook:fallbackLook, lastLockError:lastLockError,
-    lockKnownDenied:lockKnownDenied, lockAttempts:lockAttempts,
-    aimNoteCount:aimNoteCount, aimMode:aimMode, mouseSens:S.mouseSens,
+    locked:locked, mouseSens:S.mouseSens,
     aiming:document.body.classList.contains("aiming"),
-    edgeVel:{x:edgeVel.x,y:edgeVel.y}, steerVel:{x:steerVel.x,y:steerVel.y},
-    toastVisible:!$("lockhint").classList.contains("hidden"),
+    walking:!!(S.G&&S.G.walking),
+    speed:Math.hypot(S.player.vel.x,S.player.vel.z),
     paused:S.paused, leveling:S.leveling, inMenu:S.inMenu, over:!!(S.G&&S.G.over),
     xp:S.G?S.G.xp:0, xpNext:S.G?S.G.xpNext:0, pendingLevels:S.G?S.G.pendingLevels:0,
     shots:S.G?S.G.shots:0, hits:S.G?S.G.hits:0,
@@ -82,8 +78,7 @@ window.__deadGround.state=function(){
     yaw:S.player.yaw, pitch:S.player.pitch,
     player:{x:S.player.pos.x,y:S.player.pos.y,z:S.player.pos.z,hp:S.player.hp,
       eyeH:S.player.eyeH, grounded:S.player.grounded, vy:S.player.vy,
-      speed:Math.hypot(S.player.vel.x,S.player.vel.z)},
-    sprinting:!!(S.G&&S.G.sprinting), weapon:S.G?WEAPONS[S.G.weapon].id:null,
+      speed:Math.hypot(S.player.vel.x,S.player.vel.z)}, weapon:S.G?WEAPONS[S.G.weapon].id:null,
     unlocked:S.G?S.G.unlocked.slice():[], coresRun:S.G?S.G.coresRun:0,
     metaCores:meta.cores, metaClass:meta.cls, best:meta.best,
     boss:S.G&&S.G.boss?{name:S.G.boss.bossName,hp:S.G.boss.hp,maxhp:S.G.boss.maxhp}:null,
@@ -170,19 +165,9 @@ $("startbtn").addEventListener("click",function(){
 $("restartbtn").addEventListener("click",netRestart);
 $("restartbtn2").addEventListener("click",netRestart);
 $("resumebtn").addEventListener("click",function(e){
-  S.paused=false; S.pendingLockResume=false; NET.pauseOverlay=false;
-  $("paused").classList.add("hidden");
   if (e.currentTarget) e.currentTarget.blur();
-  /* Known-denied views skip the ask entirely; delta aim just plays. */
-  requestLock(true);
+  resumeGame();
   updateCursorState();
-});
-$("lockbtn").addEventListener("click",function(e){
-  /* The one explicit retry, for views that allow lock. Resumes either
-     way: locked if it engages, delta aim if it is denied again. */
-  S.pendingLockResume=true;
-  if (e.currentTarget) e.currentTarget.blur();
-  requestLock(true, true);
 });
 $("mutebtn").addEventListener("click",toggleMute);
 }

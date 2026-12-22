@@ -9,13 +9,16 @@ import { updateBuffBar, updateHUD, updateWeaponUI } from "../ui/hud.js";
 import { LEGENDARY, checkEvolutions, feedItem } from "./meta.js";
 import { NET, netSendStats } from "../net/common.js";
 
+/* Share of the original XP that every source now awards. */
+export const XP_RATE = 0.25;
+
 export var draftBanishMode;
 
 
 /* ============================== leveling ============================== */
 export function gainXP(v){
   if (!S.G||S.G.over) return;
-  S.G.xp+=v*(S.G.stats.xpMul||1);
+  S.G.xp+=v*XP_RATE*(S.G.stats.xpMul||1);
   while (S.G.xp>=S.G.xpNext){
     S.G.xp-=S.G.xpNext; S.G.level++; S.G.pendingLevels++;
     S.G.xpNext=Math.round(6+S.G.level*4.6);

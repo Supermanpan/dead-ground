@@ -17,8 +17,6 @@ export const S = {
   touchAds: undefined,
   swayX: undefined,
   swayY: undefined,
-  lockPending: undefined,
-  pendingLockResume: undefined,
   tempGlows: undefined,
   acidPools: undefined,
   turrets: undefined,

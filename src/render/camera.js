@@ -27,8 +27,8 @@ export function updateCameraAndGun(dt){
   camera.position.set(S.player.pos.x,
     S.player.pos.y+S.player.eyeH+bobY-S.player.landDip-deathFall*1.15,
     S.player.pos.z);
-  camera.rotation.y=S.player.yaw+shakeX;
-  camera.rotation.x=S.player.pitch+shakeY+S.G.recoil*0.012;
+  camera.rotation.y=S.player.yaw+shakeX+S.G.punchYaw*0.5;
+  camera.rotation.x=S.player.pitch+shakeY+S.G.punchPitch*0.5;
   camera.rotation.z=clamp(-S.player.vel.x*Math.cos(S.player.yaw)*0.0035,-0.02,0.02)
     +deathFall*0.7;
   /* viewmodel */
@@ -52,10 +52,9 @@ export function updateCameraAndGun(dt){
     base.x+S.swayX*(1-adsT)+bobX*0.55,
     base.y+S.swayY*(1-adsT)+bobY*0.7-switchDip-reloadDip,
     base.z+S.G.recoil*0.045);
-  var sprintSway=S.G.sprinting?Math.sin(S.player.bobT*2)*0.06:0;
   var meleeSwingRot=S.G.meleeT>0?Math.sin((1-S.G.meleeT/0.32)*Math.PI):0;
   gm.group.rotation.set(S.G.recoil*0.09+reloadRot-meleeSwingRot*0.9,
-    S.swayX*1.6-meleeSwingRot*0.7,reloadRot*0.35+sprintSway-meleeSwingRot*1.1);
+    S.swayX*1.6-meleeSwingRot*0.7,reloadRot*0.35-meleeSwingRot*1.1);
   if (WEAPONS[S.G.weapon].id==="katana") gm.group.rotation.z+=0.5;
   /* akimbo left pistol */
   var showAkimbo=WEAPONS[S.G.weapon].id==="pistol"&&S.G.stats.akimbo>0&&viewmodel.visible;

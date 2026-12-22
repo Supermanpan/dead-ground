@@ -123,7 +123,7 @@ export function netUpdateAvatars(dt){
     av.animT+=dt*(2+spd*2.1);
     var gait=clamp(spd/2.4,0,2.2), t=av.animT;
     var down=pl.downed||pl.dead;
-    av.hips.rotation.x=lerp(av.hips.rotation.x,down?-1.35:(pl.sprinting?0.22:0.05),dt*8);
+    av.hips.rotation.x=lerp(av.hips.rotation.x,down?-1.35:0.05,dt*8);
     av.hips.position.y=lerp(av.hips.position.y,
       down?0.32:(pl.crouch?0.62:0.98+Math.abs(Math.sin(t))*0.04*gait),dt*10);
     if (down){

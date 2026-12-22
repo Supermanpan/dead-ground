@@ -47,7 +47,6 @@
     <div class="tick" id="tick-l"></div><div class="tick" id="tick-r"></div>
     <div id="dot"></div>
   </div>
-  <div id="steerring"><span>CENTER STEER</span></div>
   <div id="hitmark"></div>
   <div id="scope"></div>
   <div id="dmgdir"><div></div></div>
@@ -74,7 +73,7 @@
   <button class="tbtn" id="wepbtn">WEP</button>
   <button class="tbtn" id="usebtn">USE</button>
   <button class="tbtn" id="skillbtn">SKILL</button>
-  <button class="tbtn" id="sprintbtn">SPRINT</button>
+  <button class="tbtn" id="walkbtn">WALK</button>
 
   <div class="overlay" id="start">
     <div class="panel">
@@ -237,9 +236,9 @@
       </div>
       <div class="controls">
         <div><b>Move like CS</b><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move, mouse to aim —
-          no mouse lock needed, the cursor hides in game. Push the mouse to a screen edge to keep turning.
-          <kbd>Shift</kbd> <b>sprint</b> (fast, but wide spread and no ADS), <kbd>Ctrl</kbd> crouch, <kbd>Space</kbd> jump.
-          Moving and jumping wreck your accuracy — stop, then shoot.</div>
+          the mouse locks when you deploy.
+          <kbd>Shift</kbd> <b>walk</b> (slower, more accurate), <kbd>Ctrl</kbd> crouch, <kbd>Space</kbd> jump.
+          Running and jumping wreck your accuracy: stop or counter-strafe, then shoot, and pull down against the spray.</div>
         <div><b>Shoot</b>Left click fire, right click aim / scope, <kbd>R</kbd> reload.
           Headshots deal 2.2×. Red barrels explode.</div>
         <div><b>Weapons</b><kbd>1</kbd> Rifle &nbsp;<kbd>2</kbd> Shotgun &nbsp;<kbd>3</kbd> Pistol.
@@ -263,7 +262,7 @@
       <p style="margin:22px 0 6px"><button class="big" id="startbtn">Deploy</button></p>
       <p style="margin:8px 0 0;display:flex;gap:8px;justify-content:center;flex-wrap:wrap"><button class="ghost lockbtn" id="soundbtn1" type="button">🔊 Gun Sounds — pick yours</button>
         <button class="ghost lockbtn" id="mixbtn1" type="button">Volume Mixer</button></p>
-      <p class="tag" style="font-size:13px" id="startnote">Just move your mouse to aim — <b>no mouse lock needed</b>. Delta aim is the default: the cursor hides in game, moving the mouse turns you exactly like locked aim, and pushing to a screen edge keeps turning. If your view allows real mouse lock, Deploy uses it; if it blocks lock, delta aim simply stays on — no repeated denied messages. <kbd>V</kbd> cycles Center Steer / Drag Look, arrow keys turn as backup, pause (<kbd>P</kbd>) for aim mode and sensitivity. The AK fires your uploaded sample; shotgun and pistol default to the CS2-style set.</p>
+      <p class="tag" style="font-size:13px" id="startnote">Deploy locks your mouse; <kbd>Esc</kbd> releases it and pauses. Bullets follow a spray pattern, so tap or burst at range. The AK fires your uploaded sample; shotgun and pistol default to the CS2-style set.</p>
     </div>
   </div>
 
@@ -282,22 +281,15 @@
       <div class="kicker">Paused</div>
       <h1 style="font-size:clamp(34px,7vw,56px)">Hold Position</h1>
       <p class="tag">The horde waits. For now.</p>
-      <p class="tag" id="pausehint" style="font-size:13px" aria-live="polite">Resume plays with delta aim — move the mouse to aim, no lock needed, cursor hidden in game. <b>Lock Mouse</b> tries real lock if your view allows it, and resumes either way. <kbd>P</kbd> also resumes.</p>
+      <p class="tag" id="pausehint" style="font-size:13px" aria-live="polite">Click Resume to lock the mouse and keep playing. Esc pauses.</p>
       <p style="margin:20px 0 10px"><button class="big" id="resumebtn">Resume</button></p>
-      <p><button class="ghost lockbtn" id="lockbtn" type="button">Lock Mouse</button>
+      <p>
          <button class="ghost lockbtn" id="soundbtn2" type="button">🔊 Gun Sounds</button>
          <button class="ghost lockbtn" id="mixbtn2" type="button">Volume Mixer</button>
          <button class="ghost" id="restartbtn2">Restart run</button>
          <button class="ghost" id="mutebtn">Sound: on</button>
          <button class="ghost hidden" id="leavesquadbtn" type="button">Leave squad</button></p>
       <p class="tag hidden" id="pausecoopnote" style="font-size:13px;color:#bfeaff">Co-op: the horde does <b>not</b> pause while this menu is open — you can be hit. Resume fast.</p>
-      <p class="aimlabel">Aim mode <span>(<kbd>V</kbd> cycles in game, arrows turn too)</span></p>
-      <div class="aimmodes" role="group" aria-label="Aim mode">
-        <button class="aimbtn" type="button" data-aim="flick">Delta + Edge</button>
-        <button class="aimbtn" type="button" data-aim="center">Center Steer</button>
-        <button class="aimbtn" type="button" data-aim="drag">Drag Look</button>
-      </div>
-      <p id="aimdesc" aria-live="polite"></p>
       <p class="senswrap" style="justify-content:center;margin-top:14px">
         <label for="sens1">Mouse sensitivity</label>
         <input type="range" class="sensslider" id="sens1" min="0.4" max="2.5" step="0.05" value="1">
@@ -306,7 +298,6 @@
         <label for="fovslider">Field of view</label>
         <input type="range" id="fovslider" min="60" max="100" step="1" value="74">
         <span class="sensval" id="fovval" style="min-width:44px">74°</span></p>
-      <p id="lockstatus" aria-live="polite"></p>
     </div>
   </div>
 
@@ -410,8 +401,7 @@
   </div>
 
   <div id="lockhint" class="hidden" role="status" aria-live="polite">
-    <strong id="lockhinttitle">Delta aim is on</strong>
-    <span id="lockhintsub">Move the mouse to aim — push to a screen edge to keep turning.</span>
+    <strong>Click to lock your mouse</strong>
   </div>
   <div id="errbox"></div>
 </div>

@@ -32,7 +32,7 @@ export function netBuildSnapshot(){
       vx:r2(pl.vx||0),vz:r2(pl.vz||0),weapon:pl.weapon||0,
       hp:Math.round(pl.hp||0),maxhp:Math.round(pl.maxhp||100),
       armor:Math.round(pl.armor||0),downed:!!pl.downed,dead:!!pl.dead,
-      level:pl.level||1,kills:pl.kills||0,sprinting:!!pl.sprinting,
+      level:pl.level||1,kills:pl.kills||0,
       crouch:!!pl.crouch,grounded:pl.grounded!==false,
       reviveFrac:r2(NET.reviveProgress[id]||0),
       bleedFrac:r2(pl.bleedFrac||0)};
@@ -734,7 +734,7 @@ export function netHostHandleInteract(pl,msg){
       reward.armor=40; reward.pop="Loot: +40 armor";
     } else if (roll<0.9){
       reward.overdrive=20; reward.pop="Loot: OVERDRIVE 20s";
-    } else { reward.xp=12; reward.pop="Loot: +12 XP"; }
+    } else { reward.xp=12; reward.pop="Loot: +3 XP"; }
     sfx.pickup();
     spawnParticles(sparkPS,o.x,(o.y||0)+1,o.z,26,0x37e0c8,3,0.6,-1);
     netSendTo(pl.id,reward);

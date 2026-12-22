@@ -6,7 +6,7 @@ import { sfx } from "../audio/gunSounds.js";
 import { scene } from "../render/renderer.js";
 import { viewmodel } from "../render/guns.js";
 import { newGame } from "./state.js";
-import { clearLockTimers, exitLock, hideLockHint, requestLock, resetLockUI } from "../input/input.js";
+import { exitLock, hideLockHint, requestLock, } from "../input/input.js";
 import { spawnZombie } from "./spawning.js";
 import { orbPool } from "./pickups.js";
 import { dmgNums, updateHUD, updateWeaponUI } from "../ui/hud.js";
@@ -46,8 +46,7 @@ export function startGame(){
   S.G=null; newGame();
   S.inMenu=false; S.paused=false; S.leveling=false;
   S.mouseDown=false; S.rmbHeld=false; S.touchAds=false;
-  clearLockTimers(); S.lockPending=false; S.pendingLockResume=false;
-  hideLockHint(); resetLockUI();
+  hideLockHint();
   $("start").classList.add("hidden");
   $("gameover").classList.add("hidden");
   $("paused").classList.add("hidden");
@@ -59,7 +58,7 @@ export function startGame(){
   viewmodel.visible=true;
   updateHUD(); updateWeaponUI();
   netOnRunStart();
-  requestLock(true);
+  requestLock();
 }
 export function gameOver(){
   S.G.over=true;

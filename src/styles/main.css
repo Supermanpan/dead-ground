@@ -6,8 +6,7 @@
   #wrap{position:fixed;inset:0;height:100dvh}
   #gl{position:absolute;inset:0}
   #gl canvas{display:block;touch-action:none}
-  /* Delta aim is the primary aim: hide the OS cursor while playing so
-     it feels like locked FPS aim. Removed on pause/menus/drafts. */
+  /* Hide the OS cursor while the mouse is locked in play. */
   body.aiming,body.aiming *{cursor:none!important}
   .hidden{display:none!important}
 
@@ -161,7 +160,7 @@
     transform:translateX(-50%);z-index:7;pointer-events:none;
     width:max-content;max-width:min(92vw,430px);text-align:center;font:inherit;
     background:rgba(5,8,6,.84);border:1px solid rgba(255,176,78,.75);color:#f2e7cf;
-    padding:8px 20px 9px;line-height:1.4;opacity:0;transition:opacity .3s}
+    padding:8px 20px 9px;line-height:1.4;}
   #lockhint strong{display:block;font-size:15px;font-weight:900;letter-spacing:.14em;
     text-transform:uppercase;color:#ffb04e}
   #lockhint span{display:block;font-size:12.5px;font-weight:600;color:#e6dcc4;margin-top:1px}
@@ -243,18 +242,6 @@
     color:#cfd6c2;margin:16px 0 7px}
   .aimlabel span{color:#9fb08c;font-weight:700;letter-spacing:.04em;text-transform:none}
   .aimmodes{display:flex;gap:7px;justify-content:center;flex-wrap:wrap}
-  .aimbtn{background:rgba(255,255,255,.06);color:#cfd6c2;border:1px solid rgba(255,255,255,.28);
-    padding:10px 15px;font-weight:900;letter-spacing:.07em;text-transform:uppercase;font-size:12px;min-height:42px}
-  .aimbtn:hover{border-color:#ffb04e;color:#ffc478}
-  .aimbtn.on{background:#c92e22;border-color:#ff7a6a;color:#fff}
-  #aimdesc{font-size:13px;line-height:1.5;color:#c9d2ba;margin:8px auto 0;max-width:600px}
-  #aimdesc b{color:#ffb04e}
-  #steerring{position:absolute;left:50%;top:50%;width:min(19vw,150px);aspect-ratio:1;
-    transform:translate(-50%,-50%);border:1.5px dashed rgba(255,176,78,.5);border-radius:50%;
-    z-index:5;pointer-events:none;display:none}
-  #steerring span{position:absolute;left:50%;bottom:-20px;transform:translateX(-50%);
-    font-size:10px;font-weight:900;letter-spacing:.22em;color:rgba(255,176,78,.85);
-    text-shadow:0 1px 4px #000;white-space:nowrap}
   @media (max-width:620px){
     .labrow{flex-wrap:wrap} .labrow .meta{flex:1 1 calc(100% - 44px)}
     .playbtn,.usebtn{flex:1} #soundlab .panel{padding:16px 14px}
@@ -300,8 +287,8 @@
     border-left:3px solid #ffb04e;padding:3px 9px;text-transform:uppercase}
   .feeditem.boss{border-left-color:#ff5147;color:#ffb3ab}.feeditem.obj{border-left-color:#ffd75e;color:#ffe9a8}
   .feeditem.evo{border-left-color:#b46bff;color:#e3ccff}
-  #sprintbtn{right:186px;bottom:calc(312px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));width:64px;height:64px;background:rgba(90,60,10,.5);border-color:rgba(255,176,78,.9)}
-  #sprintbtn.on{background:rgba(255,176,78,.75);color:#1a1206}
+  #walkbtn{right:186px;bottom:calc(312px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));width:64px;height:64px;background:rgba(90,60,10,.5);border-color:rgba(255,176,78,.9)}
+  #walkbtn.on{background:rgba(255,176,78,.75);color:#1a1206}
   .card .rar{font-size:10px;font-weight:900;letter-spacing:.26em;text-transform:uppercase;display:block;margin-top:4px}
   .card.rare{box-shadow:0 0 0 1px rgba(87,215,255,.55),0 0 18px rgba(87,215,255,.18)}
   .card.epic{box-shadow:0 0 0 1px rgba(180,107,255,.7),0 0 22px rgba(180,107,255,.28)}

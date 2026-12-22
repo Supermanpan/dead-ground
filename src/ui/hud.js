@@ -55,7 +55,7 @@ export function updateHUD(){
   if (S.G.overdriveT>0)
     chips.push('<span class="abchip">Overdrive '+Math.ceil(S.G.overdriveT)+'s</span>');
   chips.push('<span class="abchip" style="border-color:rgba(255,215,94,.7);color:#ffe9a8">◆ '+S.G.coresRun+' cores</span>');
-  if (S.G.sprinting) chips.push('<span class="abchip">SPRINT</span>');
+  if (S.G.walking) chips.push('<span class="abchip">WALK</span>');
   ab.innerHTML=chips.join("");
 }
 export function updateWeaponUI(){

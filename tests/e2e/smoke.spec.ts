@@ -49,3 +49,42 @@ test('invite link points at the address the game is served from', async ({ page,
   const link = await page.evaluate(() => (window as any).__deadGround.net.inviteLink('ABCD'));
   expect(link).toBe(`${baseURL}/#room=ABCD`);
 });
+
+const deploy = async (page: Page) => {
+  await page.goto('/');
+  await page.locator('#startbtn').click();
+  await expect.poll(async () => (await hooks(page)).locked).toBe(true);
+};
+
+test('deploy locks the mouse and losing the lock pauses', async ({ page }) => {
+  await deploy(page);
+  const yaw = () => page.evaluate(() => (window as any).__deadGround.state().paused);
+  await page.evaluate(() => document.exitPointerLock());
+  await expect.poll(yaw).toBe(true);
+  await expect(page.locator('#paused')).toBeVisible();
+  await page.waitForTimeout(1500);
+  await page.locator('#resumebtn').click();
+  await expect.poll(async () => (await hooks(page)).locked).toBe(true);
+  expect((await hooks(page)).paused).toBe(false);
+});
+
+test('running is inaccurate, stopping is accurate', async ({ page }) => {
+  await deploy(page);
+  const still = (await hooks(page)).spread;
+  await page.keyboard.down('s');
+  await expect.poll(async () => (await hooks(page)).speed, { timeout: 20_000 }).toBeGreaterThan(5);
+  expect((await hooks(page)).spread).toBeGreaterThan(still + 0.07);
+  await page.keyboard.up('s');
+  await expect.poll(async () => (await hooks(page)).spread).toBeLessThan(still + 0.005);
+});
+
+test('XP is awarded at a quarter rate', async ({ page }) => {
+  await deploy(page);
+  const gained = await page.evaluate(() => {
+    const d = (window as any).__deadGround;
+    const before = d.state().xp;
+    d.test.gainXP(8);
+    return d.state().xp - before;
+  });
+  expect(gained).toBeCloseTo(2);
+});
