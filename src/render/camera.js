@@ -54,7 +54,7 @@ export function updateCameraAndGun(dt){
     base.z+S.G.recoil*0.045);
   var meleeSwingRot=S.G.meleeT>0?Math.sin((1-S.G.meleeT/0.32)*Math.PI):0;
   gm.group.rotation.set(S.G.recoil*0.09+reloadRot-meleeSwingRot*0.9,
-    S.swayX*1.6-meleeSwingRot*0.7,reloadRot*0.35-meleeSwingRot*1.1);
+    S.swayX*1.6-meleeSwingRot*0.7+0.13*(1-adsT),reloadRot*0.35-meleeSwingRot*1.1);
   if (WEAPONS[S.G.weapon].id==="katana") gm.group.rotation.z+=0.5;
   /* akimbo left pistol */
   var showAkimbo=WEAPONS[S.G.weapon].id==="pistol"&&S.G.stats.akimbo>0&&viewmodel.visible;
