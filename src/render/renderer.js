@@ -33,7 +33,7 @@ $("gl").appendChild(renderer.domElement);
 
 scene = new THREE.Scene();
 scene.background = new THREE.Color(0x0a0e15);
-scene.fog = new THREE.FogExp2(0x0c1017, 0.0056);
+scene.fog = new THREE.FogExp2(0x3a2b27, 0.0068);
 camera = new THREE.PerspectiveCamera(74, window.innerWidth/window.innerHeight, 0.05, 480);
 scene.add(camera);
 window.addEventListener("resize", function(){
@@ -42,9 +42,9 @@ window.addEventListener("resize", function(){
   renderer.setSize(window.innerWidth, window.innerHeight);
 });
 
-hemi = new THREE.HemisphereLight(0x54688e, 0x2a2318, 1.32);
+hemi = new THREE.HemisphereLight(0x8a86a0, 0x4a3426, 1.7);
 scene.add(hemi);
-moon = new THREE.DirectionalLight(0xa9c2e8, 1.95);
+moon = new THREE.DirectionalLight(0xffc49a, 2.1);
 moon.position.set(-38, 52, -24);
 moon.castShadow = true;
 moon.shadow.mapSize.set(2048,2048);

@@ -1,7 +1,8 @@
 import * as THREE from "three";
 import { rand } from "../core/utils";
 import { glowSprite, texRust } from "../render/textures.js";
-import { MAT, addObstacle, box, cyl, mesh, scene, sph } from "../render/renderer.js";
+import { standingWall } from "./ruins.js";
+import { MAT, addObstacle, box, cyl, mesh, scene } from "../render/renderer.js";
 
 export var barrels, fireBarrels;
  /* ambient burning barrels */
@@ -147,11 +148,7 @@ fireBarrels = [];
 
   /* ruined interior walls (cover) */
   function ruinWall(x,z,len,ry,h){
-    var w=mesh(box(len,h,0.45), MAT.darkConc, x,h/2,z);
-    w.rotation.y=ry;
-    var top=mesh(box(len*rand(0.4,0.7),rand(0.4,0.9),0.45), MAT.darkConc,
-      x+rand(-len/5,len/5), h+0.3, z);
-    top.rotation.y=ry; top.rotation.z=rand(-0.06,0.06);
+    standingWall(x,z,len,ry,h);
     var alongX=Math.abs(Math.cos(ry))>0.7;
     addObstacle(x,z, alongX?len/2:0.4, alongX?0.4:len/2, h+0.6);
   }
@@ -167,24 +164,13 @@ fireBarrels = [];
   makeBarrel(25,18,false); makeBarrel(25.8,17.2,false);
   makeBarrel(-25,-18,false); makeBarrel(-25.8,-17.2,false);
 
-  /* rubble, cones, trash */
-  var rubbleGeo=new THREE.DodecahedronGeometry(0.32,0);
-  for (var i=0;i<190;i++){
-    var r=mesh(rubbleGeo, MAT.rubble, rand(-84,84),rand(0.05,0.2),rand(-84,84));
-    r.scale.setScalar(rand(0.35,1.7)); r.scale.y*=0.6;
-    r.rotation.set(rand(0,3),rand(0,3),rand(0,3));
-    if (Math.random()<0.5) r.castShadow=false;
-  }
+  /* cones (rubble lives in ruins.js) */
   for (var c=0;c<16;c++){
     var g=new THREE.Group(); g.position.set(rand(-80,80),0,rand(-80,80)); scene.add(g);
     mesh(cyl(0.03,0.19,0.55,12), MAT.cone, 0,0.28,0,g);
     mesh(cyl(0.115,0.15,0.13,12), MAT.white, 0,0.3,0,g);
     mesh(box(0.42,0.04,0.42), MAT.cone, 0,0.02,0,g);
     if (Math.random()<0.3){ g.rotation.z=Math.PI/2; g.position.y=0.2; }
-  }
-  for (var b=0;b<22;b++){
-    var bag=mesh(sph(rand(0.32,0.5),10), MAT.bag, rand(-83,83),0.26,rand(-83,83));
-    bag.scale.y=0.72;
   }
   /* dead trees */
   [[-36,30],[36,-30],[36,34],[-36,-34]].forEach(function(p){

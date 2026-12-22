@@ -132,3 +132,15 @@ test('a co-op guest can build and the host receives it', async ({ page }) => {
   expect(count).toBe(1);
   expect(errors).toEqual([]);
 });
+
+test('exit to menu ends the run and a new one can start', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('#startbtn').click();
+  await page.keyboard.press('p');
+  await page.locator('#exitbtn').click();
+  await page.locator('#exitbtn').click();
+  await expect(page.locator('#start')).toBeVisible();
+  await expect(page.locator('#hud')).toBeHidden();
+  await page.locator('#startbtn').click();
+  await expect(page.locator('#hud')).toBeVisible();
+});

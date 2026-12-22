@@ -1,9 +1,7 @@
 import { S } from "../core/state.js";
 import { $ } from "../core/utils";
 import { buildMetaUI, meta, saveMeta } from "../game/meta.js";
-import { NET } from "../net/common.js";
-import { netLeaveSession } from "../net/session.js";
-import { menuZombies, spawnMenuZombies } from "../game/flow.js";
+import { exitToMenu } from "../game/flow.js";
 
 
 /** Runs this module's start-up statements. Called once, in order, by main.js. */
@@ -20,12 +18,13 @@ export function initUiMenu() {
     });
   }
   var mb=$("menubtn");
-  if (mb) mb.addEventListener("click",function(){
-    if (NET.mode!=="solo") netLeaveSession(true);
-    $("gameover").classList.add("hidden");
-    $("start").classList.remove("hidden");
-    S.inMenu=true; buildMetaUI();
-    if (!menuZombies.length) spawnMenuZombies();
+  if (mb) mb.addEventListener("click",exitToMenu);
+  /* leaving mid-run throws the run away, so ask for a second click */
+  var xb=$("exitbtn"), armed=0;
+  xb.addEventListener("click",function(){
+    if (Date.now()-armed<3000){ armed=0; xb.textContent="Exit to menu"; exitToMenu(); return; }
+    armed=Date.now(); xb.textContent="Click again to end run";
+    setTimeout(function(){ if (Date.now()-armed>=2900) xb.textContent="Exit to menu"; },3000);
   });
   buildMetaUI();
 })();

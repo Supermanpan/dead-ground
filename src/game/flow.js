@@ -13,7 +13,14 @@ import { orbPool } from "./pickups.js";
 import { dmgNums, updateHUD, updateWeaponUI } from "../ui/hud.js";
 import { buildMetaUI, endObjective, meta, saveMeta, setBlackout } from "./meta.js";
 import { NET } from "../net/common.js";
-import { netOnRunStart } from "../net/session.js";
+import { netLeaveSession, netOnRunStart } from "../net/session.js";
+import { clearCompanions } from "../entities/companions.js";
+import { clearCoins } from "./coins.js";
+import { clearBarricades } from "../world/barricades.js";
+import { clearExpansionFx } from "../ui/minimap.js";
+import { resetInteractables } from "../world/zones.js";
+import { barrels } from "../world/props.js";
+import { decals } from "../render/particles.js";
 
 export var menuZombies;
 
@@ -62,6 +69,32 @@ export function startGame(){
   netOnRunStart();
   requestLock();
 }
+/* Leave the run (or the death screen) and go back to the title screen. */
+export function exitToMenu(){
+  closeShop(false);
+  if (NET.mode!=="solo") netLeaveSession(true);
+  if (S.G){
+    if (!S.G.coresBanked&&S.G.coresRun>0){ meta.cores+=S.G.coresRun; saveMeta(); }
+    S.G.zombies.forEach(function(z){ scene.remove(z.mesh.group); });
+    S.G.pickups.forEach(function(p){ scene.remove(p.group); });
+  }
+  S.inMenu=true; S.paused=false; S.leveling=false; S.G=null;
+  S.mouseDown=false; S.rmbHeld=false; S.touchAds=false;
+  S.acidPools.forEach(function(p){ scene.remove(p.mesh); }); S.acidPools=[];
+  orbPool.forEach(function(o){ o.active=false; o.mesh.visible=false; o.glow.visible=false; });
+  dmgNums.forEach(function(d){ d.el.style.display="none"; });
+  decals.forEach(function(d){ d.mesh.visible=false; });
+  clearCompanions(); clearCoins(); clearBarricades(); clearExpansionFx(); resetInteractables();
+  barrels.forEach(function(b){ b.dead=false; b.hp=22; b.group.visible=true; });
+  hideLockHint(); exitLock();
+  ["gameover","paused","levelup","shop","soundlab","mixer","hud","cross"].forEach(function(id){ $(id).classList.add("hidden"); });
+  ["scope","bossbar","objective","downedbanner"].forEach(function(id){ $(id).style.display="none"; });
+  ["prompt","zonetoast","hitmark","killpop"].forEach(function(id){ $(id).style.opacity=0; });
+  viewmodel.visible=false;
+  $("start").classList.remove("hidden");
+  buildMetaUI();
+  if (!menuZombies.length) spawnMenuZombies();
+}
 export function gameOver(){
   closeShop(false);
   S.G.over=true;
@@ -92,6 +125,7 @@ export function gameOver(){
     "Somewhere out there, a zombie is wearing your vest now.",
     "Dead Ground keeps its name.","Wave "+S.G.wave+" was one wave too many."]);
   setTimeout(function(){
+    if (S.inMenu) return;   /* already left for the menu */
     $("gameover").classList.remove("hidden");
     $("hud").classList.add("hidden");
     $("cross").classList.add("hidden");

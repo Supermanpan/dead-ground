@@ -563,7 +563,7 @@ rainGeo.setAttribute("position",new THREE.BufferAttribute(rainPos,3));
 rain = new THREE.Points(rainGeo,new THREE.PointsMaterial({
   color:0x9fc4e8,size:0.14,transparent:true,opacity:0.55,depthWrite:false}));
 rain.visible=false; rain.frustumCulled=false; scene.add(rain);
-baseFog = 0.0056; baseHemi = 1.32; baseAmb = 0.78;
+baseFog = 0.0068; baseHemi = 1.7; baseAmb = 0.78;
 /* boss */
 BOSS_KINDS = [
  {kind:"charger",name:"THE JUGGERNAUT",tint:0x8a2a1a,sub:"It charges. Sidestep the telegraph."},

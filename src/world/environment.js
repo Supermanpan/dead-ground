@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { choice, lerp, rand } from "../core/utils";
-import { canvasTex, facadeTex, glowSprite, soft } from "../render/textures.js";
+import { canvasTex, glowSprite, soft } from "../render/textures.js";
+import { buildRuins } from "./ruins.js";
 import { MAT, addObstacle, box, cyl, mesh, scene } from "../render/renderer.js";
 
 export var ARENA;
@@ -41,70 +42,30 @@ ARENA = 88;
     man.castShadow=false;
   }
 
-  /* perimeter buildings */
-  function facadeMat(base,brick,lit){
-    var t=facadeTex(base,brick,lit);
-    return new THREE.MeshStandardMaterial({map:t,emissive:0xffffff,emissiveMap:t,
-      emissiveIntensity:0.3,roughness:0.94,bumpMap:t,bumpScale:2.5});
-  }
-  var facades = [
-    facadeMat("#5a463c",true,0.12), facadeMat("#686862",false,0.16),
-    facadeMat("#4e484c",true,0.08), facadeMat("#6e6254",false,0.2),
-    facadeMat("#53423a",true,0.1)
-  ];
-  var roofMat = new THREE.MeshStandardMaterial({color:0x1e2022, roughness:1});
-  function building(x,z,w,d,h,ry){
-    var mats=[choice(facades),choice(facades),roofMat,roofMat,choice(facades),choice(facades)];
-    var b=new THREE.Mesh(box(w,h,d), mats);
-    b.position.set(x,h/2,z); b.rotation.y=ry||0;
-    b.castShadow=true; b.receiveShadow=true; scene.add(b);
-    /* rooftop clutter */
-    if (Math.random()<0.7){
-      mesh(box(rand(1.5,3),rand(0.8,1.6),rand(1.5,3)), MAT.rust,
-        x+rand(-w/4,w/4), h+0.6, z+rand(-d/4,d/4));
-    }
-    if (Math.random()<0.4){ /* water tower silhouette */
-      var tw=new THREE.Group(); tw.position.set(x+rand(-w/4,w/4),h,z+rand(-d/4,d/4)); scene.add(tw);
-      mesh(cyl(1.6,1.8,3,10), MAT.woodDark, 0,2.6,0,tw);
-      mesh(cyl(0.1,1.9,1.2,10), MAT.roofMat||roofMat, 0,4.7,0,tw);
-      [[-1.2,-1.2],[1.2,-1.2],[-1.2,1.2],[1.2,1.2]].forEach(function(l){
-        mesh(cyl(0.09,0.09,1.6,6), MAT.woodDark, l[0],0.8,l[1],tw); });
-    }
-  }
-  var ring = 104;
-  for (var side=0;side<4;side++){
-    var pos=-ring;
-    while (pos<ring){
-      var w=rand(13,22), d=rand(11,17), h=rand(17,40);
-      var c=pos+w/2;
-      if (side===0) building(c,-ring-d/2+6,w,d,h,0);
-      if (side===1) building(c, ring+d/2-6,w,d,h,0);
-      if (side===2) building(-ring-d/2+6,c,d,w,h,0);
-      if (side===3) building( ring+d/2-6,c,d,w,h,0);
-      pos+=w+rand(0.5,3);
-    }
-  }
-  /* distant skyline silhouettes */
-  var silMat=new THREE.MeshBasicMaterial({color:0x0d1219});
-  for (var sk=0;sk<26;sk++){
-    var a=sk/26*Math.PI*2+rand(-0.06,0.06), r=rand(155,195), bh=rand(30,72);
-    var sil=new THREE.Mesh(box(rand(14,26),bh,14), silMat);
-    sil.position.set(Math.cos(a)*r,bh/2,Math.sin(a)*r); scene.add(sil);
-  }
-  /* night sky: horizon glow from the burning city, clouds, stars, moon */
+  buildRuins();
+
+  /* smoke-choked dusk over the burnt-out city */
   var sky=canvasTex(2048,1024,function(g,w,h){
     var gr=g.createLinearGradient(0,0,0,h);
-    gr.addColorStop(0,"#03050b"); gr.addColorStop(0.3,"#0a101d"); gr.addColorStop(0.44,"#1a2233");
-    gr.addColorStop(0.5,"#3a2a2a"); gr.addColorStop(0.55,"#0c1017"); gr.addColorStop(1,"#0c1017");
+    gr.addColorStop(0,"#0d1220"); gr.addColorStop(0.25,"#232a3d"); gr.addColorStop(0.39,"#54434a");
+    gr.addColorStop(0.47,"#a5603a"); gr.addColorStop(0.51,"#6e4433"); gr.addColorStop(0.58,"#2a2220"); gr.addColorStop(1,"#2a2220");
     g.fillStyle=gr; g.fillRect(0,0,w,h);
-    for (var st=0;st<1400;st++){ g.fillStyle="rgba(215,228,255,"+rand(0.15,0.9)+")";
-      var s=Math.random()<0.04?2.2:1.1; g.fillRect(rand(0,w),Math.pow(Math.random(),1.5)*h*0.42,s,s); }
-    for (var c=0;c<170;c++){
-      var x=rand(0,w), y=rand(h*0.18,h*0.47), r=rand(30,130);
-      g.save(); g.translate(x,y); g.scale(2.6,0.55);
+    for (var st=0;st<500;st++){ g.fillStyle="rgba(225,232,255,"+rand(0.15,0.8)+")"; g.fillRect(rand(0,w),Math.pow(Math.random(),1.5)*h*0.25,1.2,1.2); }
+    for (var c=0;c<320;c++){
+      var x=rand(0,w), y=rand(h*0.14,h*0.48), r=rand(30,130);
+      g.save(); g.translate(x,y); g.scale(2.4,0.6);
       var cl=g.createRadialGradient(0,0,0,0,0,r);
-      cl.addColorStop(0,choice(["rgba(70,82,108,.22)","rgba(20,24,34,.4)","rgba(92,66,62,.16)"])); cl.addColorStop(1,"rgba(0,0,0,0)");
+      cl.addColorStop(0,choice(["rgba(30,26,30,.4)","rgba(20,19,25,.45)","rgba(150,92,62,.2)"])); cl.addColorStop(1,"rgba(0,0,0,0)");
       g.fillStyle=cl; g.fillRect(-r,-r,r*2,r*2); g.restore();
+    }
+    for (var p=0;p<9;p++){                                 /* smoke columns */
+      var px=rand(0,w), py=h*0.5, pr=rand(10,24);
+      for (var k=0;k<16;k++){
+        var sm=g.createRadialGradient(px,py,0,px,py,pr);
+        sm.addColorStop(0,"rgba(16,13,14,.55)"); sm.addColorStop(1,"rgba(16,13,14,0)");
+        g.fillStyle=sm; g.fillRect(px-pr,py-pr,pr*2,pr*2);
+        px+=rand(2,14); py-=pr*0.55; pr*=1.09;
+      }
     }
   });
   sky.mapping=THREE.EquirectangularReflectionMapping;
