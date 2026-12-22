@@ -5,20 +5,22 @@ import { sfx } from "../audio/gunSounds.js";
 import { groundHeightAt, zoneOf } from "../world/zones.js";
 import { buildZombieMesh } from "../entities/zombies.js";
 import { WEAPONS } from "./state.js";
+import { waveBonus } from "./economy";
+import { addCoins, bankCoins } from "./coins.js";
 import { isTouch } from "../input/input.js";
 import { collideCircle } from "./collision.js";
 import { showKillPop, updateHUD } from "../ui/hud.js";
 import { spawnBoss, startObjective } from "./meta.js";
-import { NET, netAllPlayerPositions, netPlayerCount } from "../net/common.js";
+import { NET, netAllPlayerPositions, netPlayerCount, netRewardGuests } from "../net/common.js";
 import { netOnNewWave } from "../net/session.js";
 
 export var SPAWN_POINTS, spI;
 
 export function hordeCap(){
   var w=S.G?S.G.wave:1;
-  var base=Math.min(isTouch?42:68, 26+w*5);
+  var base=Math.min(isTouch?52:100, 28+w*7);
   if (NET.mode==="host") base=Math.round(base*(1+0.55*(netPlayerCount()-1)));
-  return Math.min(120,base);
+  return Math.min(150,base);
 }
 export function farGates(n){
   var pz=zoneOf(S.player.pos.x,S.player.pos.z,S.player.pos.y);
@@ -119,11 +121,15 @@ export function nextWave(first){
       if (S.G.unlocked[i]&&S.G.reserve[i]!==Infinity)
         S.G.reserve[i]+=Math.round(w.reserve*0.45);
     });
-    showKillPop("Ammo resupply +"+(2+S.G.wave)+" cores");
+    var bonus=waveBonus(S.G.wave-1);
+    bankCoins();
+    addCoins(bonus);
+    if (NET.mode==="host") netRewardGuests({coins:bonus,bank:true});
+    showKillPop("Wave bonus ● "+bonus+" · ammo resupplied");
   }
   /* the wave arrives as a flood, not a trickle (scaled per squad size) */
   var scaleN=NET.mode==="host"?1+0.5*(netPlayerCount()-1):1;
-  spawnCluster(Math.round((first?14:Math.min(12+S.G.wave*3,34))*scaleN), farGates(3));
+  spawnCluster(Math.round((first?14:Math.min(10+S.G.wave*6,80))*scaleN), farGates(3));
   if (S.G.wave%5===0) spawnBoss();
   else if (S.G.wave>=2) startObjective();
   var intro={3:"spitter",4:"exploder",5:"leaper",6:"screamer",7:"armored",8:"stalker"};

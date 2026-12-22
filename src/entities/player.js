@@ -8,11 +8,11 @@ import { fireArc } from "../render/particles.js";
 import { viewmodel } from "../render/guns.js";
 import { WEAPONS } from "../game/state.js";
 import { magSize } from "../game/upgrades.js";
-import { joyVec, keys, touchWalk } from "../input/input.js";
+import { joyVec, keys, touchSprint } from "../input/input.js";
 import { collideCircle } from "../game/collision.js";
 import { damageZombie, tryFire, updateRecoil } from "../combat/weapons.js";
 import { updateHUD, updateWeaponUI } from "../ui/hud.js";
-import { CROUCH_FACTOR, GRAVITY, JUMP_SPEED, WALK_FACTOR, airMove, groundMove, runSpeed } from "../game/movement";
+import { CROUCH_FACTOR, GRAVITY, JUMP_SPEED, SPRINT_FACTOR, airMove, groundMove, runSpeed } from "../game/movement";
 import { NET } from "../net/common.js";
 import { netGoDown } from "../net/players.js";
 import { gameOver } from "../game/flow.js";
@@ -45,7 +45,7 @@ export function hurtPlayer(dmg,fromX,fromZ){
     else gameOver();
   }
 }
-/* Top running speed with the held weapon, before walk or crouch. */
+/* Top running speed with the held weapon, before sprint or crouch. */
 export function fullSpeed(){
   var w=WEAPONS[S.G.weapon], st=S.G.stats;
   var speed=runSpeed(w.id)*st.speedMul*(S.G.adrenalineT>0?1.22:1)*(S.G.overdriveT>0?1.18:1);
@@ -61,14 +61,14 @@ export function updatePlayer(dt){
   if (keys["a"]) str-=1;
   if (keys["d"]) str+=1; /* arrows turn the camera (updateKeyLook) */
   if (joyVec.active){ str=joyVec.x; fwd=-joyVec.y; }
-  /* Shift = walk: slower, and much more accurate than running. */
-  S.G.walking=!!((keys["shift"]||touchWalk)&&!crouch&&!NET.downed);
+  /* Shift = sprint: faster, but forward only, no aiming, and very inaccurate. */
+  S.G.sprinting=!!((keys["shift"]||touchSprint)&&!crouch&&fwd>0.1&&!NET.downed);
   var sin=Math.sin(S.player.yaw), cos=Math.cos(S.player.yaw);
   var wishX=(-sin*fwd+cos*str), wishZ=(-cos*fwd-sin*str);
   var wl=Math.hypot(wishX,wishZ);
   if (wl>1){ wishX/=wl; wishZ/=wl; }
   var full=fullSpeed();
-  var maxSpeed=full*(crouch?CROUCH_FACTOR:(S.G.walking?WALK_FACTOR:1));
+  var maxSpeed=full*(crouch?CROUCH_FACTOR:(S.G.sprinting?SPRINT_FACTOR:1));
   if (NET.downed) maxSpeed=1.15;
   (S.player.grounded?groundMove:airMove)(S.player.vel,wishX,wishZ,maxSpeed,dt);
   var spd=Math.hypot(S.player.vel.x,S.player.vel.z);
@@ -102,7 +102,7 @@ export function updatePlayer(dt){
   if (spd>0.6&&S.player.grounded){
     S.player.bobT+=dt*spd*1.55;
     S.player.stepT-=dt*spd;
-    if (S.player.stepT<=0){ S.player.stepT=2.5; sfx.step(spd>4); }
+    if (S.player.stepT<=0){ S.player.stepT=S.G.sprinting?3.4:2.5; sfx.step(spd>4); }
   }
   S.player.landDip=lerp(S.player.landDip,0,dt*9);
   S.player.hurtT=Math.max(0,S.player.hurtT-dt);
@@ -110,10 +110,10 @@ export function updatePlayer(dt){
   if (st.regen>0&&!NET.downed&&!NET.dead) S.player.hp=Math.min(S.player.maxhp,S.player.hp+st.regen*dt);
   S.G.adrenalineT=Math.max(0,S.G.adrenalineT-dt);
   /* ADS */
-  var wantAds=(S.rmbHeld||S.touchAds)&&S.G.reloadT<=0&&S.G.switchT<=0;
+  var wantAds=(S.rmbHeld||S.touchAds)&&S.G.reloadT<=0&&S.G.switchT<=0&&!S.G.sprinting;
   S.G.ads=clamp(S.G.ads+(wantAds?dt*7:-dt*8),0,1);
   var w=WEAPONS[S.G.weapon];
-  var targetFov=lerp(S.baseFov,w.adsFov,S.G.ads*S.G.ads*(3-2*S.G.ads));
+  var targetFov=lerp(S.baseFov+(S.G.sprinting&&!REDUCED?6:0),w.adsFov,S.G.ads*S.G.ads*(3-2*S.G.ads));
   if (Math.abs(camera.fov-targetFov)>0.05){
     camera.fov=targetFov; camera.updateProjectionMatrix();
   }

@@ -7,7 +7,7 @@ const STOP_SPEED = 80 * UNIT; // sv_stopspeed
 const AIR_ACCELERATE = 12; // sv_airaccelerate
 const AIR_WISH_CAP = 30 * UNIT;
 
-export const WALK_FACTOR = 0.52;
+export const SPRINT_FACTOR = 1.4;
 export const CROUCH_FACTOR = 0.34;
 export const GRAVITY = 800 * UNIT;
 export const JUMP_SPEED = Math.sqrt(2 * GRAVITY * 0.9); // 0.9 m jump, matching the map's ledges

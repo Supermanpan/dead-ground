@@ -9,6 +9,8 @@ import { addDecal, bloodPS, fireArc, fireTracer, sparkPS, spawnParticles } from 
 import { flashCore, flashLight, flashSprite, gunModels, muzzleFlash } from "../render/guns.js";
 import { WEAPONS } from "../game/state.js";
 import { magSize } from "../game/upgrades.js";
+import { coinValue, gunDamageMul, gunReloadMul } from "../game/economy";
+import { dropCoins } from "../game/coins.js";
 import { movementSpread, sprayOffset } from "./ballistics";
 import { fullSpeed } from "../entities/player.js";
 import { keys, touchFire } from "../input/input.js";
@@ -36,7 +38,7 @@ export function startReload(){
   var i=S.G.weapon;
   if (S.G.ammo[i]>=magSize(i)) return;
   if (S.G.reserve[i]<=0){ sfx.dry(); showReloadMsg("NO AMMO"); return; }
-  S.G.reloadT=WEAPONS[i].reload*S.G.stats.reloadMul;
+  S.G.reloadT=WEAPONS[i].reload*S.G.stats.reloadMul*gunReloadMul(S.G.stats["gun"+i]);
   S.G.reloadDur=S.G.reloadT;
   sfx.reload1();
   setTimeout(function(){ sfx.reload2(); },Math.max(120,S.G.reloadT*620));
@@ -53,7 +55,7 @@ export function currentSpread(){
   if (w.id==="sniper") still=lerp(w.hipSpread,w.spread,S.G.ads);
   else still*=lerp(1,0.6,S.G.ads);
   if (keys["control"]||keys["c"]) still*=0.7;
-  var spread=still+movementSpread(w.moveSpread,speed,fullSpeed(),S.G.walking)+S.G.spreadBloom;
+  var spread=still+movementSpread(w.moveSpread,speed,fullSpeed(),S.G.sprinting)+S.G.spreadBloom;
   if (!S.player.grounded) spread+=w.airSpread;
   if (st.laser&&!w.melee) spread*=0.55;
   return spread;
@@ -198,7 +200,7 @@ export function shootRay(origin,dir,w){
       continue;
     }
     var fall=clamp(1-Math.max(0,hit.t-w.falloff*0.45)/w.falloff,0.25,1);
-    var dmg=w.dmg*st.dmgMul*fall*rand(0.92,1.08);
+    var dmg=w.dmg*st.dmgMul*gunDamageMul(st["gun"+WEAPONS.indexOf(w)])*fall*rand(0.92,1.08);
     var crit=Math.random()<st.crit;
     if (hit.head) dmg*=st.headMul;
     if (crit) dmg*=2.5;
@@ -219,7 +221,7 @@ export function shootRay(origin,dir,w){
     _hitPoint.copy(origin).addScaledVector(dir,barrelT);
     spawnParticles(sparkPS,_hitPoint.x,_hitPoint.y,_hitPoint.z,6,0xffc98a,2.4,0.3,5);
     if (!predict){
-      hitBarrel.hp-=w.dmg*st.dmgMul;
+      hitBarrel.hp-=w.dmg*st.dmgMul*gunDamageMul(st["gun"+WEAPONS.indexOf(w)]);
       if (hitBarrel.hp<=0) explodeBarrel(hitBarrel);
     }
   } else if (dealt===0&&blockT<140){
@@ -475,6 +477,9 @@ export function killZombie(z,opts){
   var ownerName=netPlayerName(ownerId);
   if (NET.mode==="host") netCreditKill(ownerId);
   sfx.kill();
+  var coins=coinValue(z.type,!!z.boss);
+  dropCoins(z.pos.x,z.pos.z,coins,z.pos.y);
+  if (NET.mode==="host") netRewardGuests({coins:coins,at:[z.pos.x,z.pos.y,z.pos.z]});
   if (Math.random()<0.10||z.type==="brute"||z.type==="armored"){
     S.G.coresRun+=1;
     if (NET.mode==="host") netRewardGuests({cores:1});

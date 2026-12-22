@@ -8,6 +8,7 @@ import { groundHeightAt, zoneOf } from "../world/zones.js";
 import { bloodPS, sparkPS, spawnParticles } from "../render/particles.js";
 import { animateZombie } from "./zombies.js";
 import { collideCircle } from "../game/collision.js";
+import { barricadeNear, damageBarricade } from "../world/barricades.js";
 import { damageZombie, explodeZombie, killZombie, updateZombieHpBar } from "../combat/weapons.js";
 import { decoys, spitProjectile } from "./companions.js";
 import { farGates, hordeCap, nextWave, spawnCluster } from "../game/spawning.js";
@@ -25,10 +26,10 @@ export function updateZombies(dt){
   S.G.spawnT-=dt;
   var alive=S.G.zombies.filter(function(z){ return !z.dead; }).length;
   var pScale=NET.mode==="host"?1+0.5*(netPlayerCount()-1):1;
-  var interval=Math.max(0.12,(1.05-S.G.wave*0.085)/pScale);
+  var interval=Math.max(0.1,(1.0-S.G.wave*0.085)/pScale);
   if (S.G.spawnT<=0&&alive<hordeCap()){
     S.G.spawnT=interval;
-    var batch=Math.round(Math.min(2+Math.floor(S.G.wave/2),9)*pScale);
+    var batch=Math.round(Math.min(2+Math.floor(S.G.wave*0.7),14)*pScale);
     spawnCluster(batch,farGates(2));
   }
   /* periodic horde surge: a wall of them pours in from two gates */
@@ -40,7 +41,7 @@ export function updateZombies(dt){
       feedItem("Horde surge");
       sfx.groan(0.14); setTimeout(function(){ sfx.groan(0.12); },260);
       setTimeout(function(){ sfx.groan(0.1); },520);
-      spawnCluster(Math.round(Math.min(10+S.G.wave*2,30)*pScale),farGates(2));
+      spawnCluster(Math.round(Math.min(8+S.G.wave*4,48)*pScale),farGates(2));
     }
   }
   /* groans */
@@ -289,7 +290,19 @@ export function updateZombies(dt){
     z.atkT-=dt;
     var targetDist=targetDecoy?dist:pDist;
     var sameLevel=Math.abs(z.pos.y-tp.y)<2.3;
-    if (z.leapState!=="air"){
+    /* a barricade in the way gets torn down */
+    var wall=null;
+    if (canAct&&z.leapState!=="air"&&!(targetDist<=reach+0.25&&sameLevel)){
+      var near=barricadeNear(z.pos.x,z.pos.z,z.pos.y,z.radius+0.3);
+      if (near&&(near.x-z.pos.x)*mx+(near.z-z.pos.z)*mz>0) wall=near;
+    }
+    if (wall){
+      if (z.atkT<=0){
+        z.atkT=z.type==="runner"||z.type==="stalker"?0.62:0.92;
+        z.attackAnim=0.42;
+        damageBarricade(wall,z.boss?z.dmg*4:z.dmg*(z.type==="brute"?2:1));
+      }
+    } else if (z.leapState!=="air"){
       if ((dist>reach||backAway)&&speed>0&&!holdMove){
         var ox=z.pos.x, oz=z.pos.z;
         z.pos.x+=mx*speed*dt;

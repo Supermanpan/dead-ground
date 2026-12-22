@@ -20,6 +20,7 @@ export function updateHUD(){
   var fill=$("hpfill");
   fill.style.width=clamp(S.player.hp/S.player.maxhp*100,0,100)+"%";
   fill.style.background=S.player.hp/S.player.maxhp>0.3?"#9be33d":"#ff5147";
+  $("h-coins").textContent=S.G.coins;
   $("h-armor").textContent=Math.ceil(S.player.armor);
   $("armorstat").style.opacity=S.player.armor>0?1:0.35;
   $("h-wave").textContent=S.G.wave;
@@ -55,7 +56,8 @@ export function updateHUD(){
   if (S.G.overdriveT>0)
     chips.push('<span class="abchip">Overdrive '+Math.ceil(S.G.overdriveT)+'s</span>');
   chips.push('<span class="abchip" style="border-color:rgba(255,215,94,.7);color:#ffe9a8">◆ '+S.G.coresRun+' cores</span>');
-  if (S.G.walking) chips.push('<span class="abchip">WALK</span>');
+  if (S.G.sprinting) chips.push('<span class="abchip">SPRINT</span>');
+  if (S.G.barricadeStock>0) chips.push('<span class="abchip">V · BARRICADE ×'+S.G.barricadeStock+'</span>');
   ab.innerHTML=chips.join("");
 }
 export function updateWeaponUI(){

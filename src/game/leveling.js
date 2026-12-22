@@ -1,3 +1,4 @@
+import { closeShop } from "../ui/shop.js";
 import { S } from "../core/state.js";
 import { $ } from "../core/utils";
 import { sfx } from "../audio/gunSounds.js";
@@ -34,6 +35,7 @@ export function upgradeRarity(u){
   return "common";
 }
 export function showLevelUp(){
+  closeShop(false);
   S.leveling=true;
   $("levelup").classList.toggle("coop",NET.mode!=="solo");
   sfx.level();

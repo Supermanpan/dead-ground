@@ -88,3 +88,47 @@ test('XP is awarded at a quarter rate', async ({ page }) => {
   });
   expect(gained).toBeCloseTo(2);
 });
+
+test('zombies drop coins and the shop sells for them', async ({ page }) => {
+  const errors = collectErrors(page);
+  await deploy(page);
+  const state = () => hooks(page);
+  await page.keyboard.press('b');
+  await expect(page.locator('#shop')).toBeVisible();
+  expect((await state()).paused).toBe(true);
+  await page.evaluate(() => (window as any).__deadGround.test.addCoins(2000));
+  await page.keyboard.press('b');
+  await expect.poll(async () => (await state()).shopOpen).toBe(false);
+  const bought = await page.evaluate(() => {
+    const t = (window as any).__deadGround.test;
+    return ['gun:smg', 'up:rifle', 'turret', 'barricade', 'armor'].map((id) => t.shopBuy(id));
+  });
+  expect(bought).toEqual([true, true, true, true, true]);
+  const after = await state();
+  expect(after.coins).toBeLessThan(2000);
+  expect(after.unlocked[3]).toBe(true);
+  expect(after.turrets).toBe(1);
+  expect(after.barricadeStock).toBe(1);
+  await page.evaluate(() => (window as any).__deadGround.test.build());
+  expect((await state()).barricades).toBe(1);
+  expect(errors).toEqual([]);
+});
+
+test('a co-op guest can build and the host receives it', async ({ page }) => {
+  const errors = collectErrors(page);
+  await page.goto('/');
+  await page.locator('#coopname').fill('Host');
+  const count = await page.evaluate(() => {
+    const d = (window as any).__deadGround;
+    d.net.blockTransports({ peerjs: true, mqtt: true });
+    d.net.host();
+    const guest = d.net.mockGuest('Tester');
+    d.net.startCoop();
+    if (d.net.state().mode !== 'host') throw new Error('not hosting');
+    const me = d.net.state().players.find((p: any) => p.id !== d.net.state().myId);
+    guest.send({ t: 'build', x: me.x + 1.8, z: me.z, rot: 1 });
+    return d.state().barricades;
+  });
+  expect(count).toBe(1);
+  expect(errors).toEqual([]);
+});

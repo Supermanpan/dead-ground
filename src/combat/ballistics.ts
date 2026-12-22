@@ -28,10 +28,9 @@ export function sprayOffset(weaponId: string, index: number): Offset {
 }
 
 /**
- * Extra spread from moving. Accurate below 34% of run speed (so counter-strafing
- * works), fully inaccurate by 95%. Walking ramps gently, running ramps sharply.
+ * CS2-style: accurate below 34% of run speed, full penalty at 95%. Sprinting is worse again.
  */
-export function movementSpread(penalty: number, speed: number, maxSpeed: number, walking: boolean): number {
-  const t = Math.min(1, Math.max(0, (speed / maxSpeed - 0.34) / 0.61));
-  return penalty * (walking ? t : Math.pow(t, 0.25));
+export function movementSpread(penalty: number, speed: number, maxSpeed: number, sprinting: boolean): number {
+  const t = Math.max(0, Math.min(1, (speed / maxSpeed - 0.34) / 0.61));
+  return penalty * Math.pow(t, 0.25) * (sprinting ? 1.6 : 1);
 }

@@ -1,3 +1,4 @@
+import { closeShop } from "../ui/shop.js";
 import * as THREE from "three";
 import { S } from "../core/state.js";
 import { $, clamp, lerp, rand } from "../core/utils";
@@ -162,6 +163,7 @@ export function netUpdateAvatars(dt){
 }
 /* ---- downed / revive / callouts ---- */
 export function netGoDown(){
+  closeShop(false);
   if (NET.downed||NET.dead) return;
   NET.downed=true; NET.bleedT=45;
   S.player.hp=0; S.mouseDown=false; S.rmbHeld=false;

@@ -22,6 +22,9 @@ import { netPackCode, netUnpackCode } from "../net/signaling.js";
 import { netBroadcastStart, netHostAcceptConn, netHostGame, netJoinGame, netLeaveSession, netManualAcceptAnswer, netManualGenerateInvite, netManualHost, netManualJoin, netStartCoop } from "../net/session.js";
 import { netHostHandleMessage } from "../net/messages.js";
 import { startGame } from "../game/flow.js";
+import { addCoins } from "../game/coins.js";
+import { buyShop } from "../ui/shop.js";
+import { barricades, placeBarricade } from "../world/barricades.js";
 
 
 export function netRestart(){
@@ -65,7 +68,7 @@ window.__deadGround.state=function(){
     decoys:decoys.length,zone:S.G?S.G.zone:"",generator:!!(S.G&&S.G.generatorOn),
     locked:locked, mouseSens:S.mouseSens,
     aiming:document.body.classList.contains("aiming"),
-    walking:!!(S.G&&S.G.walking),
+    sprinting:!!(S.G&&S.G.sprinting),
     speed:Math.hypot(S.player.vel.x,S.player.vel.z),
     paused:S.paused, leveling:S.leveling, inMenu:S.inMenu, over:!!(S.G&&S.G.over),
     xp:S.G?S.G.xp:0, xpNext:S.G?S.G.xpNext:0, pendingLevels:S.G?S.G.pendingLevels:0,
@@ -80,6 +83,7 @@ window.__deadGround.state=function(){
       eyeH:S.player.eyeH, grounded:S.player.grounded, vy:S.player.vy,
       speed:Math.hypot(S.player.vel.x,S.player.vel.z)}, weapon:S.G?WEAPONS[S.G.weapon].id:null,
     unlocked:S.G?S.G.unlocked.slice():[], coresRun:S.G?S.G.coresRun:0,
+    coins:S.G?S.G.coins:0, barricadeStock:S.G?S.G.barricadeStock:0, barricades:barricades.length, shopOpen:S.shopOpen,
     metaCores:meta.cores, metaClass:meta.cls, best:meta.best,
     boss:S.G&&S.G.boss?{name:S.G.boss.bossName,hp:S.G.boss.hp,maxhp:S.G.boss.maxhp}:null,
     objective:S.G&&S.G.objective?{kind:S.G.objective.kind,t:S.G.objective.t}:null,
@@ -106,6 +110,7 @@ window.__deadGround.test={
   buy:function(id){ buyMeta(id); },
   setClass:function(c){ meta.cls=c; saveMeta(); buildMetaUI(); },
   evolutions:checkEvolutions,
+  addCoins:addCoins, shopBuy:buyShop, build:placeBarricade,
   gainXP:gainXP, hurt:function(n){ hurtPlayer(n); },
   renderer:renderer, scene:scene,
   keys:keys

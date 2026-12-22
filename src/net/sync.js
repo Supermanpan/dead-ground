@@ -1,3 +1,5 @@
+import { barricades, clearBarricades, syncBarricades } from "../world/barricades.js";
+import { addCoins, bankCoins, dropCoins } from "../game/coins.js";
 import * as THREE from "three";
 import { S } from "../core/state.js";
 import { $, REDUCED, clamp, lerp, rand } from "../core/utils";
@@ -104,6 +106,7 @@ export function netBuildSnapshot(){
     inter:INTERACT.map(function(o){
       return [Math.round(o.cd||0),o.state&&o.state.on?1:0]; }),
     barrels:barrels.map(function(b){ return b.dead?1:0; }),
+    bars:barricades.map(function(b){ return [b.id,r2(b.x),r2(b.y),r2(b.z),b.rot]; }),
     pickups:S.G.pickups.map(function(p){
       return [p.netId,p.kind,r2(p.x),r2(p.y||0),r2(p.z)]; }),
     decoys:decoys.map(function(d){ return [r2(d.x),r2(d.y),r2(d.z)]; }),
@@ -178,6 +181,7 @@ export function netApplySnapshot(msg){
   }
   if (!!msg.blackout!==!!S.G.blackout) setBlackout(!!msg.blackout);
   S.G.generatorOn=!!msg.gen;
+  if (msg.bars) syncBarricades(msg.bars);
   /* roster */
   var seen={};
   (msg.players||[]).forEach(function(sp){
@@ -459,6 +463,7 @@ export function netClearGuestWorld(){
   });
   NET.puppets={};
   if (S.G) S.G.zombies=[];
+  clearBarricades();
   Object.keys(NET.compProxies).forEach(function(key){
     var pr=NET.compProxies[key];
     scene.remove(pr.group);
@@ -638,6 +643,12 @@ export function netApplyFx(fx){
 export function netApplyReward(msg){
   if (!S.G) return;
   if (msg.cores) S.G.coresRun+=msg.cores;
+  if (msg.bank) bankCoins();
+  if (msg.coins){
+    if (msg.at&&!NET.dead) dropCoins(msg.at[0],msg.at[2],msg.coins,msg.at[1]);
+    else addCoins(msg.coins);
+  }
+  if (msg.barricade) S.G.barricadeStock+=msg.barricade;
   if (msg.xp) gainXP(msg.xp);
   if (msg.heal&&!NET.downed&&!NET.dead)
     S.player.hp=Math.min(S.player.maxhp,S.player.hp+msg.heal);

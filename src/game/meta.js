@@ -1,3 +1,4 @@
+import { gunDamageMul } from "./economy";
 import * as THREE from "three";
 import { S } from "../core/state.js";
 import { $, REDUCED, choice, clamp, fmtTime, rand } from "../core/utils";
@@ -127,7 +128,7 @@ export function meleeSwing(w){
     var d=Math.hypot(dx,dz);
     if (d<3.1+z.radius&&Math.abs(z.pos.y-S.player.pos.y)<2.6&&(dx*fx+dz*fz)/(d||1)>0.35){
       hitAny=true;
-      damageZombie(z,w.dmg*S.G.stats.dmgMul*rand(0.95,1.15),
+      damageZombie(z,w.dmg*S.G.stats.dmgMul*gunDamageMul(S.G.stats["gun7"])*rand(0.95,1.15),
         {point:new THREE.Vector3(z.pos.x,z.pos.y+1.3,z.pos.z),
          dir:{x:fx,z:fz},knock:5,elemental:true,ownerId:NET.currentOwner||null});
       if (!NET.currentOwner) showHitmarker(z.dead?"kill":"");
@@ -146,7 +147,7 @@ export function launchGrenade(w){
   mesh.position.set(sx,sy,sz); scene.add(mesh);
   var glow=glowSprite("rgba(255,150,60,.9)",0.8,0.8); mesh.add(glow);
   S.grenades.push({mesh:mesh,x:sx,y:sy,z:sz,
-    vx:_shootDir.x*26,vy:_shootDir.y*26+4.5,vz:_shootDir.z*26,t:0,dmg:w.dmg,
+    vx:_shootDir.x*26,vy:_shootDir.y*26+4.5,vz:_shootDir.z*26,t:0,dmg:w.dmg*gunDamageMul(S.G.stats["gun6"]),
     ownerId:NET.currentOwner||null,stats:S.G.stats});
 }
 export function explodeGrenade(gr){

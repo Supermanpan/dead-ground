@@ -11,8 +11,10 @@ import { NET } from "../net/common.js";
 import { netCallout } from "../net/players.js";
 import { closeSoundLab } from "../ui/soundLab.js";
 import { closeMixer } from "../ui/mixer.js";
+import { escapeShop, openShop, toggleShop } from "../ui/shop.js";
+import { placeBarricade } from "../world/barricades.js";
 
-export var keys, locked, isTouch, joyVec, touchFire, touchWalk, realMouseSeen, joyEl, stickEl, joyId, lookId, lookLast;
+export var keys, locked, isTouch, joyVec, touchFire, touchSprint, realMouseSeen, joyEl, stickEl, joyId, lookId, lookLast;
 
 export function escapeHtml(t){
   return String(t).replace(/[&<>"']/g,function(c){
@@ -28,7 +30,7 @@ export function playActive(){
 export function usesMouse(){ return !isTouch || realMouseSeen; }
 /* True while the player is in the fight, not in a menu, draft or panel. */
 export function aimActive(){
-  if (!playActive() || S.leveling || !usesMouse()) return false;
+  if (S.shopOpen || !playActive() || S.leveling || !usesMouse()) return false;
   if (NET.pauseOverlay) return false;
   if (!$("soundlab").classList.contains("hidden")) return false;
   return $("mixer").classList.contains("hidden");
@@ -93,7 +95,7 @@ export function updateKeyLook(dt){
   S.player.pitch=clamp(S.player.pitch-ay*1.5*S.mouseSens*ads*dt,-1.45,1.45);
 }
 export function togglePause(){
-  if (!S.G||S.G.over||S.inMenu||S.leveling) return;
+  if (!S.G||S.G.over||S.inMenu||S.leveling||S.shopOpen) return;
   if (NET.mode!=="solo"){
     $("pausecoopnote").classList.remove("hidden");
     $("leavesquadbtn").classList.remove("hidden");
@@ -115,7 +117,7 @@ export function toggleMute(){
 export function enableTouch(){
   if (isTouch) return; isTouch=true;
   document.body.classList.add("touch");
-  $("startnote").textContent="Left stick moves, drag right side to aim, hold FIRE to shoot. WALK toggles walk, WEP cycles unlocked weapons, USE interacts, SKILL fires your tech ability.";
+  $("startnote").textContent="Left stick moves, drag right side to aim, hold FIRE to shoot. SPRINT toggles sprint, WEP cycles unlocked weapons, USE interacts, SKILL fires your tech ability.";
 }
 export function joyMove(e){
   var r=joyEl.getBoundingClientRect(), cx=r.left+r.width/2, cy=r.top+r.height/2;
@@ -142,7 +144,7 @@ export function initInputInput() {
 keys = {}; S.mouseDown = false; S.mouseClicked = false; S.rmbHeld = false;
 locked = false; S.paused = false; S.leveling = false; S.inMenu = true;
 isTouch = false;
-joyVec = {x:0,y:0,active:false}; touchFire = false; S.touchAds = false; touchWalk = false;
+joyVec = {x:0,y:0,active:false}; touchFire = false; S.touchAds = false; touchSprint = false;
 S.swayX = 0; S.swayY = 0;
 realMouseSeen = false;
 
@@ -151,7 +153,7 @@ document.addEventListener("pointerlockchange", function(){
   locked=!!document.pointerLockElement;
   if (locked) hidePause();
   /* Losing the lock mid-fight (Esc, alt-tab) pauses. */
-  else if (wasLocked && S.G && S.G.started && !S.G.over && !S.leveling && !S.inMenu) showPause();
+  else if (wasLocked && S.G && S.G.started && !S.G.over && !S.leveling && !S.inMenu && !S.shopOpen) showPause();
   updateCursorState();
 });
 window.addEventListener("pointermove", function(e){
@@ -193,6 +195,13 @@ window.addEventListener("keydown", function(e){
     return;
   }
   var k=e.key.toLowerCase();
+  if (S.shopOpen){
+    keys={};
+    if (!e.repeat&&k==="b") toggleShop();
+    if (!e.repeat&&k==="escape") escapeShop();
+    if (k==="m") toggleMute();
+    return;
+  }
   keys[k]=true;
   if (NET.mode!=="solo"&&S.G&&!S.inMenu&&!e.repeat){
     if (k==="h") netCallout("help");
@@ -218,6 +227,8 @@ window.addEventListener("keydown", function(e){
   if (k==="r") startReload();
   if (k==="e") tryInteract();
   if (k==="t") redeployTurrets();
+  if (k==="b"&&!e.repeat){ keys={}; openShop(); }
+  if (k==="v"&&!e.repeat) placeBarricade();
   if (k==="g") deployDecoy();
   if (k==="f") callOrbital();
   /* Esc only ever pauses; resuming needs a click or P. */
@@ -260,8 +271,10 @@ bindHold("jumpbtn",function(){ keys[" "]=true; },function(){ keys[" "]=false; })
 bindHold("adsbtn",function(){ S.touchAds=!S.touchAds; });
 bindHold("rldbtn",function(){ startReload(); });
 bindHold("wepbtn",function(){ if(S.G) switchWeapon(nextUnlockedWeapon(1)); });
-bindHold("walkbtn",function(){ touchWalk=!touchWalk;
-  $("walkbtn").classList.toggle("on",touchWalk); });
+bindHold("sprintbtn",function(){ touchSprint=!touchSprint;
+  $("sprintbtn").classList.toggle("on",touchSprint); });
+bindHold("shopbtn",function(){ toggleShop(); });
+bindHold("buildbtn",function(){ placeBarricade(); });
 bindHold("usebtn",function(){ NET.touchUse=true; tryInteract(); },
   function(){ NET.touchUse=false; });
 bindHold("skillbtn",function(){

@@ -29,4 +29,5 @@ export const S = {
   grenades: undefined,
   slamRing: undefined,
   objectiveProp: undefined,
+  shopOpen: false,
 };

@@ -6,6 +6,8 @@ import { resetInteractables } from "../world/zones.js";
 import { decals } from "../render/particles.js";
 import { magSize } from "./upgrades.js";
 import { clearCompanions, syncCompanions } from "../entities/companions.js";
+import { clearCoins } from "./coins.js";
+import { clearBarricades } from "../world/barricades.js";
 import { nextWave } from "./spawning.js";
 import { updateBuffBar, updateHUD, updateWeaponUI } from "../ui/hud.js";
 import { applyMetaToRun } from "./meta.js";
@@ -25,7 +27,8 @@ export function freshStats(){
     droneCount:0, droneDmgMul:1, droneRateMul:1, droneZap:0,
     decoyLv:0, orbitalLv:0, medCount:0,
     laser:0, akimbo:0, explosiveTips:0, elemMul:1, xpMul:1,
-    evoPlasma:0, evoBlackIce:0, evoNapalmGas:0, evoNetwork:0
+    evoPlasma:0, evoBlackIce:0, evoNapalmGas:0, evoNetwork:0,
+    gun0:0, gun1:0, gun2:0, gun3:0, gun4:0, gun5:0, gun6:0, gun7:0
   };
 }
 export function newGame(){
@@ -48,10 +51,14 @@ export function newGame(){
     generatorOn:false, zone:"", staticT:0,
     coresRun:0, coresBanked:false, boss:null, objective:null,
     pendingLegendary:false, legendaryDraft:false,
-    rerolls:0, banishes:0, walking:false, jumpHeld:false, meleeT:0,
+    rerolls:0, banishes:0, sprinting:false, jumpHeld:false, meleeT:0,
     weather:"clear", weatherT:55, musicT:0, musicStep:0,
-    blackout:false, objIndex:0, companionKills:0
+    blackout:false, objIndex:0, companionKills:0,
+    coins:0, shopBought:{}, barricadeStock:0
   };
+  clearCoins();
+  clearBarricades();
+  S.shopOpen=false;
   S.player.pos.set(0,0,16); S.player.vel.set(0,0,0); S.player.vy=0;
   S.player.yaw=0; S.player.pitch=0; S.player.hp=100; S.player.maxhp=100; S.player.armor=0;
   S.player.hurtT=0;

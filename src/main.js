@@ -31,6 +31,8 @@ import { initUiSoundLab } from "./ui/soundLab.js";
 import { initUiMixer } from "./ui/mixer.js";
 import { initDebugTestHooks } from "./debug/testHooks.js";
 import { initRenderCamera } from "./render/camera.js";
+import { initGameCoins } from "./game/coins.js";
+import { initUiShop } from "./ui/shop.js";
 import { initGameLoop } from "./game/loop.js";
 
 // Order matters: it is the order the original single script ran in.
@@ -66,4 +68,6 @@ initUiSoundLab();
 initUiMixer();
 initDebugTestHooks();
 initRenderCamera();
+initGameCoins();
+initUiShop();
 initGameLoop();

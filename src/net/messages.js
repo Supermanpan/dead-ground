@@ -1,3 +1,4 @@
+import { addBarricade, canPlace } from "../world/barricades.js";
 import * as THREE from "three";
 import { S } from "../core/state.js";
 import { $, clamp, rand } from "../core/utils";
@@ -185,6 +186,14 @@ export function netHostHandleMessage(conn,msg){
       }
       break;
     case "interact": netHostHandleInteract(pl,msg); break;
+    case "build": {
+      if (!S.G||S.G.over||pl.downed||pl.dead) break;
+      var bx=Number(msg.x), bz=Number(msg.z);
+      if (Math.hypot(bx-pl.x,bz-pl.z)<4&&canPlace(bx,bz))
+        addBarricade(bx,bz,groundHeightAt(bx,bz,pl.y),msg.rot?1:0);
+      else netSendTo(pl.id,{t:"reward",barricade:1,pop:"Can't build there"});
+      break;
+    }
     case "pickup": netHostHandlePickup(pl,msg); break;
     case "callout":
       netShowCallout(msg);

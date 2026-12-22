@@ -37,9 +37,9 @@ describe('ballistics', () => {
     expect(sprayOffset('rifle', 0)).toEqual({ yaw: 0, pitch: 0 });
     expect(sprayOffset('rifle', 9).pitch).toBeGreaterThan(0.08);
   });
-  it('is accurate when slow and inaccurate when running', () => {
+  it('is accurate when slow, inaccurate when running, worse when sprinting', () => {
     expect(movementSpread(0.09, 1.5, 5.46, false)).toBe(0);
     expect(movementSpread(0.09, 5.46, 5.46, false)).toBeCloseTo(0.09);
-    expect(movementSpread(0.09, 2.84, 5.46, true)).toBeLessThan(movementSpread(0.09, 2.84, 5.46, false));
+    expect(movementSpread(0.09, 7.6, 5.46, true)).toBeGreaterThan(0.14);
   });
 });

@@ -1,5 +1,6 @@
 import { S } from "../core/state.js";
 import { WEAPONS } from "./state.js";
+import { gunMagMul } from "./economy";
 import { showKillPop, updateWeaponUI } from "../ui/hud.js";
 import { feedItem } from "./meta.js";
 
@@ -7,7 +8,7 @@ export var UPGRADES;
 
 export function magSize(i){
   if (WEAPONS[i].melee) return Infinity;
-  return Math.round(WEAPONS[i].mag*S.G.stats.magMul);
+  return Math.round(WEAPONS[i].mag*S.G.stats.magMul*gunMagMul(S.G.stats["gun"+i]));
 }
 export function refillMags(){ for (var i=0;i<WEAPONS.length;i++) S.G.ammo[i]=magSize(i); }
 export function unlockWeapon(i){

@@ -451,6 +451,11 @@ sfx = {
     oscHit({dur:0.16, peak:0.06, type:"sine", freq:660, bus:uiBus, attack:0.008});
     oscHit({delay:0.07, dur:0.20, peak:0.06, type:"sine", freq:880, bus:uiBus, attack:0.008});
   },
+  coin: function(){
+    if (!claimVoice("coin", 2, 80, 260)) return;
+    oscHit({dur:0.09, peak:0.04, type:"square", freq:1568, bus:uiBus});
+    oscHit({delay:0.05, dur:0.16, peak:0.035, type:"square", freq:2093, bus:uiBus});
+  },
   xp: function(){
     if (!claimVoice("xp", 2, 70, 220)) return;
     oscHit({dur:0.07, peak:0.016, type:"sine", freq:rand(1150,1450), freqEnd:1600, bus:uiBus});

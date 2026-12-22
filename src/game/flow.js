@@ -1,3 +1,4 @@
+import { closeShop } from "../ui/shop.js";
 import * as THREE from "three";
 import { S } from "../core/state.js";
 import { $, choice, fmtTime, rand } from "../core/utils";
@@ -52,6 +53,7 @@ export function startGame(){
   $("paused").classList.add("hidden");
   $("levelup").classList.add("hidden");
   $("soundlab").classList.add("hidden");
+  $("shop").classList.add("hidden");
   $("mixer").classList.add("hidden");
   $("hud").classList.remove("hidden");
   $("cross").classList.remove("hidden");
@@ -61,6 +63,7 @@ export function startGame(){
   requestLock();
 }
 export function gameOver(){
+  closeShop(false);
   S.G.over=true;
   sfx.boom();
   endObjective(false,true);

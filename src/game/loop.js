@@ -10,6 +10,7 @@ import { updateCursorState, updateKeyLook } from "../input/input.js";
 import { collideCircle } from "./collision.js";
 import { updateCompanions } from "../entities/companions.js";
 import { updateOrbs, updatePickups } from "./pickups.js";
+import { updateCoins } from "./coins.js";
 import { updatePlayer } from "../entities/player.js";
 import { updateZombies } from "../entities/zombieAI.js";
 import { updateDmgNumbers, updateHUD, updateWeaponUI } from "../ui/hud.js";
@@ -89,6 +90,7 @@ export function frame(now){
           updateCompanions(dt);
           updateOrbs(dt);
         }
+        updateCoins(dt);
         updateInteractables(dt);
         updateZone(dt);
         updatePickups(dt);

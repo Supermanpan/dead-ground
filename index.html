@@ -27,6 +27,7 @@
       <div class="stat"><div class="lab">Health</div><div class="num" id="h-hp">100</div>
         <div id="hpbarwrap"><div id="hpfill"></div></div></div>
       <div class="stat" id="armorstat"><div class="lab">Armor</div><div class="num" id="h-armor">0</div></div>
+      <div class="stat" id="coinstat"><div class="lab">Coins · B shop</div><div class="num" id="h-coins">0</div></div>
     </div>
     <div id="slots"></div>
     <canvas id="minimap" width="148" height="148" aria-label="Minimap"></canvas>
@@ -73,7 +74,9 @@
   <button class="tbtn" id="wepbtn">WEP</button>
   <button class="tbtn" id="usebtn">USE</button>
   <button class="tbtn" id="skillbtn">SKILL</button>
-  <button class="tbtn" id="walkbtn">WALK</button>
+  <button class="tbtn" id="sprintbtn">SPRINT</button>
+  <button class="tbtn" id="shopbtn">SHOP</button>
+  <button class="tbtn" id="buildbtn">BUILD</button>
 
   <div class="overlay" id="start">
     <div class="panel">
@@ -237,7 +240,7 @@
       <div class="controls">
         <div><b>Move like CS</b><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move, mouse to aim —
           the mouse locks when you deploy.
-          <kbd>Shift</kbd> <b>walk</b> (slower, more accurate), <kbd>Ctrl</kbd> crouch, <kbd>Space</kbd> jump.
+          <kbd>Shift</kbd> <b>sprint</b> (faster, inaccurate), <kbd>Ctrl</kbd> crouch, <kbd>Space</kbd> jump, <kbd>B</kbd> shop, <kbd>V</kbd> build.
           Running and jumping wreck your accuracy: stop or counter-strafe, then shoot, and pull down against the spray.</div>
         <div><b>Shoot</b>Left click fire, right click aim / scope, <kbd>R</kbd> reload.
           Headshots deal 2.2×. Red barrels explode.</div>
@@ -273,6 +276,16 @@
       <div id="coopdraftwarn">⚠ Co-op — the world keeps moving. Pick fast, you can still be hit</div>
       <div id="cards"></div>
       <div id="drafttools"></div>
+    </div>
+  </div>
+
+  <div class="overlay hidden" id="shop">
+    <div class="panel">
+      <h2>Shop</h2>
+      <div class="shopbar"><span>● <b id="shopcoins">0</b> coins</span>
+        <button class="ghost" id="shopclose" type="button">Close (B)</button></div>
+      <p class="tag" id="shopnote" style="font-size:13px"></p>
+      <div id="shopitems"></div>
     </div>
   </div>
 
