@@ -24,11 +24,8 @@ npm run test:e2e   # browser tests (run after a build; first time: npx playwrigh
 
 ## Deploy
 
-CI runs on pull requests and on `main`, and publishes `dist/` to GitHub Pages from `main`.
-Set repo Settings → Pages → Source to **GitHub Actions**.
-
-Invite links still point at the address in `NET_PUBLIC_LINK` (`src/net/lobby.js`).
-Change it to wherever you host the game.
+Hosted on Vercel, which builds with `npm run build` and serves `dist/`.
+CI checks pull requests and `main`. Invite links use whatever address the game is open on.
 
 ## Stack
 

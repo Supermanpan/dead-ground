@@ -3,7 +3,6 @@ import { escapeHtml } from "../input/input.js";
 import { NET, netSyncLocalRecord } from "./common.js";
 import { netRenderInvites } from "./session.js";
 
-export var NET_PUBLIC_LINK;
 
 /* ---- lobby / session ----
    The main UI speaks plain English only. Anything technical (which
@@ -92,7 +91,8 @@ export function netInviteLink(code){
   /* Hash form: a #room=CODE fragment is never sent to a server and
      survives redirects that strip a ?room= query string. The loader
      accepts both forms. */
-  return NET_PUBLIC_LINK+"#room="+encodeURIComponent(code||NET.code);
+  /* Friends join at the same address the host is playing on. */
+  return location.origin+location.pathname+"#room="+encodeURIComponent(code||NET.code);
 }
 /* Copy that never lies: resolves true only when a copy actually
    happened. Chain: async clipboard API -> execCommand('copy') on a
@@ -251,8 +251,4 @@ export function netPeerErrorText(err){
 
 /** Runs this module's start-up statements. Called once, in order, by main.js. */
 export function initNetLobby() {
-/* The approved public link friends can open. Inside the app the page
-   address is an internal one that won't open for friends, so always
-   build the invite from this known public link plus the room code. */
-NET_PUBLIC_LINK = "https://muse.ai/s/zombie-survival-game-qv6xiexpxldsxr6/OP5YXg6NNbjaHu6LbeXAGHlvpmAJFpgzmJhFHFc1fzg";
 }

@@ -43,3 +43,9 @@ test('host accepts a guest over the loopback transport', async ({ page }) => {
   expect(replies).toContain('welcome');
   expect(errors).toEqual([]);
 });
+
+test('invite link points at the address the game is served from', async ({ page, baseURL }) => {
+  await page.goto('/');
+  const link = await page.evaluate(() => (window as any).__deadGround.net.inviteLink('ABCD'));
+  expect(link).toBe(`${baseURL}/#room=ABCD`);
+});
