@@ -11,7 +11,7 @@ import { animateZombie } from "./zombies.js";
 import { collideCircle } from "../game/collision.js";
 import { barricadeNear, damageBarricade } from "../world/barricades.js";
 import { damageZombie, explodeZombie, killZombie, updateZombieHpBar } from "../combat/weapons.js";
-import { decoys, spitProjectile } from "./companions.js";
+import { decoys, spitProjectile, wallBetween } from "./companions.js";
 import { BREATHER, batchSize, spawnInterval, waveTimeLimit } from "../game/waves";
 import { farGates, hordeCap, nextWave, spawnCluster, squadScale } from "../game/spawning.js";
 import { showKillPop, spawnDmgNumber } from "../ui/hud.js";
@@ -134,7 +134,7 @@ export function updateZombies(dt){
     else if (z.frozenT>0){ skin.emissive.setHex(0x1d4a5e); shirt.emissive.setHex(0x14384a); }
     else if (z.burnStacks>0){ skin.emissive.setHex(0x571f04); shirt.emissive.setHex(0x401604); }
     else if (z.acidStacks>0){ skin.emissive.setHex(0x1e4208); shirt.emissive.setHex(0x163006); }
-    else { skin.emissive.setHex(0x000000); shirt.emissive.setHex(0x000000); }
+    else { skin.emissive.copy(skin.userData.glow); shirt.emissive.copy(shirt.userData.glow); }
 
     /* ---- movement + special behaviors ---- */
     z.buffT=Math.max(0,z.buffT-dt);
@@ -198,9 +198,11 @@ export function updateZombies(dt){
     /* SPITTER: keep range, lob acid */
     if (z.type==="spitter"&&canAct&&!targetDecoy){
       z.spitT-=dt;
-      if (pDist<10) backAway=true;
-      else if (pDist<17) holdMove=true;
-      if (z.spitT<=0&&pDist>5&&pDist<26&&Math.abs(tp.y-z.pos.y)<7){
+      /* no line of sight: walk round the wall instead of spitting into it */
+      var sees=!wallBetween(z.pos.x,z.pos.y+1.45,z.pos.z,tp.x,tp.y+1.2,tp.z);
+      if (sees&&pDist<10) backAway=true;
+      else if (sees&&pDist<17) holdMove=true;
+      if (sees&&z.spitT<=0&&pDist>5&&pDist<26&&Math.abs(tp.y-z.pos.y)<7){
         z.spitT=rand(2.4,3.2);
         z.attackAnim=0.42;
         spitProjectile(z,tp);

@@ -18,7 +18,7 @@ export const priceOf = (base: number, growth: number, bought: number): number =>
   Math.round((base * Math.pow(growth, bought)) / 5) * 5;
 
 export const GUN_PRICES: Record<string, number> = {
-  smg: 300, sniper: 900, lmg: 800, launcher: 1000, katana: 500,
+  shotgun: 150, smg: 300, rifle: 500, sniper: 900, lmg: 800, launcher: 1000, katana: 500,
 };
 
 export const NADE_PRICES: Record<string, number> = { he: 60, flash: 40, smoke: 60, molotov: 80, decoy: 10 };

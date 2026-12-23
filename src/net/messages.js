@@ -50,7 +50,7 @@ export function netHostHandleMessage(conn,msg){
       x:sp[0],y:0,z:sp[1],yaw:0,pitch:0,vx:0,vz:0,weapon:0,
       hp:100,maxhp:100,armor:0,downed:false,dead:false,level:1,kills:0,
       crouch:false,grounded:true,reviveFrac:0,bleedFrac:0,
-      stats:freshStats(),unlocked:[true,true,true,false,false,false,false,false],
+      stats:freshStats(),unlocked:[false,false,true,false,false,false,false,false],
       comp:{turrets:[],drones:[],medDrones:[]},reviveIntent:null};
     pl.proxy=netMakeProxy(pl);
     NET.players[id]=pl;

@@ -65,9 +65,14 @@ export function shopOffers(){
   });
   return out;
 }
+/* Guns, upgrades and scopes are only sold by the dealer; B sells supplies anywhere. */
+var DEALER_ONLY={"Guns":1,"Gun upgrades":1,"Scopes":1};
+function onSale(){
+  return shopOffers().filter(function(o){ return S.atDealer||!DEALER_ONLY[o.cat]; });
+}
 export function buyShop(id){
   if (!S.G||S.G.over||NET.downed||NET.dead) return false;
-  var offer=shopOffers().find(function(o){ return o.id===id; });
+  var offer=onSale().find(function(o){ return o.id===id; });
   if (!offer||offer.sold||offer.useless||S.G.coins<offer.price) return false;
   S.G.coins-=offer.price;
   S.G.shopBought[id]=(S.G.shopBought[id]||0)+1;
@@ -79,7 +84,7 @@ export function buyShop(id){
   return true;
 }
 export function renderShop(){
-  var root=$("shopitems"), offers=shopOffers(), cats=[];
+  var root=$("shopitems"), offers=onSale(), cats=[];
   $("shopcoins").textContent=S.G.coins;
   offers.forEach(function(o){ if (cats.indexOf(o.cat)<0) cats.push(o.cat); });
   root.textContent="";
@@ -98,12 +103,13 @@ export function renderShop(){
     });
   });
 }
-export function openShop(){
+export function openShop(atDealer){
   if (S.shopOpen||S.gameMode==="ffa"||!playActive()||S.leveling||NET.pauseOverlay||NET.downed||NET.dead) return;
-  S.shopOpen=true;
+  S.shopOpen=true; S.atDealer=!!atDealer;
   if (NET.mode==="solo") S.paused=true;
   S.mouseDown=false; S.mouseClicked=false; S.rmbHeld=false;
-  $("shopnote").textContent=NET.mode==="solo"?"The game is paused while you shop.":"Co-op: the horde does not stop while you shop.";
+  $("shopnote").textContent=(S.atDealer?"Welcome to the gun shop. ":"Supplies only. For guns, visit the dealer ($ on the map, west alley). ")+
+    (NET.mode==="solo"?"The game is paused while you shop.":"Co-op: the horde does not stop while you shop.");
   renderShop();
   $("shop").classList.remove("hidden");
   exitLock();
@@ -111,7 +117,7 @@ export function openShop(){
 /* resume: true closes back into the fight; false leaves what happens next to the caller. */
 export function closeShop(resume){
   if (!S.shopOpen) return;
-  S.shopOpen=false;
+  S.shopOpen=false; S.atDealer=false;
   $("shop").classList.add("hidden");
   if (NET.mode==="solo") S.paused=false;
   if (resume) requestLock();

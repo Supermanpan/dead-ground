@@ -297,7 +297,7 @@ try{
   if (gunSoundSel.shotgun === AK_SAMPLE_IDX) gunSoundSel.shotgun = 0;
   if (gunSoundSel.pistol === AK_SAMPLE_IDX) gunSoundSel.pistol = 0;
   _savedSens = parseFloat(localStorage.getItem("deadground-sens-cs2"));
-  if (_savedSens >= 0.1 && _savedSens <= 8) S.mouseSens = _savedSens;
+  if (_savedSens >= 0.01 && _savedSens <= 50) S.mouseSens = _savedSens;
 }catch(e){}
 /* ---- user's uploaded AK sample ----
    Bytes are fetched up front; decoding waits for the AudioContext

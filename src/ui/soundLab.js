@@ -54,9 +54,14 @@ export function openSoundLab(){
 export function closeSoundLab(){ $("soundlab").classList.add("hidden"); }
 export function syncSensUI(){
   document.querySelectorAll(".sensslider").forEach(function(sl){ sl.value=S.mouseSens; });
-  document.querySelectorAll(".sensval:not(#fovval)").forEach(function(el){
-    el.textContent=S.mouseSens.toFixed(2);
+  document.querySelectorAll(".sensnum").forEach(function(el){
+    if (el!==document.activeElement) el.value=S.mouseSens.toFixed(2);
   });
+}
+/* A typed value may go past the slider's ends. */
+function typedSens(el){
+  var v=parseFloat(el.value);
+  if (v>=0.01&&v<=50){ S.mouseSens=v; saveMouseSens(); syncSensUI(); }
 }
 
 /** Runs this module's start-up statements. Called once, in order, by main.js. */
@@ -67,6 +72,11 @@ document.querySelectorAll(".sensslider").forEach(function(sl){
   sl.addEventListener("input",function(){
     S.mouseSens=parseFloat(sl.value)||2.5; saveMouseSens(); syncSensUI();
   });
+});
+document.querySelectorAll(".sensnum").forEach(function(el){
+  el.addEventListener("input",function(){ typedSens(el); });
+  el.addEventListener("blur",syncSensUI);
+  el.addEventListener("keydown",function(e){ if (e.key==="Enter") el.blur(); });
 });
 syncSensUI();
 $("soundbtn1").addEventListener("click",openSoundLab);

@@ -515,7 +515,7 @@ export function netUpdateGuestWorld(dt){
         2,0xff7a2e,0.9,0.42,-3.2);
     }
     else if (z.acidStacks>0){ skin.emissive.setHex(0x1e4208); shirt.emissive.setHex(0x163006); }
-    else { skin.emissive.setHex(0x000000); shirt.emissive.setHex(0x000000); }
+    else { skin.emissive.copy(skin.userData.glow); shirt.emissive.copy(shirt.userData.glow); }
     z.animT+=dt*(1.4+z.currentSpeed*1.9)*(z.frozenT>0||z.stunT>0?0.12:1);
     if (!z.dead) z.mesh.group.position.copy(z.pos);
     animateZombie(z,dt);
@@ -722,7 +722,7 @@ export function netFlashAvatar(id){
 export function netHostHandleInteract(pl,msg){
   if (!S.G||S.G.over||pl.downed||pl.dead) return;
   var o=INTERACT[msg.idx|0];
-  if (!o) return;
+  if (!o||o.local) return;
   var d=Math.hypot(pl.x-o.x,pl.z-o.z);
   if (d>o.r+1.6||Math.abs(pl.y-(o.y||0))>3.2) return;
   if (o.kind==="door"||o.kind==="switch"||o.kind==="generator"){

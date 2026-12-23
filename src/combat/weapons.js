@@ -165,6 +165,7 @@ export function fireWeapon(w){
   else if (NET.mode==="host")
     netBroadcastShotFx(w,_muzzleWorld,null);
 }
+var _head=new THREE.Vector3();
 export function shootRay(origin,dir,w){
   var st=S.G.stats;
   var predict=(NET.mode==="guest");
@@ -191,13 +192,15 @@ export function shootRay(origin,dir,w){
   var hits=[];
   S.G.zombies.forEach(function(z){
     if (z.dead) return;
-    var s=z.mesh.scale;
+    var s=z.mesh.group.scale.x;          /* bosses are drawn larger than built */
     var fx=Math.sin(z.mesh.group.rotation.y), fz=Math.cos(z.mesh.group.rotation.y);
     var low=z.type==="crawler";          /* on all fours: head forward and low */
     var headC={x:z.pos.x+fx*(low?0.72:0.17)*s,y:z.pos.y+(low?0.66:1.7)*s,z:z.pos.z+fz*(low?0.72:0.17)*s};
-    var ht=raySphere(origin,dir,headC,(low?0.3:0.2)*s);
+    if (z.mesh.headG) z.mesh.headG.getWorldPosition(headC=_head);   /* where the head is posed right now */
+    var ht=raySphere(origin,dir,headC,(low?0.3:z.boss?0.23:0.2)*s);
     var bt=raySegment(origin,dir,z.pos.x,z.pos.z,z.pos.y+(low?0.05:0.15),z.pos.y+(low?0.7:1.56)*s,(low?0.6:0.36)*s*((z.type==="brute"||z.type==="armored"||z.type==="bloater")?1.3:1));
-    if (ht>0&&(bt<0||ht<bt+0.15)) hits.push({z:z,t:ht,head:true});
+    /* a ray through the head counts, even where the wide chest volume starts first */
+    if (ht>0&&(bt<0||ht<bt+0.7*s)) hits.push({z:z,t:ht,head:true});
     else if (bt>0) hits.push({z:z,t:bt,head:false});
   });
   hits.sort(function(a,b){ return a.t-b.t; });

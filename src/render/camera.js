@@ -1,3 +1,4 @@
+import { updateOutlines } from "./outline.js";
 import * as THREE from "three";
 import { S } from "../core/state.js";
 import { $, REDUCED, clamp, lerp, rand } from "../core/utils";
@@ -32,6 +33,7 @@ function animateParts(gm,pose,cycle,rp){
 }
 
 export function updateCameraAndGun(dt){
+  updateOutlines();
   var bobY=0,bobX=0;
   var spd=Math.hypot(S.player.vel.x,S.player.vel.z);
   if (!REDUCED&&S.player.grounded&&spd>0.6){

@@ -4,7 +4,7 @@ import { REDUCED, choice, clamp, lerp, rand, randi } from "../core/utils";
 import { box, cyl, mesh, scene, sph } from "../render/renderer.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { sfx } from "../audio/gunSounds.js";
-import { canvasTex, speckle } from "../render/textures.js";
+import { canvasTex, glowSprite, speckle } from "../render/textures.js";
 
 export var SKIN_TONES, SHIRTS, PANTS, _matCache;
 
@@ -262,7 +262,7 @@ export function sharedMat(color,rough,emissive,ei){
 function clothMat(color){
   var k="cloth"+color;
   if (!_matCache[k]) _matCache[k]=new THREE.MeshStandardMaterial({color:color,map:clothTex,bumpMap:clothTex,
-    bumpScale:0.6,vertexColors:true,roughness:0.95});
+    bumpScale:0.6,vertexColors:true,roughness:0.95,emissive:new THREE.Color(color).multiplyScalar(0.3),emissiveMap:clothTex});
   return _matCache[k];
 }
 function detailMat(){
@@ -279,7 +279,7 @@ export function buildZombieMesh(type){
   var skinCol=choice(SKIN_TONES), shirtCol=choice(SHIRTS);
   if (type==="spitter"){ skinCol=0x8cbc5a; shirtCol=0x56682f; }
   if (type==="exploder"){ skinCol=0xc49a6c; shirtCol=0x8a4a26; }
-  if (type==="screamer"){ skinCol=0xdcd6c0; shirtCol=0x45454f; }
+  if (type==="screamer"){ skinCol=0xfff0f8; shirtCol=0xff1fb4; }
   if (type==="stalker"){ skinCol=0x66667e; shirtCol=0x2c2c3a; }
   if (type==="leaper"){ skinCol=0xbcae7e; shirtCol=0x6a5238; }
   if (type==="armored"){ shirtCol=0x505c6c; }
@@ -295,6 +295,12 @@ export function buildZombieMesh(type){
     skin.transparent=true; skin.opacity=0.55;
     shirt.transparent=true; shirt.opacity=0.55;
   }
+  /* lifted colours plus a touch of self-light, so they read against the dark city */
+  [skin,shirt].forEach(function(m){
+    m.color.multiplyScalar(1.3);
+    m.userData.glow=m.color.clone().multiplyScalar(type==="screamer"?0.55:0.34);
+    m.emissive.copy(m.userData.glow); m.emissiveMap=m.map;
+  });
   var pants=clothMat(baby?0xb9c2c4:choice(PANTS));
   var detail=detailMat();
   var g=new THREE.Group();
@@ -399,6 +405,21 @@ export function buildZombieMesh(type){
       0,0.08,-0.06,torsoG);
     shroud.castShadow=false; extra=shroud;
   }
+  var scream=null;
+  if (type==="screamer"){                      /* tall pink crest, halo and sound rings */
+    var spikeMat=sharedMat(0xff1fb4,0.4,0xff1fb4,1.6);
+    for (var k=-3;k<=3;k++){
+      var sp=part(cyl(0.001,0.03,0.34-Math.abs(k)*0.05,6),spikeMat,headG);
+      sp.position.set(k*0.035,0.21-Math.abs(k)*0.015,-0.02); sp.rotation.z=-k*0.16;
+    }
+    var halo=glowSprite("rgba(255,40,190,.9)",1.5,0.55); halo.position.y=1.9; g.add(halo);
+    var rings=[0,1,2].map(function(){
+      var r=new THREE.Mesh(new THREE.TorusGeometry(1,0.035,6,40),
+        new THREE.MeshBasicMaterial({color:0xff4fc8,transparent:true,opacity:0,depthWrite:false,fog:false}));
+      r.position.y=1.5; g.add(r); return r;
+    });
+    scream={halo:halo,rings:rings};
+  }
   if (baby) headG.scale.setScalar(1.55);                /* big head, small body */
   if (bloat){
     var gutM=new THREE.MeshStandardMaterial({color:0xb9b56e,emissive:0x3a3608,roughness:0.4,map:skinTex});
@@ -419,7 +440,7 @@ export function buildZombieMesh(type){
   scene.add(g);
   return {group:g,hips:hips,torsoG:torsoG,neckG:neckG,headG:headG,
     armL:armL,armR:armR,legL:legL,legR:legR,extra:extra,
-    mats:{skin:skin,shirt:shirt,pants:pants},hpBg:hpBg,hpFg:hpFg,scale:scale};
+    mats:{skin:skin,shirt:shirt,pants:pants},scream:scream,hpBg:hpBg,hpFg:hpFg,scale:scale};
 }
 /* On all fours: torso level, knees and hands on the ground, head up at you. */
 function poseCrawler(m,z,t,gait,atk){
@@ -448,6 +469,15 @@ export function animateZombie(z,dt){
       S.G.screamT=1.6; S.G.screamPower=clamp(1.25-sd/34,0.3,1);
     }
   } else if (z.screamAnim<=0) z.screaming=false;
+  if (m.scream){
+    var loud=z.screamAnim>0&&!z.dead;
+    m.scream.halo.visible=!z.dead;
+    m.scream.halo.scale.setScalar((loud?3.4:1.5)+Math.sin(S.perfNow*(loud?18:4))*0.25);
+    m.scream.rings.forEach(function(r,i){
+      var k=(S.perfNow*1.6+i/3)%1;
+      r.visible=loud; r.scale.setScalar(0.3+k*3.2); r.material.opacity=(1-k)*0.85;
+    });
+  }
   var swing=Math.sin(t)*0.62*gait;
   var dead=z.dead;
   if (dead){

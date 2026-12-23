@@ -223,6 +223,7 @@ export function crateStack(x,z,y){
 }
 export function nearestInteract(){
   var best=null,bd=1e9;
+  if (S.gameMode==="ffa") return null;
   for (var i=0;i<INTERACT.length;i++){
     var o=INTERACT[i];
     if (Math.abs((o.y||0)-S.player.pos.y)>2.6) continue;
@@ -235,6 +236,7 @@ export function tryInteract(){
   if (!playActive()) return;
   var o=nearestInteract();
   if (!o) return;
+  if (o.local){ o.action(); return; }   /* shops and services are per player */
   if (NET.mode==="guest"){
     netSend({t:"interact",idx:INTERACT.indexOf(o)});
     return;
@@ -319,11 +321,11 @@ export function updateZone(dt){
     S.G.zone=z;
     $("h-zone").textContent=z;
     if (!first&&playActive()){
-      var subs={"Warehouse":"Loot, ammo station, generator",
-        "Parking Garage":"Ramp up to the rooftop deck",
+      var subs={"Warehouse":"Armor bench, ammo station, generator",
+        "Parking Garage":"Sentry workshop, ramp to the roof",
         "Garage Rooftop":"High ground — loot + ammo station",
-        "Subway Concourse":"Health station, dead train, gate",
-        "Back Alley":"Shop interior, floodlight switch",
+        "Subway Concourse":"Clinic, health station, gate",
+        "Back Alley":"Gun dealer, floodlight switch",
         "Central Block":"The swarm's front yard",
         "Outer Streets":"Corner lots — check for loot crates"};
       showZoneToast(z,subs[z]||"");
@@ -554,12 +556,11 @@ warehouseLights = [];
   wallBox(-66,8,3.4,0.6,1.3,wallMat,3.3);
   mesh(box(13,0.35,13),MAT.darkConc,-66,4.8,14);
   addObstacle(-66,14,6.5,6.5,5,4.6);
-  makeSign("SHOP",-66,4.1,7.55,Math.PI,"#ff8a80",7);
+  makeSign("GUN SHOP",-66,4.1,7.55,Math.PI,"#ff8a80",7);
   makeSign("ALLEY",-53.5,6.4,-6.4,Math.PI/2,"#ff8a80",10);
   makeDoor(-66,8,3.4,0,"shop door",false);
   var shopLight=new THREE.PointLight(0xffd9a0,26,20,1.8);
   shopLight.position.set(-66,3.6,14); scene.add(shopLight);
-  shelfUnit(-69,18.6,0); shelfUnit(-62.5,14,Math.PI/2);
   lootCrate(-70,10.5);
   station(-61.5,18.5,0,"health",Math.PI);
   /* alley dressing */

@@ -80,13 +80,6 @@ export function showLevelUp(){
     var third=roll3<0.34?drawFrom(elemental):(roll3<0.6?drawFrom(tech):drawFrom(other));
     if (!third) third=drawFrom(other)||drawFrom(elemental)||drawFrom(tech);
     if (third) picks.push(third);
-    /* first run reachability: guarantee a new-weapon card early */
-    var hasNewWeapon=S.G.unlocked.slice(3).some(function(x){ return x; });
-    var picksWeapon=picks.some(function(u){ return u.weaponIdx!==undefined; });
-    if (!hasNewWeapon&&!picksWeapon&&S.G.level<=4){
-      var wpool=other.filter(function(u){ return u.weaponIdx!==undefined; });
-      if (wpool.length){ picks[2]=wpool[Math.floor(Math.random()*wpool.length)]; }
-    }
     while (picks.length<3){
       var extra=drawFrom(tech)||drawFrom(other)||drawFrom(elemental);
       if (!extra) break;

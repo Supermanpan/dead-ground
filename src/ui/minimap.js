@@ -7,6 +7,7 @@ import { baseFog, clearObjectiveFx, explodeGrenade, flashlight, rain, setBlackou
 import { updateMusic } from "../audio/music.js";
 import { updateWeather } from "../world/weather.js";
 import { NET } from "../net/common.js";
+import { LANDMARKS } from "../world/services.js";
 
 export var minimapT;
 
@@ -22,6 +23,10 @@ export function drawMinimap(){
     if (Math.hypot(px-C,py-C)>C-3) return;
     g.fillStyle=color; g.beginPath(); g.arc(px,py,r,0,7); g.fill();
   }
+  g.font="900 11px Arial, sans-serif"; g.textAlign="center"; g.textBaseline="middle";
+  LANDMARKS.forEach(function(m){
+    g.fillStyle=m.color; g.fillText(m.letter,C+m.x*scale,C+m.z*scale);
+  });
   S.turrets.forEach(function(t){ dot(t.x,t.z,"#37e0c8",2.4); });
   if (NET.mode!=="solo") Object.keys(NET.players).forEach(function(id){
     if (id===NET.myId) return;
@@ -31,6 +36,7 @@ export function drawMinimap(){
   S.G.zombies.forEach(function(z){
     if (z.dead) return;
     if (z.boss) dot(z.pos.x,z.pos.z,"#ff5147",5);
+    else if (z.type==="screamer") dot(z.pos.x,z.pos.z,"#ff2bd6",3.6);
     else dot(z.pos.x,z.pos.z,"rgba(255,110,90,0.85)",1.8);
   });
   if (S.G.objective&&S.G.objective.kind!=="blackout")

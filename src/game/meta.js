@@ -9,7 +9,7 @@ import { groundHeightAt, markerSprite } from "../world/zones.js";
 import { addDecal, bloodPS, sparkPS, spawnParticles } from "../render/particles.js";
 import { flashLight, viewmodel } from "../render/guns.js";
 import { WEAPONS } from "./state.js";
-import { refillMags, unlockWeapon } from "./upgrades.js";
+import { refillMags } from "./upgrades.js";
 import { isTouch } from "../input/input.js";
 import { collideCircle, rayBox, raySegment } from "./collision.js";
 import { _muzzleWorld, _origin, _shootDir, damageZombie } from "../combat/weapons.js";
@@ -67,11 +67,6 @@ export function applyMetaToRun(){
   S.G.rerolls=o.reroll||0; S.G.banishes=o.banish||0;
   if (o.startturret) st.turretCount=Math.max(st.turretCount,1);
   if (o.startdrone) st.droneCount=Math.max(st.droneCount,1);
-  if (o.w_smg) S.G.unlocked[3]=true;
-  if (o.w_sniper) S.G.unlocked[4]=true;
-  if (o.w_lmg) S.G.unlocked[5]=true;
-  if (o.w_launcher) S.G.unlocked[6]=true;
-  if (o.w_katana) S.G.unlocked[7]=true;
   if (meta.cls==="assault"){ st.dmgMul*=1.15; S.player.armor+=40; }
   if (meta.cls==="engineer"){ st.turretDmgMul*=1.45; st.droneDmgMul*=1.45;
     st.turretCount=Math.max(st.turretCount,1); }
@@ -502,7 +497,13 @@ meta = {cores:0,owned:{},cls:"assault",fov:74,best:{wave:0,kills:0,time:0,level:
 try{
   _m = JSON.parse(localStorage.getItem("deadground-meta-v1")||"null");
   if (_m){ meta.cores=_m.cores||0; meta.owned=_m.owned||{}; meta.cls=_m.cls||"assault";
-    meta.fov=clamp(_m.fov||74,60,100); if(_m.best) meta.best=_m.best; }
+    meta.fov=clamp(_m.fov||74,60,100); if(_m.best) meta.best=_m.best;
+    /* guns are bought from the dealer now: give back the cores spent on starting guns */
+    var refund={w_smg:90,w_sniper:160,w_lmg:140,w_launcher:180,w_katana:160};
+    Object.keys(refund).forEach(function(k){
+      if (meta.owned[k]){ meta.cores+=refund[k]; delete meta.owned[k]; }
+    });
+  }
 }catch(e){}
 S.baseFov=meta.fov;
 CLASSES = {
@@ -518,12 +519,7 @@ META_SHOP = [
  {id:"reroll",name:"Draft Reroll",max:3,cost:60,desc:"+1 reroll charge on every level-up draft."},
  {id:"banish",name:"Draft Banish",max:2,cost:80,desc:"+1 banish charge: remove a card from the pool for the run."},
  {id:"startturret",name:"Starting Turret",max:1,cost:150,desc:"Begin every run with a sentry turret deployed."},
- {id:"startdrone",name:"Starting Drone",max:1,cost:150,desc:"Begin every run with a combat drone."},
- {id:"w_smg",name:"Armory: MP5-SD",max:1,cost:90,desc:"Start every run with the SMG unlocked [4]."},
- {id:"w_sniper",name:"Armory: AWP Sniper",max:1,cost:160,desc:"Start every run with the AWP unlocked [5]."},
- {id:"w_lmg",name:"Armory: M249 LMG",max:1,cost:140,desc:"Start every run with the LMG unlocked [6]."},
- {id:"w_launcher",name:"Armory: M79 Launcher",max:1,cost:180,desc:"Start every run with the launcher unlocked [7]."},
- {id:"w_katana",name:"Armory: Katana",max:1,cost:160,desc:"Start every run with the katana unlocked [8]."}
+ {id:"startdrone",name:"Starting Drone",max:1,cost:150,desc:"Begin every run with a combat drone."}
 ];
 LEGENDARY = [
  {id:"leg_dmg",cat:"weapon",icon:"👑",name:"Kingslayer Rounds",max:3,rarity:"legendary",
@@ -542,10 +538,7 @@ LEGENDARY = [
   apply:function(s){ S.player.maxhp+=60; S.player.hp=S.player.maxhp; S.player.armor+=50; s.regen+=2; }},
  {id:"leg_speed",cat:"survival",icon:"🌪️",name:"Storm Runner",max:2,rarity:"legendary",
   desc:"+18% move speed, +25% fire rate. Kite the apocalypse.",
-  apply:function(s){ s.speedMul*=1.18; s.rateMul*=1.25; }},
- {id:"leg_arsenal",cat:"weapon",icon:"🎒",name:"Full Arsenal",max:1,rarity:"legendary",
-  desc:"Unlock EVERY weapon right now, magazines and reserves refilled.",
-  apply:function(s){ for(var i=0;i<WEAPONS.length;i++) unlockWeapon(i); refillMags(); }}
+  apply:function(s){ s.speedMul*=1.18; s.rateMul*=1.25; }}
 ];
 /* melee / grenades / laser */
 S.grenades = [];

@@ -96,14 +96,20 @@ test('zombies drop coins and the shop sells for them', async ({ page }) => {
   await page.keyboard.press('b');
   await expect(page.locator('#shop')).toBeVisible();
   expect((await state()).paused).toBe(true);
+  await expect(page.locator('.shopitem[data-id="gun:smg"]')).toHaveCount(0);
   await page.evaluate(() => (window as any).__deadGround.test.addCoins(2000));
   await page.keyboard.press('b');
   await expect.poll(async () => (await state()).shopOpen).toBe(false);
   const bought = await page.evaluate(() => {
     const t = (window as any).__deadGround.test;
-    return ['gun:smg', 'up:rifle', 'turret', 'barricade', 'armor'].map((id) => t.shopBuy(id));
+    const remote = t.shopBuy('gun:smg');
+    t.atDealer();
+    const ids = ['gun:smg', 'gun:rifle', 'up:rifle', 'turret', 'barricade', 'armor'];
+    const sold = ids.map((id) => t.shopBuy(id));
+    t.atDealer(false);
+    return [remote, ...sold];
   });
-  expect(bought).toEqual([true, true, true, true, true]);
+  expect(bought).toEqual([false, true, true, true, true, true, true]);
   const after = await state();
   expect(after.coins).toBeLessThan(2000);
   expect(after.unlocked[3]).toBe(true);
@@ -154,6 +160,7 @@ test('a thrown grenade leaves the bag', async ({ page }) => {
 test('the Nova reloads one shell at a time', async ({ page }) => {
   test.setTimeout(240_000);
   await deploy(page);
+  await page.evaluate(() => (window as any).__deadGround.test.unlock(1));
   await page.keyboard.press('2');
   await expect.poll(async () => (await hooks(page)).switchT, { timeout: 60_000 }).toBeLessThanOrEqual(0);
   await page.mouse.down();
@@ -206,4 +213,32 @@ test('free for all host welcomes a guest into the same mode', async ({ page }) =
   expect(result).toContain('welcome:ffa');
   expect(result).toContain('start:ffa');
   expect(errors).toEqual([]);
+});
+
+test('a run starts with only the pistol, and the dealer sells guns', async ({ page }) => {
+  await deploy(page);
+  expect((await hooks(page)).unlocked).toEqual([false, false, true, false, false, false, false, false]);
+  await page.evaluate(() => {
+    const t = (window as any).__deadGround.test;
+    t.addCoins(500);
+    t.teleport(-66, 12.5);
+  });
+  await page.keyboard.press('e');
+  await expect(page.locator('#shop')).toBeVisible();
+  await page.locator('.shopitem[data-id="gun:rifle"]').click();
+  expect((await hooks(page)).unlocked[0]).toBe(true);
+});
+
+test('sensitivity can be typed and the outline colour is remembered', async ({ page }) => {
+  await page.goto('/');
+  const tab = () => page.locator('.tabs [data-tab="settings"], [data-tab="settings"]').first().click();
+  await tab();
+  const box = page.locator('#start .sensnum');
+  await box.fill('0.35');
+  await expect(page.locator('#start .sensslider')).toHaveValue('0.35');
+  await page.locator('.swatch[data-color="#00f0ff"]').click();
+  await page.reload();
+  await tab();
+  await expect(box).toHaveValue('0.35');
+  await expect(page.locator('#outlinecustom')).toHaveValue('#00f0ff');
 });

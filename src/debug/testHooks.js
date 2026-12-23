@@ -111,7 +111,7 @@ window.__deadGround.test={
   buy:function(id){ buyMeta(id); },
   setClass:function(c){ meta.cls=c; saveMeta(); buildMetaUI(); },
   evolutions:checkEvolutions,
-  addCoins:addCoins, shopBuy:buyShop, build:placeBarricade,
+  addCoins:addCoins, shopBuy:buyShop, atDealer:function(on){ S.atDealer=on!==false; }, build:placeBarricade,
   gainXP:gainXP, hurt:function(n){ hurtPlayer(n); },
   renderer:renderer, scene:scene,
   keys:keys

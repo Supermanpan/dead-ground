@@ -96,6 +96,17 @@ export function losClear(x0,y0,z0,x1,y1,z1){
   }
   return true;
 }
+/* Is there anything solid on the straight line between two points? */
+export function wallBetween(x0,y0,z0,x1,y1,z1){
+  var dx=x1-x0, dy=y1-y0, dz=z1-z0, len=Math.hypot(dx,dy,dz);
+  if (len<1e-4) return false;
+  var o={x:x0,y:y0,z:z0}, d={x:dx/len,y:dy/len,z:dz/len};
+  return obstacles.some(function(ob){
+    if (ob.barrel) return false;
+    var t=rayBox(o,d,ob);
+    return t>=0&&t<len;
+  });
+}
 export function nearestZombie(x,z,range,y){
   var best=null,bd=range*range;
   S.G.zombies.forEach(function(z){
@@ -594,18 +605,22 @@ export function updateWorldFx(dt){
   projectiles=projectiles.filter(function(pr){
     pr.t+=dt;
     pr.vy-=11*dt;
+    var lx=pr.x, ly=pr.y, lz=pr.z;
     pr.x+=pr.vx*dt; pr.y+=pr.vy*dt; pr.z+=pr.vz*dt;
+    /* acid splashes on the near side of a wall and goes no further */
+    var walled=wallBetween(lx,ly,lz,pr.x,pr.y,pr.z);
+    if (walled){ pr.x=lx; pr.y=ly; pr.z=lz; }
     pr.mesh.position.set(pr.x,pr.y,pr.z);
     if (Math.random()<dt*40)
       spawnParticles(bloodPS,pr.x,pr.y,pr.z,2,0x7ee63a,0.7,0.35,3);
     var pd=Math.hypot(S.player.pos.x-pr.x,S.player.pos.z-pr.z);
     var gy=groundHeightAt(pr.x,pr.z,pr.y);
     var hitP=netNearestPlayerDist(pr.x,pr.z,pr.y);
-    if ((hitP.d<0.95&&Math.abs(pr.y-(hitP.y+1.1))<1.5)||pr.y<=gy+0.08||pr.t>4){
+    if ((hitP.d<0.95&&Math.abs(pr.y-(hitP.y+1.1))<1.5)||walled||pr.y<=gy+0.08||pr.t>4){
       scene.remove(pr.mesh);
       spawnParticles(bloodPS,pr.x,Math.max(pr.y,gy+0.15),pr.z,22,0x7ee63a,3,0.55,6);
       sfx.acid();
-      if (hitP.d<2.1&&Math.abs(hitP.y-gy)<2.5)
+      if (hitP.d<2.1&&Math.abs(hitP.y-gy)<2.5&&!(walled&&hitP.d>=0.95))
         netHurtPlayerById(hitP.id,hitP.d<0.95?16:9,pr.x,pr.z);
       S.acidPools.push({x:pr.x,z:pr.z,y:gy,r:1.9,t:0,life:3.6,dps:0,
         playerDps:11,tickT:0,mesh:makeAcidPoolMesh(pr.x,pr.z,gy)});

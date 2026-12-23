@@ -515,3 +515,12 @@ body.ffa #respawn:not(.hidden){display:flex}
 .scores tr.you td{color:#ffd75e;font-weight:900}
 
 #ffaover { background: rgba(10,9,8,.94); z-index: 40; }
+
+.sensnum{width:76px;background:#14120f;border:1px solid #6a5a3c;border-radius:6px;color:#ffb04e;
+  font:800 14px/1 inherit;padding:7px 8px;font-variant-numeric:tabular-nums}
+.outlinepick{flex-wrap:wrap}
+#outlinecolors{display:flex;gap:8px}
+.swatch{width:28px;height:28px;border-radius:50%;border:2px solid #000;cursor:pointer;padding:0}
+.swatch[aria-pressed="true"]{box-shadow:0 0 0 3px #fff}
+#outlinecustom{width:40px;height:30px;background:none;border:0;padding:0;cursor:pointer}
+.outlineon{display:flex;align-items:center;gap:5px}
