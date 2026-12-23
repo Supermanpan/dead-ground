@@ -1,24 +1,62 @@
 import { S } from "../core/state.js";
 import { $ } from "../core/utils";
 import { buildMetaUI, meta, saveMeta } from "../game/meta.js";
-import { exitToMenu } from "../game/flow.js";
+import { exitToMenu, startGame } from "../game/flow.js";
+import { netStartCoop } from "../net/session.js";
+import { NET } from "../net/common.js";
 
+export function showTab(name){
+  document.querySelectorAll(".tabs button").forEach(function(b){
+    b.setAttribute("aria-selected",String(b.dataset.tab===name));
+  });
+  document.querySelectorAll(".tabpage").forEach(function(p){
+    p.classList.toggle("hidden",p.id!=="tab-"+name);
+  });
+}
+/* Which game Solo and Host will start. Joining takes the host's choice. */
+export function chooseMode(mode){
+  S.menuMode=mode;
+  if (NET.mode==="solo") S.gameMode=mode;
+  document.querySelectorAll(".mode").forEach(function(b){
+    b.setAttribute("aria-pressed",String(b.dataset.mode===mode));
+  });
+  var ffa=mode==="ffa";
+  $("startbtn").textContent=ffa?"Explore map solo":"Play solo";
+  $("coopsub").textContent="Up to "+(ffa?8:4)+" players. One person hosts, everyone else joins with the link.";
+}
 
 /** Runs this module's start-up statements. Called once, in order, by main.js. */
 export function initUiMenu() {
-/* FOV slider + menu button wiring */
+/* tabs, mode cards, FOV sliders + menu button wiring */
 (function(){
-  var sl=$("fovslider");
-  if (sl){
-    sl.value=S.baseFov; $("fovval").textContent=S.baseFov+"°";
-    sl.addEventListener("input",function(){
-      S.baseFov=parseInt(sl.value,10)||74;
-      meta.fov=S.baseFov; saveMeta();
-      $("fovval").textContent=S.baseFov+"°";
+  document.querySelectorAll(".tabs button").forEach(function(b){
+    b.addEventListener("click",function(){ showTab(b.dataset.tab); });
+  });
+  document.querySelectorAll(".mode").forEach(function(b){
+    b.addEventListener("click",function(){
+      /* the mode is fixed while a lobby is open */
+      if (NET.mode!=="solo") return;
+      chooseMode(b.dataset.mode);
     });
+  });
+  var sliders=[["fovslider","fovval"],["fovmenu","fovmenuval"]];
+  function showFov(){
+    sliders.forEach(function(p){ $(p[0]).value=S.baseFov; $(p[1]).textContent=S.baseFov+"°"; });
   }
-  var mb=$("menubtn");
-  if (mb) mb.addEventListener("click",exitToMenu);
+  sliders.forEach(function(p){
+    $(p[0]).addEventListener("input",function(){
+      S.baseFov=parseInt($(p[0]).value,10)||74;
+      meta.fov=S.baseFov; saveMeta();
+      showFov();
+    });
+  });
+  showFov();
+  $("menubtn").addEventListener("click",exitToMenu);
+  $("ffa-menu").addEventListener("click",exitToMenu);
+  $("ffa-again").addEventListener("click",function(){
+    if (NET.mode==="host") netStartCoop();
+    else if (NET.mode==="solo") startGame();
+  });
   /* leaving mid-run throws the run away, so ask for a second click;
      opening the pause menu again (showPause) disarms it */
   var xb=$("exitbtn");

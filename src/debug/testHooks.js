@@ -1,3 +1,4 @@
+import { ffaSpawnAll } from "../modes/ffa.js";
 import { S } from "../core/state.js";
 import { $ } from "../core/utils";
 import { AC, fxMix, gunMix, masterGain, mixer, resetMixer, setMixer, uiMix, zombieMix } from "../audio/engine.js";
@@ -34,7 +35,7 @@ export function netRestart(){
     return;
   }
   startGame();
-  if (NET.mode==="host") netBroadcastStart();
+  if (NET.mode==="host"){ netBroadcastStart(); ffaSpawnAll(); }
 }
 
 /** Runs this module's start-up statements. Called once, in order, by main.js. */
@@ -57,7 +58,7 @@ window.__deadGround={gunSoundSel:gunSoundSel, GUN_PROFILES:GUN_PROFILES,
       muted:S.muted};
   }};
 window.__deadGround.state=function(){
-  return {wave:S.G?S.G.wave:0,kills:S.G?S.G.kills:0,level:S.G?S.G.level:0,
+  return {mode:S.gameMode, punch:S.G?S.G.punchPitch:0, slide:S.G?S.G.slideT:0, ffa:S.ffa?JSON.parse(JSON.stringify(S.ffa)):null, wave:S.G?S.G.wave:0,kills:S.G?S.G.kills:0,level:S.G?S.G.level:0,
     zombies:S.G?S.G.zombies.filter(function(z){return !z.dead;}).length:0,
     types:S.G?S.G.zombies.filter(function(z){return !z.dead;}).map(function(z){return z.type;}):[],
     turrets:S.turrets.length,drones:S.drones.length,medDrones:S.medDrones.length,
@@ -165,6 +166,7 @@ window.__deadGround.net={
 $("startbtn").addEventListener("click",function(){
   if (NET.mode!=="solo") netLeaveSession(true);
   NET.mode="solo";
+  S.gameMode=S.menuMode;
   startGame();
 });
 $("restartbtn").addEventListener("click",netRestart);

@@ -1,3 +1,4 @@
+import { ffaGuestMessage, ffaHostMessage, ffaSpawn } from "../modes/ffa.js";
 import { addNade } from "../combat/grenades.js";
 import { addBarricade, canPlace } from "../world/barricades.js";
 import * as THREE from "three";
@@ -16,7 +17,7 @@ import { hurtPlayer } from "../entities/player.js";
 import { showHitmarker, showKillPop, spawnDmgNumber, updateHUD, updateWeaponUI } from "../ui/hud.js";
 import { showLevelUp } from "../game/leveling.js";
 import { announce, feedItem, launchGrenade, meleeSwing } from "../game/meta.js";
-import { NET, NET_COLORS, NET_SPAWNS, NET_VERSION, netBroadcast, netBroadcastRoster, netClampStats, netLocalRecord, netMakeProxy, netPlayerName, netRosterMsg, netSend, netSendStats, netSendTo, netSyncGuestCompanions, netSyncLocalRecord, netWithGuestCtx } from "./common.js";
+import { NET, netMaxPlayers, NET_COLORS, NET_SPAWNS, NET_VERSION, netBroadcast, netBroadcastRoster, netClampStats, netLocalRecord, netMakeProxy, netPlayerName, netRosterMsg, netSend, netSendStats, netSendTo, netSyncGuestCompanions, netSyncLocalRecord, netWithGuestCtx } from "./common.js";
 import { netCheckTeamWipe, netDie, netEnsureAvatars, netRespawnSelf, netReviveSelf, netShowCallout, netUpdateAvatars, netUpdateSquadHUD } from "./players.js";
 import { netApplyFx, netApplyInteractState, netApplyReward, netApplySnapshot, netBroadcastInteractState, netBuildSnapshot, netFlashAvatar, netHostHandleInteract, netHostHandlePickup, netHostHandleShot, r2 } from "./sync.js";
 import { netCloseManual, netRenderLobby, netShowView, netStatus } from "./lobby.js";
@@ -34,8 +35,8 @@ export function netHostHandleMessage(conn,msg){
       setTimeout(function(){ try{ conn.close(); }catch(e){} },300);
       return;
     }
-    if (Object.keys(NET.players).length>=4){
-      try{ conn.send({t:"reject",reason:"That game is already full (4 players)."}); }catch(e){}
+    if (Object.keys(NET.players).length>=netMaxPlayers()){
+      try{ conn.send({t:"reject",reason:"That game is already full."}); }catch(e){}
       setTimeout(function(){ try{ conn.close(); }catch(e){} },300);
       return;
     }
@@ -55,7 +56,7 @@ export function netHostHandleMessage(conn,msg){
     NET.players[id]=pl;
     NET.conns[id]=conn;
     conn._netId=id;
-    conn.send({t:"welcome",yourId:id,slot:slot,code:NET.code,
+    conn.send({t:"welcome",yourId:id,slot:slot,code:NET.code,mode:S.gameMode,
       started:NET.started,wave:S.G?S.G.wave:1,hostLevel:S.G?S.G.level:1,
       players:netRosterMsg().players});
     feedItem(name+" joined the squad","obj");
@@ -63,13 +64,14 @@ export function netHostHandleMessage(conn,msg){
     netRenderLobby();
     if (!NET.started)
       netStatus("<b>"+escapeHtml(name)+" joined! ✓</b> ("+
-        Object.keys(NET.players).length+"/4) Send the invite link to "+
+        Object.keys(NET.players).length+"/"+netMaxPlayers()+") Send the invite link to "+
         "more friends, or press <b>Start game</b>.");
     netEnsureAvatars();
     netUpdateSquadHUD();
     if (NET.started&&S.G&&!S.G.over){
-      conn.send({t:"start",wave:S.G.wave,hostLevel:S.G.level,lateJoin:true});
-      netBroadcastInteractState();
+      conn.send({t:"start",wave:S.G.wave,hostLevel:S.G.level,lateJoin:true,mode:S.gameMode});
+      if (S.gameMode==="ffa") ffaSpawn(id);
+      else netBroadcastInteractState();
     }
     return;
   }
@@ -195,6 +197,7 @@ export function netHostHandleMessage(conn,msg){
         sfx.decoy();
       }
       break;
+    case "ffaHit": ffaHostMessage(pl.id,msg); break;
     case "interact": netHostHandleInteract(pl,msg); break;
     case "build": {
       if (!S.G||S.G.over||pl.downed||pl.dead) break;
@@ -241,6 +244,7 @@ export function netGuestHandleMessage(msg){
       case "welcome": {
         NET.myId=msg.yourId; NET.mySlot=msg.slot;
         NET.code=msg.code||NET.code;
+        S.gameMode=msg.mode==="ffa"?"ffa":"zombies";
         NET.welcomed=true; NET.connecting=false;
         netGuestAttemptDone(NET.via);
         netCloseManual();
@@ -290,6 +294,7 @@ export function netGuestHandleMessage(msg){
       }
       case "start": {
         NET.joinWave=msg.wave||1;
+        S.gameMode=msg.mode==="ffa"?"ffa":"zombies";
         NET.lobby=true;
         startGame();
         if (msg.lateJoin&&msg.hostLevel>1){
@@ -323,6 +328,8 @@ export function netGuestHandleMessage(msg){
         break;
       case "reward": netApplyReward(msg); break;
       case "fx": netApplyFx(msg); break;
+      case "ffaSpawn": case "ffaHurt": case "ffaKill": case "ffaState": case "ffaOver":
+        ffaGuestMessage(msg); break;
       case "shotfx": {
         netFlashAvatar(msg.id);
         var d=Math.hypot(S.player.pos.x-msg.x,S.player.pos.z-msg.z);

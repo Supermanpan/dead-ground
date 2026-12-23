@@ -45,7 +45,8 @@ src/render/      renderer, camera, particles, textures
 src/audio/       sound engine and gun sounds
 src/input/       mouse, keyboard, touch
 src/ui/          HUD and menus
-src/net/         co-op
+src/modes/       free-for-all mode and its desert map
+src/net/         co-op and multiplayer
 tests/           unit and browser tests
 ```
 
@@ -56,9 +57,13 @@ Values reassigned from several modules live on `S` in `src/core/state.js`.
 ## Controls
 
 - WASD move, mouse aim, Shift sprint, Ctrl or C crouch, Space jump, B shop, V build a barricade
-- Left click fire, right click ADS, R reload, 1–8 / scroll / Q weapons
+- Left click fire, hold right click to aim, crouch while sprinting to slide, R reload, 1–8 / scroll / Q weapons
 - E interact/revive, T turret redeploy, G throw grenade, Z switch grenade, X decoy, F orbital strike, V aim mode, P/Esc pause, M mute
+
+## Free for all
+
+Pick Free For All on the menu for a deathmatch on Dustbowl, a desert map. Up to 8 players, first to 25 kills or the best score after 10 minutes. Health regenerates and you respawn after 3 seconds. Host and invite friends the same way as co-op.
 
 ## Co-op
 
-Hit HOST GAME, copy the invite link, send it to friends. They click, enter a name, and join — up to 4 players. Co-op is peer-to-peer (host browser runs the world) with relay fallbacks and manual backup codes if a network blocks the easy join.
+Under Play on the menu, host a game, copy the invite link, send it to friends. They click, enter a name, and join — up to 4 players. Co-op is peer-to-peer (host browser runs the world) with relay fallbacks and manual backup codes if a network blocks the easy join.

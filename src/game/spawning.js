@@ -136,7 +136,7 @@ export function nextWave(first){
   S.G.waveSize=waveSize(S.G.wave,squadScale());
   S.G.toSpawn=S.G.waveSize;
   S.G.spawnT=first?2.5:1.5; S.G.clearT=0; S.G.surged=false;
-  var opening=Math.min(S.G.toSpawn,first?3:2+batchSize(S.G.wave));
+  var opening=Math.min(S.G.toSpawn,first?6:2+batchSize(S.G.wave));
   spawnCluster(opening,farGates(3)); S.G.toSpawn-=opening;
   if (S.G.wave%5===0) spawnBoss();
   else if (S.G.wave>=2) startObjective();

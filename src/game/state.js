@@ -57,7 +57,7 @@ export function newGame(){
     weather:"clear", weatherT:55, musicT:0, musicStep:0,
     blackout:false, objIndex:0, companionKills:0,
     coins:0, shopBought:{}, barricadeStock:0,
-    zoom:0, boltT:0, cycleT:0, cycleDur:0, screamT:0, screamPower:0, scopes:{}, nades:startNades(), nadeSel:"he"
+    zoom:0, slideT:0, crouchHeld:false, sprintOut:0, hurtAt:-99, boltT:0, cycleT:0, cycleDur:0, screamT:0, screamPower:0, scopes:{}, nades:startNades(), nadeSel:"he"
   };
   clearCoins();
   clearBarricades();
@@ -66,16 +66,16 @@ export function newGame(){
   S.player.pos.set(0,0,16); S.player.vel.set(0,0,0); S.player.vy=0;
   S.player.yaw=0; S.player.pitch=0; S.player.hp=100; S.player.maxhp=100; S.player.armor=0;
   S.player.hurtT=0;
-  applyMetaToRun();
+  if (S.gameMode!=="ffa") applyMetaToRun();   /* no bought perks in a match */
   S.player.hp=S.player.maxhp;
   S.G.ammo=WEAPONS.map(function(w,i){ return magSize(i); });
   clearExpansionFx();
-  barrels.forEach(function(b){ b.dead=false; b.hp=22; b.group.visible=true; });
+  barrels.forEach(function(b){ b.dead=S.gameMode==="ffa"; b.hp=22; b.group.visible=!b.dead; });
   decals.forEach(function(d){ d.mesh.visible=false; });
   if (NET.mode==="guest"){
     S.G.wave=NET.joinWave||1;
     netClearGuestWorld();
-  } else {
+  } else if (S.gameMode!=="ffa"){
     nextWave(true);
   }
   syncCompanions();
@@ -123,4 +123,5 @@ WEAPONS = [
    falloff:3, sfx:"katana", scope:false, adsFov:74, melee:true}
 ];
 S.G = null;
+S.gameMode="zombies"; S.menuMode="zombies"; S.ffa=null;
 }

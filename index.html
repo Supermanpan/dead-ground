@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="color-scheme" content="dark">
 <link rel="icon" href="data:,">
-<title>Dead Ground — FPS Zombie Survival</title>
+<title>Dead Ground — Zombie Survival and Free For All</title>
 <link rel="stylesheet" href="/src/styles/main.css">
 </head>
 <body>
@@ -31,6 +31,11 @@
     </div>
     <div id="slots"></div>
     <canvas id="minimap" width="148" height="148" aria-label="Minimap"></canvas>
+    <div id="ffahud">
+      <div class="ffatop"><b id="ffa-time">10:00</b><span id="ffa-goal">First to 25</span></div>
+      <div id="ffa-board"></div>
+    </div>
+    <div id="respawn" class="hidden" role="status"><b id="respawn-by"></b><span id="respawn-in"></span></div>
     <div id="bossbar"><div id="bossname">BOSS</div><div id="bosstrack"><div id="bossfill"></div></div></div>
     <div id="objective"></div>
     <div id="killfeed"></div>
@@ -83,17 +88,29 @@
 
   <div class="overlay" id="start">
     <div class="panel">
-      <div class="kicker">Zombie Survival FPS Roguelike</div>
       <h1>Dead <span class="r">Ground</span></h1>
-      <p class="tag">A ruined district: central block, warehouse, parking garage rooftop, subway concourse
-        and a back alley — all explorable, all swarming. Level up and stack elemental upgrades,
-        sentry turrets, combat drones and orbital strikes. Every 5th wave a <b>boss</b> comes for you;
-        between bosses, rotating <b>objectives</b> pay out cores. Earn cores, buy permanent upgrades
-        and classes below, and push one wave deeper every run.</p>
+      <nav class="tabs" role="tablist" aria-label="Menu">
+        <button type="button" role="tab" data-tab="play" aria-selected="true">Play</button>
+        <button type="button" role="tab" data-tab="upgrades" aria-selected="false">Upgrades</button>
+        <button type="button" role="tab" data-tab="controls" aria-selected="false">Controls</button>
+        <button type="button" role="tab" data-tab="settings" aria-selected="false">Settings</button>
+      </nav>
+
+      <section class="tabpage" id="tab-play" role="tabpanel">
+        <h2 class="steph">1 · Pick a mode</h2>
+        <div class="modes">
+          <button type="button" class="mode" data-mode="zombies" aria-pressed="true">
+            <b>Zombie Survival</b><span>Fight waves together in the ruined city. Bosses, upgrades, a shop.</span></button>
+          <button type="button" class="mode" data-mode="ffa" aria-pressed="false">
+            <b>Free For All</b><span>Deathmatch on Dustbowl, a desert map. Up to 8 players, first to 25 kills.</span></button>
+        </div>
+        <h2 class="steph">2 · Play alone or with friends</h2>
+        <p class="solo"><button class="big" id="startbtn" type="button">Play solo</button></p>
+        <p class="tag" id="startnote">Solo locks your mouse; <kbd>Esc</kbd> pauses. Hold right click to aim.</p>
       <div id="coopbox">
         <h3>Play with friends</h3>
-        <p class="sub">Up to 4 players in the same run. One person hosts, everyone else joins.
-          Playing alone? Just hit <b>Deploy</b> further down.</p>
+        <p class="sub" id="coopsub">Up to 4 players in the same run. One person hosts, everyone else joins.</p>
+        <p class="sub" id="lobbymode" aria-live="polite"></p>
 
         <div id="invitebanner" class="hidden">
           <div class="invtitle" id="invitetitle">Your friend invited you to play!</div>
@@ -240,35 +257,52 @@
         </div>
         <div id="transportstatus" aria-live="polite"></div>
       </div>
-      <div class="controls">
-        <div><b>Move like CS</b><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move, mouse to aim —
-          the mouse locks when you deploy.
-          <kbd>Shift</kbd> <b>sprint</b> (faster, inaccurate), <kbd>Ctrl</kbd> crouch, <kbd>Space</kbd> jump, <kbd>B</kbd> shop, <kbd>V</kbd> build.
-          Running and jumping wreck your accuracy: stop or counter-strafe, then shoot, and pull down against the spray.</div>
-        <div><b>Shoot</b>Left click fire, right click scopes (AWP, or any gun with a bought scope), <kbd>R</kbd> reload.
-          Headshots deal 2.2×. Red barrels explode.</div>
-        <div><b>Weapons</b><kbd>1</kbd> Rifle &nbsp;<kbd>2</kbd> Shotgun &nbsp;<kbd>3</kbd> Pistol.
-          Level-up cards and the armory unlock the SMG, sniper, LMG, grenade launcher and katana
-          (<kbd>4</kbd>–<kbd>8</kbd>), plus mods: laser sight, explosive tips, akimbo pistols.
-          Scroll wheel / <kbd>Q</kbd> swaps. Stack elements to trigger <b>evolutions</b>.</div>
-        <div><b>Level up</b>Kills drop XP. Every level, pick 1 of 3 upgrades — elementals, weapons,
-          and tech: turrets, drones, decoys, orbital strikes. <kbd>Esc</kbd> pauses, <kbd>M</kbd> mutes.</div>
-        <div><b>Explore &amp; interact</b>Push through the 4 gates in the barrier ring to the warehouse,
-          garage, subway and alley. <kbd>E</kbd> opens doors, loots crates, uses ammo/health stations,
-          flips switches and starts the generator (turrets hit harder).</div>
-        <div><b>Co-op</b>Use <b>Play with friends</b> above: host and send the invite,
-          or join with a friend's code (up to 4 players). If a network blocks joining,
-          try the backup codes there — they get through on many networks that block the code.
-          <kbd>H</kbd>/<kbd>J</kbd>/<kbd>K</kbd>/<kbd>L</kbd> callouts, hold <kbd>E</kbd> next to a downed teammate to revive.
-          Level-up drafts don't pause the world in co-op.</div>
-        <div><b>Tech abilities</b><kbd>G</kbd> throws a grenade, <kbd>Z</kbd> switches grenade, <kbd>T</kbd> redeploys your turrets at your feet, <kbd>X</kbd> throws a
-          hologram decoy, <kbd>F</kbd> calls an orbital strike where you aim.</div>
-      </div>
-      <div id="meta"></div>
-      <p style="margin:22px 0 6px"><button class="big" id="startbtn">Deploy</button></p>
-      <p style="margin:8px 0 0;display:flex;gap:8px;justify-content:center;flex-wrap:wrap"><button class="ghost lockbtn" id="soundbtn1" type="button">🔊 Gun Sounds — pick yours</button>
-        <button class="ghost lockbtn" id="mixbtn1" type="button">Volume Mixer</button></p>
-      <p class="tag" style="font-size:13px" id="startnote">Deploy locks your mouse; <kbd>Esc</kbd> releases it and pauses. Bullets follow a spray pattern, so tap or burst at range. Guns use CS2-style sounds; your own AK clip is in the Sound Lab.</p>
+      </section>
+
+      <section class="tabpage hidden" id="tab-upgrades" role="tabpanel">
+        <p class="tag">Permanent upgrades and classes for Zombie Survival, paid for with cores. They do not apply in Free For All.</p>
+        <div id="meta"></div>
+      </section>
+
+      <section class="tabpage hidden" id="tab-controls" role="tabpanel">
+        <div class="controls">
+          <div><b>Move</b><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move, mouse to look, <kbd>Space</kbd> jump,
+            <kbd>Ctrl</kbd> or <kbd>C</kbd> crouch.</div>
+          <div><b>Sprint and slide</b>Hold <kbd>Shift</kbd> going forward. Crouch while sprinting to slide.</div>
+          <div><b>Shoot</b>Left click fires, <b class="in">hold right click</b> aims down sights, <kbd>R</kbd> reloads.
+            Pull the mouse down against the recoil.</div>
+          <div><b>Weapons</b><kbd>1</kbd>–<kbd>8</kbd>, scroll wheel or <kbd>Q</kbd> swaps.
+            <kbd>G</kbd> throws a grenade, <kbd>Z</kbd> switches it.</div>
+          <div><b>Health</b>Comes back on its own if you stay out of trouble for a few seconds.</div>
+          <div><b>Zombie Survival</b><kbd>B</kbd> shop, <kbd>V</kbd> build, <kbd>E</kbd> use and revive,
+            <kbd>T</kbd> turrets, <kbd>X</kbd> decoy, <kbd>F</kbd> orbital strike. Every 5th wave is a boss.</div>
+          <div><b>Callouts (co-op)</b><kbd>H</kbd> <kbd>J</kbd> <kbd>K</kbd> <kbd>L</kbd></div>
+          <div><b>Menu</b><kbd>Esc</kbd> or <kbd>P</kbd> pauses, <kbd>M</kbd> mutes.</div>
+        </div>
+      </section>
+
+      <section class="tabpage hidden" id="tab-settings" role="tabpanel">
+        <p class="senswrap"><label for="sens3">Sensitivity</label>
+          <input type="range" class="sensslider" id="sens3" min="0.1" max="8" step="0.05" value="2.5">
+          <span class="sensval">2.50</span></p>
+        <p class="senswrap"><label for="fovmenu">Field of view</label>
+          <input type="range" id="fovmenu" min="60" max="100" step="1" value="74">
+          <span class="sensval" id="fovmenuval">74°</span></p>
+        <p class="setbtns"><button class="ghost lockbtn" id="soundbtn1" type="button">🔊 Gun Sounds — pick yours</button>
+          <button class="ghost lockbtn" id="mixbtn1" type="button">Volume Mixer</button></p>
+      </section>
+    </div>
+  </div>
+
+  <div class="overlay hidden" id="ffaover">
+    <div class="panel">
+      <div class="kicker">Free For All</div>
+      <h1 id="ffa-winner">Match over</h1>
+      <table class="scores"><thead><tr><th>Player</th><th>Kills</th><th>Deaths</th></tr></thead>
+        <tbody id="ffa-rows"></tbody></table>
+      <p><button class="big" id="ffa-again" type="button">Play again</button></p>
+      <p class="tag hidden" id="ffa-wait">Waiting for the host to start the next match.</p>
+      <p><button class="ghost" id="ffa-menu" type="button">Exit to menu</button></p>
     </div>
   </div>
 
@@ -296,7 +330,7 @@
     <div class="panel">
       <div class="kicker">Paused</div>
       <h1 style="font-size:clamp(34px,7vw,56px)">Hold Position</h1>
-      <p class="tag">The horde waits. For now.</p>
+      <p class="tag zonly">The horde waits. For now.</p>
       <p class="tag" id="pausehint" style="font-size:13px" aria-live="polite">Click Resume to lock the mouse and keep playing. Esc pauses.</p>
       <p style="margin:20px 0 10px"><button class="big" id="resumebtn">Resume</button></p>
       <p>
@@ -306,9 +340,9 @@
          <button class="ghost" id="exitbtn" type="button">Exit to menu</button>
          <button class="ghost" id="mutebtn">Sound: on</button>
          <button class="ghost hidden" id="leavesquadbtn" type="button">Leave squad</button></p>
-      <p class="tag hidden" id="pausecoopnote" style="font-size:13px;color:#bfeaff">Co-op: the horde does <b>not</b> pause while this menu is open — you can be hit. Resume fast.</p>
+      <p class="tag hidden" id="pausecoopnote" style="font-size:13px;color:#bfeaff">The game does <b>not</b> pause for other players while this menu is open — you can be hit. Resume fast.</p>
       <p class="senswrap" style="justify-content:center;margin-top:14px">
-        <label for="sens1">Sensitivity (CS2 scale)</label>
+        <label for="sens1">Sensitivity</label>
         <input type="range" class="sensslider" id="sens1" min="0.1" max="8" step="0.05" value="2.5">
         <span class="sensval">2.50</span></p>
       <p class="senswrap" style="justify-content:center;margin-top:12px">
@@ -344,7 +378,7 @@
       <div class="labtabs" id="labtabs"></div>
       <div id="lablist"></div>
       <div class="labfoot">
-        <span class="senswrap"><label for="sens2">Sensitivity (CS2 scale)</label>
+        <span class="senswrap"><label for="sens2">Sensitivity</label>
           <input type="range" class="sensslider" id="sens2" min="0.1" max="8" step="0.05" value="2.5">
           <span class="sensval">2.50</span></span>
         <button class="ghost lockbtn" id="mixbtn3" type="button">Volume Mixer</button>

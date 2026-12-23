@@ -1,0 +1,340 @@
+/* The free-for-all match. The host (or a lone explorer) owns health, scores, spawns and
+   the clock; everyone moves and aims for themselves and reports their own hits. */
+import * as THREE from "three";
+import { S } from "../core/state.js";
+import { $, clamp } from "../core/utils";
+import { sfx } from "../audio/gunSounds.js";
+import { obstacles } from "../render/renderer.js";
+import { viewmodel } from "../render/guns.js";
+import { rayBox, raySegment, raySphere } from "../game/collision.js";
+import { WEAPONS } from "../game/state.js";
+import { magSize } from "../game/upgrades.js";
+import { exitLock } from "../input/input.js";
+import { showKillPop, updateHUD, updateWeaponUI } from "../ui/hud.js";
+import { feedItem } from "../game/meta.js";
+import { NET, netBroadcast, netSend, netSendTo } from "../net/common.js";
+import { CELL, SIZE, SPAWNS, wallRects } from "./dustLayout";
+import { BLAST_RADIUS, MATCH_SECONDS, MAX_HP, REGEN_DELAY, REGEN_PER_SECOND, RESPAWN_SECONDS, SCORE_LIMIT,
+  SPAWN_SHIELD, blastDamage, pickSpawn, pvpDamage, standings } from "./ffaRules";
+
+var pending={};          /* this trigger pull: target -> pellets landed */
+var sendT=0, hudT=0, respawnT=0, mapImage=null;
+
+var me=function(){ return NET.myId||"p0"; };
+var authority=function(){ return NET.mode!=="guest"; };
+var active=function(){ return S.gameMode==="ffa"&&S.G&&S.ffa; };
+function ids(){
+  return NET.mode==="solo"?[me()]:Object.keys(NET.players);
+}
+function stat(id){
+  return S.ffa.stats[id]||(S.ffa.stats[id]={hp:MAX_HP,kills:0,deaths:0,dead:false,respawnT:0,
+    shield:0,lastHurt:-99,lastShot:{},lastBlast:0});
+}
+function nameOf(id){
+  if (id===me()) return NET.myName||"You";
+  return NET.players[id]?NET.players[id].name:"Player";
+}
+function position(id){
+  if (id===me()) return {x:S.player.pos.x,y:S.player.pos.y,z:S.player.pos.z};
+  var pl=NET.players[id];
+  return pl?{x:pl.x,y:pl.y,z:pl.z}:null;
+}
+
+/* Called right after newGame(), in place of the first wave. */
+export function ffaStart(){
+  S.ffa={stats:{},time:MATCH_SECONDS,over:false};
+  pending={}; sendT=0; hudT=0; respawnT=0;
+  var G=S.G;
+  G.unlocked=WEAPONS.map(function(w){ return !w.melee&&!w.grenade; });
+  G.stats.headMul=2;
+  G.scopes={};
+  loadout();
+  $("ffaover").classList.add("hidden");
+  $("respawn").classList.add("hidden");
+}
+export function ffaStop(){
+  S.ffa=null; NET.dead=false;
+  $("ffaover").classList.add("hidden");
+  $("respawn").classList.add("hidden");
+}
+function loadout(){
+  var G=S.G;
+  WEAPONS.forEach(function(w,i){ G.ammo[i]=magSize(i); G.reserve[i]=Infinity; });
+  G.nades={he:1,flash:1,smoke:0,molotov:0,decoy:0}; G.nadeSel="he";
+  G.reloadT=0; G.punchYaw=0; G.punchPitch=0; G.recoilIdx=0; G.slideT=0;
+}
+
+/* ---- spawning ---- */
+export function ffaSpawnAll(){
+  if (!active()||!authority()) return;
+  ids().forEach(function(id){ ffaSpawn(id); });
+}
+export function ffaSpawn(id){
+  if (!active()||!authority()) return;
+  var enemies=ids().filter(function(o){ return o!==id&&!stat(o).dead; }).map(position).filter(Boolean);
+  var sp=pickSpawn(SPAWNS,enemies,Math.random());
+  var s=stat(id);
+  s.hp=MAX_HP; s.dead=false; s.shield=SPAWN_SHIELD; s.respawnT=0;
+  var msg={t:"ffaSpawn",x:sp.x,z:sp.z,yaw:Math.atan2(sp.x,sp.z)};
+  if (id===me()){ applySpawn(msg); return; }
+  var pl=NET.players[id];
+  if (pl){ pl.x=sp.x; pl.z=sp.z; pl.y=0; pl.dead=false; pl.hp=MAX_HP; }
+  netSendTo(id,msg);
+}
+function applySpawn(m){
+  NET.dead=false; NET.downed=false;
+  viewmodel.visible=true;
+  S.player.pos.set(m.x,0,m.z); S.player.vel.set(0,0,0); S.player.vy=0;
+  S.player.yaw=m.yaw; S.player.pitch=0; S.player.grounded=true;
+  S.player.hp=S.player.maxhp=MAX_HP; S.player.armor=0; S.player.hurtT=0;
+  loadout();
+  respawnT=0;
+  $("respawn").classList.add("hidden");
+  updateHUD(); updateWeaponUI();
+}
+
+/* ---- shooting ---- */
+/* Nearest enemy this ray reaches, using where you see them (the shooter is favoured). */
+export function ffaTrace(origin,dir,maxT){
+  if (!active()||S.ffa.over) return null;
+  var best=null;
+  Object.keys(NET.avatars).forEach(function(id){
+    var pl=NET.players[id];
+    if (id===me()||!pl||pl.dead) return;
+    var p=NET.avatars[id].group.position, low=!!pl.crouch;
+    var ht=raySphere(origin,dir,{x:p.x,y:p.y+(low?1.42:1.76),z:p.z},0.2);
+    var bt=raySegment(origin,dir,p.x,p.z,p.y+0.15,p.y+(low?1.15:1.52),0.36);
+    var head=ht>0&&(bt<0||ht<bt+0.15);
+    var t=head?ht:bt;
+    if (t>0&&t<maxT&&(!best||t<best.t)) best={id:id,t:t,head:head};
+  });
+  if (!best) return null;
+  var rec=pending[best.id]||(pending[best.id]={heads:0,bodies:0});
+  if (best.head) rec.heads++; else rec.bodies++;
+  return best;
+}
+export function ffaFlush(w){
+  if (!active()) return;
+  Object.keys(pending).forEach(function(id){
+    report({t:"ffaHit",target:id,weapon:w.id,heads:pending[id].heads,bodies:pending[id].bodies});
+  });
+  pending={};
+}
+/* Your own frag grenade went off: claim whoever it could see, yourself included. */
+export function ffaBlast(at){
+  if (!active()||S.ffa.over) return;
+  var from=new THREE.Vector3(at.x,at.y+0.4,at.z);
+  ids().forEach(function(id){
+    var p=position(id);
+    if (!p) return;
+    var to=new THREE.Vector3(p.x,p.y+1,p.z).sub(from), d=to.length();
+    if (d>=BLAST_RADIUS) return;
+    to.normalize();
+    for (var i=0;i<obstacles.length;i++){
+      var t=rayBox(from,to,obstacles[i]);
+      if (t>0.2&&t<d-0.3) return;
+    }
+    report({t:"ffaHit",target:id,weapon:"he",at:[at.x,at.z]});
+  });
+}
+function report(msg){
+  if (authority()) applyHit(me(),msg); else netSend(msg);
+}
+export function ffaHostMessage(fromId,msg){
+  if (active()&&msg.t==="ffaHit") applyHit(fromId,msg);
+}
+
+function applyHit(attacker,m){
+  if (S.ffa.over||ids().indexOf(m.target)<0) return;
+  var a=stat(attacker), t=stat(m.target), now=S.perfNow;
+  var from=position(attacker), to=position(m.target);
+  if (!from||!to||t.dead||t.shield>0) return;
+  var dmg=0, heads=Number(m.heads)|0, bodies=Number(m.bodies)|0;
+  if (m.weapon==="he"){
+    var at=Array.isArray(m.at)?m.at.map(Number):[];
+    if (!at.every(isFinite)||at.length!==2||Math.hypot(at[0]-from.x,at[1]-from.z)>45) return;
+    dmg=blastDamage(Math.hypot(at[0]-to.x,at[1]-to.z));
+    from={x:at[0],z:at[1]};
+  } else {
+    var w=WEAPONS.filter(function(x){ return x.id===m.weapon; })[0];
+    if (!w||a.dead||heads<0||bodies<0||heads+bodies<1||heads+bodies>w.pellets) return;
+    /* one shot per target per cycle of the gun, with slack for network jitter */
+    if (now-(a.lastShot[m.target]||-9)<0.5/w.rate) return;
+    a.lastShot[m.target]=now;
+    a.shield=0;
+    dmg=pvpDamage(w.id,Math.hypot(to.x-from.x,to.z-from.z),heads,bodies);
+  }
+  if (!(dmg>0)) return;
+  t.hp-=dmg; t.lastHurt=now;
+  var hurt={t:"ffaHurt",x:from.x,z:from.z};
+  if (m.target===me()) applyHurt(hurt); else netSendTo(m.target,hurt);
+  if (t.hp<=0) kill(attacker,m.target,m.weapon,heads>0);
+  mirror();
+}
+function kill(killer,victim,weapon,head){
+  var v=stat(victim);
+  v.hp=0; v.dead=true; v.deaths++; v.respawnT=RESPAWN_SECONDS;
+  if (killer!==victim) stat(killer).kills++;
+  var gun=weapon==="he"?"Frag":(WEAPONS.filter(function(x){ return x.id===weapon; })[0]||{}).name;
+  feedItem(killer===victim?nameOf(victim)+" blew themselves up"
+    :nameOf(killer)+" ["+gun+(head?" · headshot":"")+"] "+nameOf(victim),"obj");
+  var msg={t:"ffaKill",killer:killer,victim:victim};
+  netBroadcast(msg);
+  applyKill(msg);
+  if (stat(killer).kills>=SCORE_LIMIT) endMatch();
+}
+function applyKill(m){
+  if (m.killer===me()&&m.victim!==me()){ showKillPop("Killed "+nameOf(m.victim)+"  +1"); sfx.kill(); }
+  if (m.victim!==me()) return;
+  NET.dead=true; S.mouseDown=false; S.mouseClicked=false; S.G.zoom=0; viewmodel.visible=false;
+  S.player.hp=0; respawnT=RESPAWN_SECONDS;
+  $("respawn-by").textContent=m.killer===me()?"You caught your own grenade":"Killed by "+nameOf(m.killer);
+  $("respawn").classList.remove("hidden");
+  updateHUD();
+}
+function applyHurt(m){
+  S.player.hurtT=0.55; sfx.hurt();
+  var rel=Math.atan2(m.x-S.player.pos.x,m.z-S.player.pos.z)-(S.player.yaw+Math.PI);
+  var dd=$("dmgdir");
+  dd.style.transform="translate(-50%,-50%) rotate("+(-rel*180/Math.PI)+"deg)";
+  dd.style.opacity=1;
+  clearTimeout(dd._t);
+  dd._t=setTimeout(function(){ dd.style.opacity=0; },650);
+}
+
+/* ---- guest side ---- */
+export function ffaGuestMessage(m){
+  if (!active()) return;
+  if (m.t==="ffaSpawn") applySpawn(m);
+  else if (m.t==="ffaHurt") applyHurt(m);
+  else if (m.t==="ffaKill") applyKill(m);
+  else if (m.t==="ffaOver") showOver(m.rows);
+  else if (m.t==="ffaState"){
+    S.ffa.time=m.time;
+    Object.keys(m.stats||{}).forEach(function(id){
+      var v=m.stats[id], s=stat(id);
+      s.hp=v[0]; s.kills=v[1]; s.deaths=v[2]; s.dead=!!v[3];
+    });
+    mirror();
+  }
+}
+/* Copies the match's numbers onto the player records everything else reads. */
+function mirror(){
+  ids().forEach(function(id){
+    var s=stat(id), pl=NET.players[id];
+    if (id===me()){
+      var hp=Math.max(0,Math.ceil(s.hp));
+      if (hp!==S.player.hp){ S.player.hp=hp; updateHUD(); }
+    }
+    if (!pl) return;
+    pl.kills=s.kills;
+    if (id!==me()){ pl.hp=Math.max(0,Math.ceil(s.hp)); pl.maxhp=MAX_HP; pl.dead=s.dead; pl.downed=false; }
+  });
+}
+
+/* ---- match end ---- */
+function rows(){
+  return standings(ids().map(function(id){
+    var s=stat(id); return {id:id,name:nameOf(id),kills:s.kills,deaths:s.deaths}; }));
+}
+function endMatch(){
+  var table=rows();
+  netBroadcast({t:"ffaOver",rows:table});
+  showOver(table);
+}
+function cell(tag,text){ var el=document.createElement(tag); el.textContent=text; return el; }
+function showOver(table){
+  if (S.ffa.over) return;
+  S.ffa.over=true; S.G.over=true; S.mouseDown=false;
+  exitLock(true);
+  var winner=table[0];
+  $("ffa-winner").textContent=winner?(winner.id===me()?"You win":winner.name+" wins"):"Match over";
+  var body=$("ffa-rows"); body.textContent="";
+  table.forEach(function(r){
+    var tr=document.createElement("tr");
+    if (r.id===me()) tr.className="you";
+    tr.appendChild(cell("td",r.name)); tr.appendChild(cell("td",r.kills)); tr.appendChild(cell("td",r.deaths));
+    body.appendChild(tr);
+  });
+  $("ffa-again").classList.toggle("hidden",NET.mode==="guest");
+  $("ffa-wait").classList.toggle("hidden",NET.mode!=="guest");
+  setTimeout(function(){
+    if (!S.ffa||!S.ffa.over) return;
+    $("respawn").classList.add("hidden");
+    $("ffaover").classList.remove("hidden");
+  },600);
+}
+
+/* ---- per frame ---- */
+export function ffaTick(dt){
+  if (!active()) return;
+  if (respawnT>0){
+    respawnT=Math.max(0,respawnT-dt);
+    $("respawn-in").textContent="Back in "+Math.ceil(respawnT)+"…";
+  }
+  Object.keys(NET.avatars).forEach(function(id){
+    var pl=NET.players[id];
+    if (!pl) return;
+    /* a shot shows you on everyone's minimap for a moment */
+    if (NET.avatars[id].flash.material.opacity>0.5) pl.seenT=1.2;
+    else pl.seenT=Math.max(0,(pl.seenT||0)-dt);
+  });
+  if (authority()&&!S.ffa.over){
+    S.ffa.time=Math.max(0,S.ffa.time-dt);
+    ids().forEach(function(id){
+      var s=stat(id);
+      s.shield=Math.max(0,s.shield-dt);
+      if (s.dead){
+        s.respawnT-=dt;
+        if (s.respawnT<=0) ffaSpawn(id);
+      } else if (S.perfNow-s.lastHurt>REGEN_DELAY&&s.hp<MAX_HP){
+        s.hp=Math.min(MAX_HP,s.hp+REGEN_PER_SECOND*dt);
+      }
+    });
+    mirror();
+    sendT-=dt;
+    if (sendT<=0&&NET.mode==="host"){
+      sendT=0.1;
+      var stats={};
+      ids().forEach(function(id){ var s=stat(id); stats[id]=[Math.ceil(s.hp),s.kills,s.deaths,s.dead?1:0]; });
+      netBroadcast({t:"ffaState",time:Math.ceil(S.ffa.time),stats:stats});
+    }
+    if (S.ffa.time<=0) endMatch();
+  }
+  hudT-=dt;
+  if (hudT<=0){ hudT=0.15; drawHud(); drawMap(); }
+}
+function drawHud(){
+  var t=Math.ceil(S.ffa.time), table=rows();
+  $("ffa-time").textContent=Math.floor(t/60)+":"+("0"+t%60).slice(-2);
+  $("ffa-goal").textContent=NET.mode==="solo"?"Exploring · host a match to fight":"First to "+SCORE_LIMIT;
+  var board=$("ffa-board"); board.textContent="";
+  table.forEach(function(r){
+    var row=cell("div","");
+    if (r.id===me()) row.className="you";
+    row.appendChild(cell("span",r.name)); row.appendChild(cell("b",r.kills));
+    board.appendChild(row);
+  });
+}
+function drawMap(){
+  var cv=$("minimap"); if (!cv) return;
+  var g=cv.getContext("2d"), W=cv.width, k=W/(SIZE*CELL);
+  if (!mapImage){
+    mapImage=document.createElement("canvas"); mapImage.width=mapImage.height=W;
+    var m=mapImage.getContext("2d");
+    m.fillStyle="rgba(196,168,114,0.92)"; m.fillRect(0,0,W,W);
+    m.fillStyle="rgba(46,36,22,0.95)";
+    wallRects().forEach(function(r){ m.fillRect(r[0]*CELL*k,r[1]*CELL*k,r[2]*CELL*k+0.5,r[3]*CELL*k+0.5); });
+  }
+  g.clearRect(0,0,W,W); g.drawImage(mapImage,0,0);
+  var at=function(v){ return clamp((v+SIZE*CELL/2)*k,0,W); };
+  Object.keys(NET.players).forEach(function(id){
+    var pl=NET.players[id];
+    if (id===me()||pl.dead||!(pl.seenT>0)) return;
+    g.fillStyle="#ff3b30"; g.beginPath(); g.arc(at(pl.x),at(pl.z),3.5,0,7); g.fill();
+  });
+  g.save(); g.translate(at(S.player.pos.x),at(S.player.pos.z)); g.rotate(-S.player.yaw);
+  g.fillStyle="#ffffff"; g.strokeStyle="#000";
+  g.beginPath(); g.moveTo(0,-6); g.lineTo(4,5); g.lineTo(-4,5); g.closePath(); g.stroke(); g.fill();
+  g.restore();
+}

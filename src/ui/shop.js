@@ -99,7 +99,7 @@ export function renderShop(){
   });
 }
 export function openShop(){
-  if (S.shopOpen||!playActive()||S.leveling||NET.pauseOverlay||NET.downed||NET.dead) return;
+  if (S.shopOpen||S.gameMode==="ffa"||!playActive()||S.leveling||NET.pauseOverlay||NET.downed||NET.dead) return;
   S.shopOpen=true;
   if (NET.mode==="solo") S.paused=true;
   S.mouseDown=false; S.mouseClicked=false; S.rmbHeld=false;

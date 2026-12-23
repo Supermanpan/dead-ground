@@ -90,7 +90,11 @@ export function netMakeRtcConn(pc,label){
     },
     _attachDc:function(dc){
       conn._dc=dc;
+      var opened=false;
       dc.onopen=function(){
+        /* an incoming channel can already be open, and still fire "open" after */
+        if (opened) return;
+        opened=true;
         conn.open=true;
         queue.forEach(function(s){ try{ dc.send(s); }catch(e){} });
         queue=[];

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { movementSpread, sprayOffset } from '../../src/combat/ballistics';
+import { aimSpread, recoilKick } from '../../src/combat/ballistics';
 import { airMove, groundMove, runSpeed, type Velocity } from '../../src/game/movement';
 
 const run = (vel: Velocity, wishX: number, seconds: number, max = runSpeed('rifle')) => {
@@ -33,13 +33,14 @@ describe('movement', () => {
 });
 
 describe('ballistics', () => {
-  it('first shot goes to the crosshair and the spray climbs', () => {
-    expect(sprayOffset('rifle', 0)).toEqual({ yaw: 0, pitch: 0 });
-    expect(sprayOffset('rifle', 9).pitch).toBeGreaterThan(0.08);
+  const stance = { ads: 0, speed: 0, air: false, crouch: false, bloom: 0 };
+  it('is loose from the hip and tight down the sights, even on the move', () => {
+    expect(aimSpread('rifle', stance)).toBeGreaterThan(0.02);
+    expect(aimSpread('rifle', { ...stance, ads: 1, speed: 1 })).toBeLessThan(0.006);
   });
-  it('is accurate when slow, inaccurate when running, worse when sprinting', () => {
-    expect(movementSpread(0.09, 1.5, 5.46, false)).toBe(0);
-    expect(movementSpread(0.09, 5.46, 5.46, false)).toBeCloseTo(0.09);
-    expect(movementSpread(0.09, 7.6, 5.46, true)).toBeGreaterThan(0.14);
+  it('recoil climbs, is steadier aimed, and repeats exactly', () => {
+    expect(recoilKick('rifle', 3, 0).pitch).toBeGreaterThan(0);
+    expect(recoilKick('rifle', 3, 1).pitch).toBeLessThan(recoilKick('rifle', 3, 0).pitch);
+    expect(recoilKick('rifle', 3, 0)).toEqual(recoilKick('rifle', 3, 0));
   });
 });

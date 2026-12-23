@@ -55,8 +55,8 @@ export function updateCameraAndGun(dt){
   camera.position.set(S.player.pos.x,
     S.player.pos.y+S.player.eyeH+bobY-S.player.landDip-deathFall*1.15,
     S.player.pos.z);
-  camera.rotation.y=S.player.yaw+shakeX+S.G.punchYaw*0.5;
-  camera.rotation.x=S.player.pitch+shakeY+S.G.punchPitch*0.5;
+  camera.rotation.y=S.player.yaw+shakeX+S.G.punchYaw;
+  camera.rotation.x=S.player.pitch+shakeY+S.G.punchPitch;
   camera.rotation.z=clamp(-S.player.vel.x*Math.cos(S.player.yaw)*0.0035,-0.02,0.02)
     +deathFall*0.7;
   /* viewmodel */
@@ -80,13 +80,14 @@ export function updateCameraAndGun(dt){
   }
   animateParts(gm,pose,cycle,rp);
   if (gm.optic) gm.optic.visible=!!S.G.scopes[w.id];
+  if (w.scope) $("cross").style.visibility=S.G.ads>0.5?"hidden":"visible";
   S.swayX=lerp(S.swayX,0,dt*7); S.swayY=lerp(S.swayY,0,dt*7);
   gm.group.position.set(
     base.x+S.swayX*(1-adsT)+bobX*0.55+pose.pos[0],
     base.y+S.swayY*(1-adsT)+bobY*0.7-switchDip+pose.pos[1],
     base.z+S.G.recoil*0.045+pose.pos[2]);
   var meleeSwingRot=S.G.meleeT>0?Math.sin((1-S.G.meleeT/0.32)*Math.PI):0;
-  gm.group.rotation.set(S.G.recoil*0.09+pose.rot[0]+cycle*0.05-meleeSwingRot*0.9,
+  gm.group.rotation.set(S.G.recoil*0.09*(1-adsT*0.85)+pose.rot[0]+cycle*0.05-meleeSwingRot*0.9,
     S.swayX*1.6-meleeSwingRot*0.7+0.13*(1-adsT)+pose.rot[1],pose.rot[2]-meleeSwingRot*1.1);
   if (WEAPONS[S.G.weapon].id==="katana") gm.group.rotation.z+=0.5;
   /* akimbo left pistol */
@@ -112,7 +113,7 @@ export function updateCameraAndGun(dt){
     var toAct=w.id==="shotgun"?cycle:pose.toAction;
     if (toAct>0) handL.position.lerp(handTarget(gm,gm.anim.action),toAct);
   }
-  handR.visible=handL.visible=viewmodel.visible;
+  handR.visible=handL.visible=viewmodel.visible&&adsT<0.6;   /* arms stay out of the sight picture */
   /* muzzle flash decay */
   flashSprite.material.opacity=Math.max(0,flashSprite.material.opacity-dt*22);
   flashCore.material.opacity=Math.max(0,flashCore.material.opacity-dt*26);

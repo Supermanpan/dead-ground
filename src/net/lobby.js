@@ -1,6 +1,7 @@
+import { S } from "../core/state.js";
 import { $ } from "../core/utils";
 import { escapeHtml } from "../input/input.js";
-import { NET, netSyncLocalRecord } from "./common.js";
+import { NET, netMaxPlayers, netSyncLocalRecord } from "./common.js";
 import { netRenderInvites } from "./session.js";
 
 
@@ -28,6 +29,7 @@ export function netShowView(view){
   $("coopjoin").classList.toggle("hidden",view!=="join");
   $("lobby").classList.toggle("hidden",view!=="lobby");
   $("namewrap").classList.toggle("hidden",view==="lobby");
+  if (view!=="lobby") $("lobbymode").textContent="";
   if (view==="home"){
     var showInvite=invited;
     $("invitejoin").classList.toggle("hidden",!showInvite);
@@ -222,13 +224,14 @@ export function netRenderLobby(){
       (pl.id===NET.myId?" (you)":"")+
       '<span class="tag2">'+(pl.slot===0?"Host":"In ✓")+"</span></div>";
   }).join("");
-  for (var i=rows.length;i<4;i++)
+  for (var i=rows.length;i<netMaxPlayers();i++)
     html+='<div class="lobbyplayer" style="opacity:.45">'+
       '<span class="dot" style="background:#555"></span>Waiting for a friend…'+
       "</div>";
+  $("lobbymode").textContent="Mode: "+(S.gameMode==="ffa"?"Free For All · Dustbowl":"Zombie Survival");
   $("lobbyplayers").innerHTML=html;
   $("lobbyplayersguest").innerHTML=html;
-  var count=rows.length+"/4";
+  var count=rows.length+"/"+netMaxPlayers();
   $("lobbycount").textContent=rows.length>1
     ? rows.length+" players in — ready when you are ("+count+")"
     : "Waiting for friends… ("+count+")";

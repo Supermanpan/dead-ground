@@ -2,7 +2,7 @@ import { S } from "../core/state.js";
 import { $, clamp } from "../core/utils";
 import { applyMute } from "../audio/engine.js";
 import { syncMuteButtons } from "../audio/gunSounds.js";
-import { renderer } from "../render/renderer.js";
+import { camera, renderer } from "../render/renderer.js";
 import { tryInteract } from "../world/zones.js";
 import { nextUnlockedWeapon } from "../game/upgrades.js";
 import { WEAPONS } from "../game/state.js";
@@ -97,18 +97,15 @@ export function updateKeyLook(dt){
   S.player.yaw-=ax*2.1*ads*dt;
   S.player.pitch=clamp(S.player.pitch-ay*1.5*ads*dt,-1.45,1.45);
 }
-/* Scoped turning slows with the field of view, as CS2's zoom sensitivity does. */
+/* Turning slows with the field of view while aiming. */
 function zoomSens(){
   if (!S.G||S.G.ads<0.5) return 1;
-  if (!WEAPONS[S.G.weapon].scope) return 40/74;
-  return S.G.zoom===2?10/90:40/90;
+  return Math.tan(camera.fov*Math.PI/360)/Math.tan(S.baseFov*Math.PI/360);
 }
-/* Right click steps the AWP through its two zoom levels, or raises a bought scope. */
+/* Touch has no held right button, so its aim button toggles. */
 export function cycleZoom(){
-  if (!playActive()||S.G.reloadT>0||S.G.switchT>0) return;
-  var w=WEAPONS[S.G.weapon];
-  if (w.scope) S.G.zoom=(S.G.zoom+1)%3;
-  else if (S.G.scopes[w.id]) S.G.zoom=S.G.zoom?0:1;
+  if (!playActive()) return;
+  S.touchAds=!S.touchAds;
 }
 export function togglePause(){
   if (!S.G||S.G.over||S.inMenu||S.leveling||S.shopOpen) return;
@@ -184,7 +181,12 @@ document.addEventListener("mousemove", function(e){
   var dx=clamp(e.movementX,-500,500), dy=clamp(e.movementY,-500,500);
   var sens=S.mouseSens*0.022*Math.PI/180*zoomSens();
   S.player.yaw-=dx*sens;
-  S.player.pitch=clamp(S.player.pitch-dy*sens,-1.45,1.45);
+  /* pulling down against recoil uses up the kick before it moves your own aim */
+  var down=dy*sens;
+  if (down>0&&S.G&&S.G.punchPitch>0){
+    var eaten=Math.min(S.G.punchPitch,down); S.G.punchPitch-=eaten; down-=eaten;
+  }
+  S.player.pitch=clamp(S.player.pitch-down,-1.45,1.45);
   S.swayX=clamp(S.swayX-dx*0.00035,-0.05,0.05);
   S.swayY=clamp(S.swayY+dy*0.00035,-0.04,0.04);
 });
@@ -193,7 +195,7 @@ renderer.domElement.addEventListener("mousedown", function(e){
   /* The click that locks the mouse does not also fire. */
   if (usesMouse()&&!locked){ requestLock(); return; }
   if (e.button===0){ S.mouseDown=true; S.mouseClicked=true; }
-  if (e.button===2) cycleZoom();
+  if (e.button===2) S.rmbHeld=true;
 });
 window.addEventListener("mouseup", function(e){
   if (e.button===0) S.mouseDown=false;
@@ -219,7 +221,7 @@ window.addEventListener("keydown", function(e){
     return;
   }
   keys[k]=true;
-  if (NET.mode!=="solo"&&S.G&&!S.inMenu&&!e.repeat){
+  if (NET.mode!=="solo"&&S.gameMode!=="ffa"&&S.G&&!S.inMenu&&!e.repeat){
     if (k==="h") netCallout("help");
     if (k==="j") netCallout("onme");
     if (k==="k") netCallout("ammo");
@@ -241,6 +243,13 @@ window.addEventListener("keydown", function(e){
   if (k>="1"&&k<="8") switchWeapon(parseInt(k,10)-1);
   if (k==="q") switchWeapon(S.G.prevWeapon);
   if (k==="r") startReload();
+  if (S.gameMode==="ffa"){    /* no shop, building or gadgets in a match */
+    if (k==="g"&&!e.repeat) throwNade();
+    if (k==="z"&&!e.repeat) cycleNade();
+    if (k==="p"&&!e.repeat) togglePause();
+    if (k==="escape"&&!(NET.mode==="solo"?S.paused:NET.pauseOverlay)) togglePause();
+    return;
+  }
   if (k==="e") tryInteract();
   if (k==="t") redeployTurrets();
   if (k==="b"&&!e.repeat){ keys={}; openShop(); }

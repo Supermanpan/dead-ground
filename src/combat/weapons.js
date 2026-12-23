@@ -1,3 +1,6 @@
+import { runSpeed } from "../game/movement";
+import { aimSpread, recoilKick } from "./ballistics";
+import { ffaFlush, ffaTrace } from "../modes/ffa.js";
 import { spawnZombie } from "../game/spawning.js";
 import * as THREE from "three";
 import { S } from "../core/state.js";
@@ -12,7 +15,6 @@ import { WEAPONS } from "../game/state.js";
 import { magSize } from "../game/upgrades.js";
 import { coinValue, gunDamageMul, gunReloadMul } from "../game/economy";
 import { dropCoins } from "../game/coins.js";
-import { movementSpread, sprayOffset } from "./ballistics";
 import { fullSpeed } from "../entities/player.js";
 import { keys, touchFire } from "../input/input.js";
 import { rayBox, raySegment, raySphere } from "../game/collision.js";
@@ -31,7 +33,7 @@ export function switchWeapon(i){
   if (!S.G||i===S.G.weapon||S.G.switchT>0||S.G.over||!S.G.unlocked[i]) return;
   S.G.prevWeapon=S.G.weapon; S.G.weapon=i;
   S.G.switchT=0.34; S.G.reloadT=0; S.G.ads=0; S.G.zoom=0; S.G.boltT=0; S.G.cycleT=0;
-  S.G.recoilIdx=0;
+  S.G.recoilIdx=0; S.G.punchYaw=0; S.G.punchPitch=0;
   sfx.swap(); updateWeaponUI();
 }
 export function startReload(){
@@ -52,27 +54,22 @@ export function showReloadMsg(txt){
 }
 export function currentSpread(){
   var w=WEAPONS[S.G.weapon], st=S.G.stats;
-  var speed=Math.hypot(S.player.vel.x,S.player.vel.z);
-  var still=w.spread;
-  /* Aiming tightens standing accuracy only; it never hides movement error. */
-  if (w.id==="sniper") still=lerp(w.hipSpread,w.spread,S.G.ads);
-  else still*=lerp(1,S.G.scopes[w.id]?0.35:0.6,S.G.ads);
-  if (keys["control"]||keys["c"]) still*=0.7;
-  var spread=still+movementSpread(w.moveSpread,speed,fullSpeed(),S.G.sprinting)+S.G.spreadBloom;
-  if (!S.player.grounded) spread+=w.airSpread;
-  if (st.laser&&!w.melee) spread*=0.55;
+  if (w.melee) return 0;
+  var spread=aimSpread(w.id,{ads:S.G.ads,speed:Math.hypot(S.player.vel.x,S.player.vel.z)/runSpeed(w.id),
+    air:!S.player.grounded,crouch:!!(keys["control"]||keys["c"]),bloom:S.G.spreadBloom});
+  if (st.laser) spread*=0.55;
   return spread;
 }
-/* The view follows part of the recoil and settles once you stop firing. */
+/* Recoil really moves your aim; once you stop firing it settles back. Pulling the
+   mouse down eats into it first (see input), so the view never sinks afterwards. */
 export function updateRecoil(dt){
   var w=WEAPONS[S.G.weapon];
   S.G.sinceShot+=dt;
-  var firing=S.G.sinceShot<1.25/w.rate;
-  if (!firing) S.G.recoilIdx=Math.max(0,S.G.recoilIdx-dt*22);
-  var to=firing?sprayOffset(w.id,S.G.recoilIdx):{yaw:0,pitch:0};
-  var k=Math.min(1,dt*(firing?20:9));
-  S.G.punchYaw=lerp(S.G.punchYaw,to.yaw,k);
-  S.G.punchPitch=lerp(S.G.punchPitch,to.pitch,k);
+  if (S.G.sinceShot<Math.min(0.3,1.15/w.rate)) return;
+  S.G.recoilIdx=Math.max(0,S.G.recoilIdx-dt*22);
+  var k=Math.min(1,dt*7);
+  S.G.punchYaw=lerp(S.G.punchYaw,0,k);
+  S.G.punchPitch=lerp(S.G.punchPitch,0,k);
 }
 export function tryFire(dt){
   /* keep the leftover frame time so automatic fire holds its real RPM */
@@ -83,6 +80,8 @@ export function tryFire(dt){
   if (w.id==="pistol"&&S.G.stats.akimbo) rate*=1.4;
   /* a shotgun reload can be cut short by firing */
   if (w.shellReload&&S.G.reloadT>0&&S.mouseClicked&&S.G.ammo[S.G.weapon]>0) S.G.reloadT=0;
+  /* coming out of a sprint or slide takes a beat; the click is kept */
+  if (S.G.sprintOut>0) return;
   if (S.G.reloadT>0||S.G.switchT>0||S.paused||S.leveling||S.G.over||
       (NET.mode!=="solo"&&(NET.downed||NET.dead))){ S.mouseClicked=false; return; }
   /* A click that starts and ends between frames still fires once:
@@ -111,9 +110,10 @@ export function fireWeapon(w){
   sfx[w.sfx]();
   var st=S.G.stats;
   camera.getWorldPosition(_origin);
-  /* This shot's place in the spray. Your own aim is never moved: pull
-     against the pattern to keep it on target. */
-  var off=sprayOffset(w.id,S.G.recoilIdx);
+  /* This shot leaves along the current aim, then kicks the view for the next. */
+  var off={yaw:S.G.punchYaw,pitch:S.G.punchPitch};
+  var kick=recoilKick(w.id,Math.floor(S.G.recoilIdx),S.G.ads);
+  S.G.punchYaw+=kick.yaw; S.G.punchPitch=Math.min(0.3,S.G.punchPitch+kick.pitch);
   S.G.recoilIdx+=1; S.G.sinceShot=0;
   S.G.recoil=Math.min(1,S.G.recoil+w.kick*9);
   /* muzzle flash */
@@ -159,6 +159,7 @@ export function fireWeapon(w){
     dirs.push([_shootDir.x,_shootDir.y,_shootDir.z]);
     shootRay(_origin,_shootDir,w);
   }
+  ffaFlush(w);
   if (NET.mode==="guest")
     netSend({t:"shot",weapon:S.G.weapon,origin:[_origin.x,_origin.y,_origin.z],dirs:dirs});
   else if (NET.mode==="host")
@@ -183,6 +184,9 @@ export function shootRay(origin,dir,w){
     var bt=raySegment(origin,dir,b.x,b.z,b.y-0.45,b.y+0.45,0.37);
     if (bt>0&&bt<barrelT){ barrelT=bt; hitBarrel=b; }
   });
+  /* other players: only your own shots count, replays of others are just for show */
+  var enemy=null;
+  if (S.gameMode==="ffa"&&!NET.currentOwner) enemy=ffaTrace(origin,dir,Math.min(blockT,barrelT));
   /* zombies sorted by distance */
   var hits=[];
   S.G.zombies.forEach(function(z){
@@ -227,6 +231,13 @@ export function shootRay(origin,dir,w){
       13*st.explosive*st.dmgMul,hit.z,0xff8a3d);
     if (st.explosiveTips>0) splashDamage(_hitPoint,1.1+st.explosiveTips*0.4,
       11*st.explosiveTips*st.dmgMul,hit.z,0xffb45e);
+  }
+  if (enemy){
+    endT=enemy.t; dealt++;
+    _hitPoint.copy(origin).addScaledVector(dir,enemy.t);
+    spawnParticles(bloodPS,_hitPoint.x,_hitPoint.y,_hitPoint.z,8,0x8a0f0a,2.4,0.45,7);
+    S.G.hits++; summary.hits++; summary.head=summary.head||enemy.head;
+    showHitmarker(enemy.head?"head":"");
   }
   if (hitBarrel&&barrelT<=blockT&&(dealt===0||barrelT<endT)){
     endT=barrelT;

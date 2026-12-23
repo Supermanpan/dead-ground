@@ -1,3 +1,4 @@
+import { ffaTick } from "../modes/ffa.js";
 import { S } from "../core/state.js";
 import { $, rand } from "../core/utils";
 import { camera, renderer, scene } from "../render/renderer.js";
@@ -31,7 +32,7 @@ export function frame(now){
   try{
     updateCursorState();
     /* ambient world life */
-    fireBarrels.forEach(function(fb){
+    if (S.gameMode!=="ffa"||S.inMenu) fireBarrels.forEach(function(fb){
       var fl=0.82+Math.sin(S.perfNow*11+fb.seed)*0.13+Math.sin(S.perfNow*23+fb.seed*2)*0.08;
       fb.light.intensity=26*fl;
       fb.glow.scale.setScalar(2.4*fl);
@@ -43,7 +44,7 @@ export function frame(now){
       window.__lampLights[1].intensity=Math.random()<0.06?rand(8,30):55;
     updateParticles(bloodPS,dt);
     updateParticles(sparkPS,dt);
-    updateAsh(dt);
+    if (S.gameMode!=="ffa"||S.inMenu) updateAsh(dt);
     updateTracers(dt);
     updateArcs(dt);
     updateDecals(dt);
@@ -82,23 +83,28 @@ export function frame(now){
         S.G.t+=dt;
         updateKeyLook(dt);
         if (!NET.dead) updatePlayer(dt);
-        if (NET.mode==="guest"){
-          netUpdateGuestWorld(dt);
-          updateCompanions(dt);
-        } else {
-          updateZombies(dt);
-          updateCompanions(dt);
-          updateOrbs(dt);
+        if (S.gameMode==="ffa") ffaTick(dt);
+        else {
+          if (NET.mode==="guest"){
+            netUpdateGuestWorld(dt);
+            updateCompanions(dt);
+          } else {
+            updateZombies(dt);
+            updateCompanions(dt);
+            updateOrbs(dt);
+          }
+          updateCoins(dt);
+          updateInteractables(dt);
+          updateZone(dt);
+          updatePickups(dt);
+          updateExpansion(dt);
         }
-        updateCoins(dt);
-        updateInteractables(dt);
-        updateZone(dt);
-        updatePickups(dt);
-        updateExpansion(dt);
       } else {
         if (!S.G.deathAt) S.G.deathAt=S.perfNow;
-        if (NET.mode==="guest") netUpdateGuestWorld(dt);
-        else updateZombies(dt);
+        if (S.gameMode!=="ffa"){
+          if (NET.mode==="guest") netUpdateGuestWorld(dt);
+          else updateZombies(dt);
+        }
       }
       netTick(dt);
       updateCameraAndGun(dt);

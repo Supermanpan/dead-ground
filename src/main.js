@@ -1,4 +1,6 @@
 import "./core/errorOverlay";
+import { S } from "./core/state.js";
+import { scene } from "./render/renderer.js";
 import { initAudioEngine } from "./audio/engine.js";
 import { initAudioGunSounds } from "./audio/gunSounds.js";
 import { initRenderTextures } from "./render/textures.js";
@@ -40,9 +42,12 @@ initAudioEngine();
 initAudioGunSounds();
 initRenderTextures();
 initRenderRenderer();
+// Everything the world builders add is the city; free-for-all hides it.
+const beforeCity = scene.children.length;
 initWorldEnvironment();
 initWorldProps();
 initWorldZones();
+S.cityObjects = scene.children.slice(beforeCity);
 initRenderParticles();
 initEntitiesZombies();
 initRenderGuns();

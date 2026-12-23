@@ -1,13 +1,16 @@
-/** Source-engine style movement (the model CS2 is built on), in metres and seconds. */
+/** Ground and air movement, in metres and seconds. */
 const UNIT = 0.0254; // one game unit is one inch
 
-const ACCELERATE = 5.5; // sv_accelerate
-const FRICTION = 5.2; // sv_friction
+const ACCELERATE = 10; // snappy starts and stops
+const FRICTION = 8;
 const STOP_SPEED = 80 * UNIT; // sv_stopspeed
 const AIR_ACCELERATE = 12; // sv_airaccelerate
 const AIR_WISH_CAP = 30 * UNIT;
 
-export const SPRINT_FACTOR = 1.4;
+export const SPRINT_FACTOR = 1.45;
+export const SLIDE_TIME = 0.7;
+/** Speed at the start of a slide, as a multiple of run speed. */
+export const SLIDE_BOOST = 1.8;
 export const CROUCH_FACTOR = 0.34;
 export const GRAVITY = 800 * UNIT;
 export const JUMP_SPEED = Math.sqrt(2 * GRAVITY * 0.9); // 0.9 m jump, matching the map's ledges

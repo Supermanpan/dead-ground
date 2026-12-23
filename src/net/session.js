@@ -1,10 +1,11 @@
+import { ffaSpawnAll } from "../modes/ffa.js";
 import { Peer } from "peerjs";
 import { S } from "../core/state.js";
 import { $, rand } from "../core/utils";
 import { scene } from "../render/renderer.js";
 import { escapeHtml } from "../input/input.js";
 import { buildMetaUI, feedItem } from "../game/meta.js";
-import { NET, NET_SPAWNS, NET_VERSION, netBroadcast, netBroadcastRoster, netClearGuestCompanions, netLocalRecord, netPlayerCount, netSend, netSendStats, netSendTo, netSyncGuestCompanions, netSyncLocalRecord, netZombieTarget } from "./common.js";
+import { NET, netMaxPlayers, NET_SPAWNS, NET_VERSION, netBroadcast, netBroadcastRoster, netClearGuestCompanions, netLocalRecord, netPlayerCount, netSend, netSendStats, netSendTo, netSyncGuestCompanions, netSyncLocalRecord, netZombieTarget } from "./common.js";
 import { netCheckTeamWipe, netEnsureAvatars, netRespawnSelf, netUpdateSquadHUD } from "./players.js";
 import { netClearGuestWorld } from "./sync.js";
 import { netCopyWithFeedback, netFlashManual, netOpenManual, netPeerId, netReadName, netRenderLobby, netRequireName, netRoomCode, netShowView, netStatus } from "./lobby.js";
@@ -19,6 +20,7 @@ export function netHostGame(opts){
   if (!netRequireName()) return false;
   netLeaveSession(true);
   netReadName();
+  S.gameMode=S.menuMode;
   NET.mode="host"; NET.myId="p0"; NET.mySlot=0;
   NET.code=netRoomCode();
   NET.codeRestarts=0;
@@ -198,9 +200,9 @@ export function netHostMqttJoin(msg,client){
         {kind:"answer",gid:msg.gid,sdp:seen.answer}));
     return;
   }
-  if (Object.keys(NET.players).length>=4){
+  if (Object.keys(NET.players).length>=netMaxPlayers()){
     client.publish(replyTopic,JSON.stringify({kind:"reject",
-      reason:"That game is already full (4 players)."}));
+      reason:"That game is already full."}));
     return;
   }
   var pc=netNewPeerConnection();
@@ -575,8 +577,8 @@ export function netManualGenerateInvite(){
       "When they're in, you can add another.");
     return;
   }
-  if (Object.keys(NET.players).length>=4){
-    netStatus('<span class="err">Your game is full (4/4).</span>');
+  if (Object.keys(NET.players).length>=netMaxPlayers()){
+    netStatus('<span class="err">Your game is full.</span>');
     return;
   }
   var id="inv"+Math.random().toString(36).slice(2,10);
@@ -679,7 +681,7 @@ export function netRenderInvites(){
   var pending=NET.invites.some(function(i){ return i.state!=="connected"; });
   if (addBtn){
     var canAdd=NET.mode==="host"&&NET.invites.length>0&&!pending&&
-      Object.keys(NET.players).length<4;
+      Object.keys(NET.players).length<netMaxPlayers();
     addBtn.classList.toggle("hidden",!canAdd);
   }
   /* preserve reply codes the host has pasted but not submitted yet */
@@ -900,10 +902,11 @@ export function netStartCoop(){
   if (NET.mode!=="host") return;
   startGame();
   netBroadcastStart();
+  ffaSpawnAll();   /* after "start", so guests are in the match to hear it */
 }
 export function netBroadcastStart(){
   NET.started=true;
-  netBroadcast({t:"start",wave:S.G?S.G.wave:1,hostLevel:S.G?S.G.level:1});
+  netBroadcast({t:"start",wave:S.G?S.G.wave:1,hostLevel:S.G?S.G.level:1,mode:S.gameMode});
   netBroadcastRoster();
   netRenderLobby();
 }
@@ -938,7 +941,7 @@ export function netOnRunStart(){
   if (NET.mode==="guest") netSendStats();
   netEnsureAvatars();
   netUpdateSquadHUD();
-  feedItem("Squad deployed — "+netPlayerCount()+"/4 players","obj");
+  feedItem("Squad deployed — "+netPlayerCount()+"/"+netMaxPlayers()+" players","obj");
 }
 export function netOnNewWave(wave){
   /* respawn the dead, tell guests to resupply + bank wave cores */

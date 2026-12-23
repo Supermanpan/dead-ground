@@ -26,7 +26,7 @@ export function makeParticleSystem(max, size, additive){
     blending:additive?THREE.AdditiveBlending:THREE.NormalBlending});
   var points=new THREE.Points(geo,mat);
   points.frustumCulled=false; scene.add(points);
-  return {max:max,pos:pos,col:col,geo:geo,parts:[],cursor:0};
+  return {max:max,pos:pos,col:col,geo:geo,points:points,parts:[],cursor:0};
 }
 export function spawnParticles(sys,x,y,z,n,color,speed,life,grav,up){
   _c.set(color);

@@ -10,7 +10,7 @@ import { limb } from "../entities/zombies.js";
 import { escapeHtml } from "../input/input.js";
 import { showKillPop, updateHUD } from "../ui/hud.js";
 import { feedItem } from "../game/meta.js";
-import { NET, netBroadcast, netPlayerName, netSend, netSyncLocalRecord } from "./common.js";
+import { NET, netMaxPlayers, netBroadcast, netPlayerName, netSend, netSyncLocalRecord } from "./common.js";
 import { gameOver } from "../game/flow.js";
 
 export var NET_CALLOUTS;
@@ -158,6 +158,8 @@ export function netUpdateAvatars(dt){
     av.ring.material.opacity=pl.downed?(0.55+Math.sin(S.perfNow*7)*0.4):0.5;
     av.ring.scale.setScalar(pl.downed?1.35:1);
     av.plate.sprite.position.y=down?1.15:2.25;
+    /* no names through walls when everyone is an enemy */
+    av.plate.sprite.visible=av.ring.visible=S.gameMode!=="ffa";
     netDrawNameplate(av,pl);
   });
 }
@@ -204,6 +206,7 @@ export function netRespawnSelf(x,z){
   updateHUD(); netSyncLocalRecord(); netUpdateSquadHUD();
 }
 export function netCheckTeamWipe(){
+  if (S.gameMode==="ffa") return;
   if (NET.mode!=="host"||!NET.started||!S.G||S.G.over) return;
   netSyncLocalRecord();
   var all=Object.keys(NET.players).map(function(id){ return NET.players[id]; });
@@ -241,7 +244,7 @@ export function netShowCallout(msg){
 /* ---- squad HUD ---- */
 export function netUpdateSquadHUD(){
   var el=$("squad");
-  if (NET.mode==="solo"||S.inMenu){ el.style.display="none";
+  if (NET.mode==="solo"||S.inMenu||S.gameMode==="ffa"){ el.style.display="none";
     $("callouts").style.display="none"; return; }
   el.style.display="flex";
   $("callouts").style.display="flex";
@@ -249,7 +252,7 @@ export function netUpdateSquadHUD(){
   var rows=Object.keys(NET.players).map(function(id){ return NET.players[id]; })
     .sort(function(a,b){ return a.slot-b.slot; });
   var html='<div id="netstatus">'+(NET.mode==="host"
-    ? "⬡ Hosting · room "+NET.code+" · "+rows.length+"/4"
+    ? "⬡ Hosting · room "+NET.code+" · "+rows.length+"/"+netMaxPlayers()
     : "⬡ Room "+NET.code+" · ping "+Math.round(NET.ping)+"ms")+"</div>";
   rows.forEach(function(pl){
     var frac=clamp((pl.hp||0)/Math.max(1,pl.maxhp||100),0,1);

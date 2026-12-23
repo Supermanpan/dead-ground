@@ -1,51 +1,62 @@
-/** Spray patterns and movement inaccuracy, modelled on CS2. Angles are radians. */
+/** Call of Duty-style gunfeel: tight when aiming, loose from the hip, recoil you pull down. Radians. */
 export interface Offset {
   /** Positive turns left, matching player yaw. */
   yaw: number;
   pitch: number;
 }
 
-// Cumulative AK spray in milliradians as [right, up]: climbs, then swings left, right, left.
-const SPRAY: ReadonlyArray<readonly [number, number]> = [
-  [0, 0], [0, 4], [1, 12], [1, 24], [0, 38], [-2, 52], [-3, 66], [-1, 78], [3, 86], [8, 92],
-  [2, 97], [-10, 100], [-22, 101], [-32, 103], [-36, 106], [-30, 108], [-16, 109], [2, 110], [18, 111], [30, 113],
-  [36, 115], [38, 116], [32, 117], [18, 118], [2, 119], [-14, 120], [-24, 121], [-28, 122], [-20, 123], [-8, 124],
-];
-
-// MP5-SD: a short climb, then a tight left-right wobble.
-const SMG_SPRAY: ReadonlyArray<readonly [number, number]> = [
-  [0, 0], [0, 3], [0, 8], [1, 15], [1, 23], [0, 31], [-2, 38], [-4, 44], [-6, 48], [-4, 52],
-  [1, 55], [6, 57], [10, 58], [9, 60], [4, 61], [-3, 62], [-9, 63], [-12, 64], [-9, 65], [-3, 65],
-  [4, 66], [10, 66], [12, 67], [8, 67], [1, 68], [-6, 68], [-10, 68], [-7, 69], [-1, 69], [4, 69],
-];
-// M249: climbs hard for the first dozen rounds, then sways while it holds height.
-const LMG_SPRAY: ReadonlyArray<readonly [number, number]> = [
-  [0, 0], [0, 5], [-1, 13], [-1, 24], [1, 36], [3, 47], [2, 57], [-2, 66], [-6, 73], [-5, 79],
-  [0, 83], [8, 86], [15, 88], [18, 89], [13, 91], [4, 92], [-8, 93], [-17, 93], [-21, 94], [-16, 95],
-];
-const PATTERNS: Record<string, ReadonlyArray<readonly [number, number]>> = {
-  rifle: SPRAY, smg: SMG_SPRAY, lmg: LMG_SPRAY,
-};
-const SINGLE_KICK: Record<string, number> = { shotgun: 0.05, sniper: 0.075, launcher: 0.06 };
-
-/** Where shot number `index` (0 = first) lands relative to the crosshair. */
-export function sprayOffset(weaponId: string, index: number): Offset {
-  const i = Math.max(0, Math.floor(index));
-  const pattern = PATTERNS[weaponId];
-  if (pattern !== undefined) {
-    // Long bursts keep swaying at the height the pattern topped out at.
-    const [right, up] = pattern[i] ?? [Math.sin(i * 0.45) * (weaponId === 'smg' ? 12 : 24), pattern[pattern.length - 1]![1]];
-    return { yaw: -right / 1000 || 0, pitch: up / 1000 };
-  }
-  // USP-S: each quick follow-up climbs; waiting resets it.
-  if (weaponId === 'pistol') return { yaw: 0, pitch: Math.min(i * 0.019, 0.085) };
-  return { yaw: 0, pitch: i === 0 ? 0 : (SINGLE_KICK[weaponId] ?? 0) };
+interface Feel {
+  hip: number;
+  ads: number;
+  /** View climb per shot. */
+  up: number;
+  /** Side-to-side per shot. */
+  side: number;
+  /** How fast the sights come up (1/s). */
+  adsSpeed: number;
 }
 
-/**
- * CS2-style: accurate below 34% of run speed, full penalty at 95%. Sprinting is worse again.
- */
-export function movementSpread(penalty: number, speed: number, maxSpeed: number, sprinting: boolean): number {
-  const t = Math.max(0, Math.min(1, (speed / maxSpeed - 0.34) / 0.61));
-  return penalty * Math.pow(t, 0.25) * (sprinting ? 1.6 : 1);
+const FEEL: Record<string, Feel> = {
+  rifle: { hip: 0.035, ads: 0.0015, up: 0.0125, side: 0.0055, adsSpeed: 5 },
+  shotgun: { hip: 0.055, ads: 0.042, up: 0.045, side: 0.008, adsSpeed: 5.5 },
+  pistol: { hip: 0.022, ads: 0.002, up: 0.018, side: 0.004, adsSpeed: 8 },
+  smg: { hip: 0.022, ads: 0.004, up: 0.0085, side: 0.0045, adsSpeed: 7 },
+  sniper: { hip: 0.09, ads: 0.0003, up: 0.07, side: 0.01, adsSpeed: 3.6 },
+  lmg: { hip: 0.055, ads: 0.0025, up: 0.011, side: 0.007, adsSpeed: 3 },
+  launcher: { hip: 0.02, ads: 0.006, up: 0.05, side: 0.006, adsSpeed: 4.5 },
+  katana: { hip: 0, ads: 0, up: 0, side: 0, adsSpeed: 6 },
+};
+const feel = (id: string): Feel => FEEL[id] ?? FEEL.rifle!;
+
+export const adsSpeed = (id: string): number => feel(id).adsSpeed;
+
+/** How far shot number `index` (0 = first) pushes the view. Aiming steadies it. */
+export function recoilKick(id: string, index: number, ads: number): Offset {
+  const f = feel(id);
+  const scale = 1 - 0.3 * Math.max(0, Math.min(1, ads));
+  const first = index === 0 ? 1.3 : 1;
+  // A fixed, learnable weave: the same burst always pulls the same way.
+  return { yaw: Math.sin(index * 0.7 + 0.6) * f.side * scale || 0, pitch: f.up * first * scale };
+}
+
+export interface Stance {
+  ads: number;
+  /** Speed as a share of run speed, 0 to about 1.5. */
+  speed: number;
+  air: boolean;
+  crouch: boolean;
+  bloom: number;
+}
+
+/** Cone half-width. Moving barely matters down the sights. */
+export function aimSpread(id: string, s: Stance): number {
+  const f = feel(id);
+  const ads = Math.max(0, Math.min(1, s.ads));
+  const speed = Math.max(0, Math.min(1.5, s.speed));
+  const hip = f.hip * (1 + 0.45 * speed) + s.bloom;
+  const aimed = f.ads + (id === 'shotgun' ? 0 : 0.003 * speed);
+  let spread = hip + (aimed - hip) * ads;
+  if (s.crouch) spread *= 0.75;
+  if (s.air) spread += 0.045;
+  return spread;
 }

@@ -68,14 +68,14 @@ test('deploy locks the mouse and losing the lock pauses', async ({ page }) => {
   expect((await hooks(page)).paused).toBe(false);
 });
 
-test('running is inaccurate, stopping is accurate', async ({ page }) => {
+test('hip fire spreads, aiming tightens it', async ({ page }) => {
   await deploy(page);
-  const still = (await hooks(page)).spread;
-  await page.keyboard.down('s');
-  await expect.poll(async () => (await hooks(page)).speed, { timeout: 60_000 }).toBeGreaterThan(5);
-  expect((await hooks(page)).spread).toBeGreaterThan(still + 0.07);
-  await page.keyboard.up('s');
-  await expect.poll(async () => (await hooks(page)).spread, { timeout: 30_000 }).toBeLessThan(still + 0.005);
+  const hip = (await hooks(page)).spread;
+  await page.mouse.down({ button: 'right' });
+  await expect.poll(async () => (await hooks(page)).ads, { timeout: 60_000 }).toBe(1);
+  expect((await hooks(page)).spread).toBeLessThan(hip / 2);
+  await page.mouse.up({ button: 'right' });
+  await expect.poll(async () => (await hooks(page)).ads, { timeout: 60_000 }).toBe(0);
 });
 
 test('XP is awarded at a quarter rate', async ({ page }) => {
@@ -164,9 +164,46 @@ test('the Nova reloads one shell at a time', async ({ page }) => {
   expect((await hooks(page)).reserve[1]).toBe(31);
 });
 
-test('the first wave opens small', async ({ page }) => {
+test('the first wave opens with a handful and trickles the rest', async ({ page }) => {
   await deploy(page);
   const state = await hooks(page);
-  expect(state.zombies).toBeLessThanOrEqual(8);
-  expect(state.zombies + state.toSpawn).toBe(8);
+  expect(state.zombies).toBeLessThanOrEqual(10);
+  expect(state.toSpawn).toBeGreaterThan(0);
+  expect(state.zombies + state.toSpawn).toBe(14);
+});
+
+test('free for all loads the desert map without zombies, and exit restores the city', async ({ page }) => {
+  const errors = collectErrors(page);
+  await page.goto('/');
+  await page.locator('.mode[data-mode="ffa"]').click();
+  await page.locator('#startbtn').click();
+  await expect.poll(async () => (await hooks(page)).locked).toBe(true);
+  await expect(page.locator('#ffa-time')).toBeVisible();
+  expect((await hooks(page)).zombies).toBe(0);
+  await page.keyboard.press('p');
+  await page.locator('#exitbtn').click();
+  await page.locator('#exitbtn').click();
+  await page.locator('.mode[data-mode="zombies"]').click();
+  await page.locator('#startbtn').click();
+  await expect.poll(async () => (await hooks(page)).zombies, { timeout: 45_000 }).toBeGreaterThan(0);
+  await expect(page.locator('#ffa-time')).toBeHidden();
+  expect(errors).toEqual([]);
+});
+
+test('free for all host welcomes a guest into the same mode', async ({ page }) => {
+  const errors = collectErrors(page);
+  await page.goto('/');
+  await page.locator('.mode[data-mode="ffa"]').click();
+  await page.locator('#coopname').fill('Host');
+  const result = await page.evaluate(() => {
+    const net = (window as any).__deadGround.net;
+    net.blockTransports({ peerjs: true, mqtt: true });
+    net.host();
+    const guest = net.mockGuest('Tester');
+    net.startCoop();
+    return guest.sent.map((m: { t: string; mode?: string }) => `${m.t}:${m.mode ?? ''}`);
+  });
+  expect(result).toContain('welcome:ffa');
+  expect(result).toContain('start:ffa');
+  expect(errors).toEqual([]);
 });
