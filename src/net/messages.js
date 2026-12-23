@@ -1,4 +1,6 @@
+import { isPvp } from "../core/state.js";
 import { ffaGuestMessage, ffaHostMessage, ffaSpawn } from "../modes/ffa.js";
+import { assignTeams, dfHostMessage, isDefuse } from "../modes/defuse.js";
 import { addNade } from "../combat/grenades.js";
 import { addBarricade, canPlace } from "../world/barricades.js";
 import * as THREE from "three";
@@ -55,6 +57,7 @@ export function netHostHandleMessage(conn,msg){
     pl.proxy=netMakeProxy(pl);
     NET.players[id]=pl;
     NET.conns[id]=conn;
+    if (isDefuse()) assignTeams();
     conn._netId=id;
     conn.send({t:"welcome",yourId:id,slot:slot,code:NET.code,mode:S.gameMode,
       started:NET.started,wave:S.G?S.G.wave:1,hostLevel:S.G?S.G.level:1,
@@ -70,7 +73,7 @@ export function netHostHandleMessage(conn,msg){
     netUpdateSquadHUD();
     if (NET.started&&S.G&&!S.G.over){
       conn.send({t:"start",wave:S.G.wave,hostLevel:S.G.level,lateJoin:true,mode:S.gameMode});
-      if (S.gameMode==="ffa") ffaSpawn(id);
+      if (isPvp()) ffaSpawn(id);
       else netBroadcastInteractState();
     }
     return;
@@ -198,6 +201,7 @@ export function netHostHandleMessage(conn,msg){
       }
       break;
     case "ffaHit": ffaHostMessage(pl.id,msg); break;
+    case "dfUse": case "dfBuy": case "dfTeam": dfHostMessage(pl.id,msg); break;
     case "interact": netHostHandleInteract(pl,msg); break;
     case "build": {
       if (!S.G||S.G.over||pl.downed||pl.dead) break;
@@ -244,7 +248,7 @@ export function netGuestHandleMessage(msg){
       case "welcome": {
         NET.myId=msg.yourId; NET.mySlot=msg.slot;
         NET.code=msg.code||NET.code;
-        S.gameMode=msg.mode==="ffa"?"ffa":"zombies";
+        S.gameMode=["ffa","defuse"].indexOf(msg.mode)>=0?msg.mode:"zombies";
         NET.welcomed=true; NET.connecting=false;
         netGuestAttemptDone(NET.via);
         netCloseManual();
@@ -252,7 +256,7 @@ export function netGuestHandleMessage(msg){
         (msg.players||[]).forEach(function(sp){
           if (sp.id===NET.myId) return;
           NET.players[sp.id]={id:sp.id,name:sp.name,slot:sp.slot,
-            color:sp.color,x:0,y:0,z:16,yaw:0,pitch:0,weapon:0,
+            color:sp.color,team:sp.team,x:0,y:0,z:16,yaw:0,pitch:0,weapon:0,
             hp:100,maxhp:100,armor:0,downed:!!sp.downed,dead:!!sp.dead,
             level:sp.level||1,kills:sp.kills||0,
             crouch:false,grounded:true};
@@ -280,13 +284,15 @@ export function netGuestHandleMessage(msg){
           var pl=NET.players[sp.id]||(NET.players[sp.id]={id:sp.id,x:0,y:0,
             z:16,yaw:0,pitch:0,weapon:0,hp:100,maxhp:100,armor:0,
             crouch:false,grounded:true});
-          pl.name=sp.name; pl.slot=sp.slot; pl.color=sp.color;
+          pl.name=sp.name; pl.slot=sp.slot; pl.color=sp.color; pl.team=sp.team;
           pl.level=sp.level||pl.level||1;
           if (!NET.started){ pl.downed=!!sp.downed; pl.dead=!!sp.dead; }
         });
         Object.keys(NET.players).forEach(function(id){
           if (id!==NET.myId&&!seen[id]) delete NET.players[id];
         });
+        var mine=(msg.players||[]).filter(function(sp){ return sp.id===NET.myId; })[0];
+        if (mine&&NET.players[NET.myId]) NET.players[NET.myId].team=mine.team;
         netRenderLobby();
         netEnsureAvatars();
         netUpdateSquadHUD();
@@ -294,7 +300,7 @@ export function netGuestHandleMessage(msg){
       }
       case "start": {
         NET.joinWave=msg.wave||1;
-        S.gameMode=msg.mode==="ffa"?"ffa":"zombies";
+        S.gameMode=["ffa","defuse"].indexOf(msg.mode)>=0?msg.mode:"zombies";
         NET.lobby=true;
         startGame();
         if (msg.lateJoin&&msg.hostLevel>1){
@@ -328,7 +334,7 @@ export function netGuestHandleMessage(msg){
         break;
       case "reward": netApplyReward(msg); break;
       case "fx": netApplyFx(msg); break;
-      case "ffaSpawn": case "ffaHurt": case "ffaKill": case "ffaState": case "ffaOver":
+      case "ffaSpawn": case "ffaHurt": case "ffaKill": case "ffaState": case "ffaOver": case "dfBoom": case "dfBought":
         ffaGuestMessage(msg); break;
       case "shotfx": {
         netFlashAvatar(msg.id);

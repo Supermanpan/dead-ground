@@ -1,3 +1,4 @@
+import { chooseTeam } from "../modes/defuse.js";
 import { OUTLINE_COLORS, outlineSetting, setOutline } from "../render/outline.js";
 import { S } from "../core/state.js";
 import { $ } from "../core/utils";
@@ -21,9 +22,9 @@ export function chooseMode(mode){
   document.querySelectorAll(".mode").forEach(function(b){
     b.setAttribute("aria-pressed",String(b.dataset.mode===mode));
   });
-  var ffa=mode==="ffa";
+  var ffa=mode!=="zombies";
   $("startbtn").textContent=ffa?"Explore map solo":"Play solo";
-  $("coopsub").textContent="Up to "+(ffa?8:4)+" players. One person hosts, everyone else joins with the link.";
+  $("coopsub").textContent="Up to "+(mode==="defuse"?"10":ffa?8:4)+" players. One person hosts, everyone else joins with the link.";
 }
 
 /** Runs this module's start-up statements. Called once, in order, by main.js. */
@@ -53,6 +54,12 @@ export function initUiMenu() {
   });
   showFov();
   $("menubtn").addEventListener("click",exitToMenu);
+  ["lobbyplayers","lobbyplayersguest"].forEach(function(id){
+    $(id).addEventListener("click",function(e){
+      var b=e.target.closest("[data-team]");
+      if (b) chooseTeam(b.dataset.team);
+    });
+  });
   $("ffa-menu").addEventListener("click",exitToMenu);
   $("ffa-again").addEventListener("click",function(){
     if (NET.mode==="host") netStartCoop();

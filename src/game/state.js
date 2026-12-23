@@ -1,3 +1,4 @@
+import { isPvp } from "../core/state.js";
 import * as THREE from "three";
 import { S } from "../core/state.js";
 import { scene } from "../render/renderer.js";
@@ -66,16 +67,16 @@ export function newGame(){
   S.player.pos.set(0,0,16); S.player.vel.set(0,0,0); S.player.vy=0;
   S.player.yaw=0; S.player.pitch=0; S.player.hp=100; S.player.maxhp=100; S.player.armor=0;
   S.player.hurtT=0;
-  if (S.gameMode!=="ffa") applyMetaToRun();   /* no bought perks in a match */
+  if (!isPvp()) applyMetaToRun();   /* no bought perks in a match */
   S.player.hp=S.player.maxhp;
   S.G.ammo=WEAPONS.map(function(w,i){ return magSize(i); });
   clearExpansionFx();
-  barrels.forEach(function(b){ b.dead=S.gameMode==="ffa"; b.hp=22; b.group.visible=!b.dead; });
+  barrels.forEach(function(b){ b.dead=isPvp(); b.hp=22; b.group.visible=!b.dead; });
   decals.forEach(function(d){ d.mesh.visible=false; });
   if (NET.mode==="guest"){
     S.G.wave=NET.joinWave||1;
     netClearGuestWorld();
-  } else if (S.gameMode!=="ffa"){
+  } else if (!isPvp()){
     nextWave(true);
   }
   syncCompanions();

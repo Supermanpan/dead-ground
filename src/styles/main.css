@@ -524,3 +524,29 @@ body.ffa #respawn:not(.hidden){display:flex}
 .swatch[aria-pressed="true"]{box-shadow:0 0 0 3px #fff}
 #outlinecustom{width:40px;height:30px;background:none;border:0;padding:0;cursor:pointer}
 .outlineon{display:flex;align-items:center;gap:5px}
+
+/* bomb defusal */
+#df-money,#df-prompt,#df-bar,#buymenu{position:fixed;z-index:6}
+#df-money{left:24px;bottom:130px;font:900 30px/1 inherit;color:#9be33d;text-shadow:0 2px 6px #000}
+#df-prompt{left:50%;top:64%;transform:translateX(-50%);background:rgba(10,9,8,.78);border:1px solid #ffd75e;
+  border-radius:6px;padding:9px 16px;font-weight:800;color:#fff;white-space:nowrap}
+#df-bar{left:50%;top:58%;transform:translateX(-50%);width:260px;height:10px;background:rgba(0,0,0,.7);border-radius:5px;overflow:hidden}
+#df-bar i{display:block;height:100%;background:#ffd75e}
+#buymenu{left:24px;top:50%;transform:translateY(-50%);background:rgba(12,11,9,.92);border:1px solid #6a5a3c;
+  border-radius:10px;padding:14px;min-width:270px;pointer-events:auto}
+#buymenu h3{margin:0 0 8px;color:#ffd75e}
+#buymenu h3 small{font-size:11px;color:#bbb;font-weight:600}
+#buylist button{display:block;width:100%;text-align:left;white-space:pre;margin:3px 0;padding:7px 10px;
+  background:#1d1a15;color:#fff;border:1px solid #4a4030;border-radius:6px;font-weight:700;cursor:pointer}
+#buylist button:disabled{opacity:.4;cursor:default}
+#df-money.hidden,#df-prompt.hidden,#df-bar.hidden,#buymenu.hidden{display:none}
+body:not(.defuse) #df-money,body:not(.defuse) #df-prompt,body:not(.defuse) #df-bar,body:not(.defuse) #buymenu{display:none}
+body.defuse #respawn{background:none;justify-content:flex-start;padding-top:96px;pointer-events:none}
+#ffa-board div.side-ct{border-left:4px solid #3d8bff}
+#ffa-board div.side-t{border-left:4px solid #ff9d2e}
+#ffa-board div.out{opacity:.45}
+.teamhead{display:flex;justify-content:space-between;align-items:center;margin:8px 0 4px;font-size:13px}
+.teamhead.ct b{color:#6aa8ff}
+.teamhead.t b{color:#ffb04e}
+.teamhead button{background:#1d1a15;color:#fff;border:1px solid #6a5a3c;border-radius:6px;padding:3px 14px;cursor:pointer}
+.sub.macnote{border:1px solid #6a5a3c;border-radius:8px;padding:8px 12px;background:rgba(20,18,15,.7)}

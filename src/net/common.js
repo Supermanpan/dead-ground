@@ -11,7 +11,7 @@ import { updateHUD } from "../ui/hud.js";
 export var NET_COLORS, NET_SPAWNS, NET_ZTYPES, NET_VERSION, NET;
 
 /* A match takes eight, a zombie run four. */
-export function netMaxPlayers(){ return S.gameMode==="ffa"?8:4; }
+export function netMaxPlayers(){ return S.gameMode==="defuse"?10:S.gameMode==="ffa"?8:4; }
 export function netIsCoop(){ return NET.mode!=="solo"; }
 export function netPlayerCount(){
   return Math.max(1,Object.keys(NET.players).length);
@@ -157,7 +157,7 @@ export function netRosterMsg(){
     players:Object.keys(NET.players).map(function(id){
       var pl=NET.players[id];
       return {id:id,name:pl.name,slot:pl.slot,color:pl.color,
-        level:pl.level||1,kills:pl.kills||0,downed:!!pl.downed,dead:!!pl.dead};
+        team:pl.team,level:pl.level||1,kills:pl.kills||0,downed:!!pl.downed,dead:!!pl.dead};
     })};
 }
 export function netBroadcastRoster(){ netBroadcast(netRosterMsg()); }
@@ -256,11 +256,11 @@ export function initNetCommon() {
    compact snapshots ~12Hz. Guests send movement + fire/action events; the
    host validates and applies damage. No game server, no accounts, room
    codes are random. Solo mode never touches any of this. */
-NET_COLORS = ["#ffb04e","#57d7ff","#9be33d","#ff7ad9","#c08bff","#ff6a5c","#ffe45e","#4fe0c0"];
-NET_SPAWNS = [[0,16],[-3.5,18.5],[3.5,18.5],[0,21],[-6,16],[6,16],[-3.5,23],[3.5,23]];
+NET_COLORS = ["#ffb04e","#57d7ff","#9be33d","#ff7ad9","#c08bff","#ff6a5c","#ffe45e","#4fe0c0","#7d9bff","#d9d9d9"];
+NET_SPAWNS = [[0,16],[-3.5,18.5],[3.5,18.5],[0,21],[-6,16],[6,16],[-3.5,23],[3.5,23],[-6,21],[6,21]];
 NET_ZTYPES = ["walker","runner","brute","spitter","exploder","leaper",
   "screamer","armored","stalker","crawler","bloater"];
-NET_VERSION = ((1)+"-ffa");
+NET_VERSION = ((1)+"-defuse");
 NET = {
   mode:"solo", peer:null, code:"", myId:"p0", myName:"", mySlot:0,
   players:{}, conns:{}, hostConn:null, started:false, lobby:false,

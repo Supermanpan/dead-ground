@@ -1,3 +1,4 @@
+import { isPvp } from "../core/state.js";
 import * as THREE from "three";
 import { S } from "../core/state.js";
 import { $, clamp, lerp, rand } from "../core/utils";
@@ -223,7 +224,7 @@ export function crateStack(x,z,y){
 }
 export function nearestInteract(){
   var best=null,bd=1e9;
-  if (S.gameMode==="ffa") return null;
+  if (isPvp()) return null;
   for (var i=0;i<INTERACT.length;i++){
     var o=INTERACT[i];
     if (Math.abs((o.y||0)-S.player.pos.y)>2.6) continue;

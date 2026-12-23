@@ -1,6 +1,7 @@
 /* Thrown grenades. Every client simulates each throw for itself, so it sees the
    effects and takes its own flash or burn. Only the host (or a solo player)
    changes zombies. */
+import { isPvp } from "../core/state.js";
 import { ffaBlast } from "../modes/ffa.js";
 import * as THREE from "three";
 import { S } from "../core/state.js";
@@ -151,7 +152,7 @@ function detonate(n){
     if (authority()) eachZombie(at,9,function(z,d){
       damageZombie(z,98*(1-d/9*0.7),{point:at.clone(),knock:7*(1-d/9),ownerId:owner}); });
     var pd=selfDistance(at);
-    if (S.gameMode==="ffa"&&(!owner||owner===NET.myId)) ffaBlast(at);
+    if (isPvp()&&(!owner||owner===NET.myId)) ffaBlast(at);
     if (pd<9) hurtSelf(57*(1-pd/9),at);   /* CS2: your own HE hurts you */
     if (!REDUCED) S.G.shake=Math.min(1,S.G.shake+clamp(1-pd/22,0,0.7));
   } else if (n.kind==="flash"){

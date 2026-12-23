@@ -1,3 +1,4 @@
+import { isPvp } from "../core/state.js";
 import { ffaTick } from "../modes/ffa.js";
 import { S } from "../core/state.js";
 import { $, rand } from "../core/utils";
@@ -32,7 +33,7 @@ export function frame(now){
   try{
     updateCursorState();
     /* ambient world life */
-    if (S.gameMode!=="ffa"||S.inMenu) fireBarrels.forEach(function(fb){
+    if (!isPvp()||S.inMenu) fireBarrels.forEach(function(fb){
       var fl=0.82+Math.sin(S.perfNow*11+fb.seed)*0.13+Math.sin(S.perfNow*23+fb.seed*2)*0.08;
       fb.light.intensity=26*fl;
       fb.glow.scale.setScalar(2.4*fl);
@@ -44,7 +45,7 @@ export function frame(now){
       window.__lampLights[1].intensity=Math.random()<0.06?rand(8,30):55;
     updateParticles(bloodPS,dt);
     updateParticles(sparkPS,dt);
-    if (S.gameMode!=="ffa"||S.inMenu) updateAsh(dt);
+    if (!isPvp()||S.inMenu) updateAsh(dt);
     updateTracers(dt);
     updateArcs(dt);
     updateDecals(dt);
@@ -83,7 +84,7 @@ export function frame(now){
         S.G.t+=dt;
         updateKeyLook(dt);
         if (!NET.dead) updatePlayer(dt);
-        if (S.gameMode==="ffa") ffaTick(dt);
+        if (isPvp()) ffaTick(dt);
         else {
           if (NET.mode==="guest"){
             netUpdateGuestWorld(dt);
@@ -101,7 +102,7 @@ export function frame(now){
         }
       } else {
         if (!S.G.deathAt) S.G.deathAt=S.perfNow;
-        if (S.gameMode!=="ffa"){
+        if (!isPvp()){
           if (NET.mode==="guest") netUpdateGuestWorld(dt);
           else updateZombies(dt);
         }

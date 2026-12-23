@@ -4,6 +4,7 @@
 import * as THREE from "three";
 import { S } from "../core/state.js";
 import { NET } from "../net/common.js";
+import { sameTeam } from "../modes/defuse.js";
 
 export var OUTLINE_COLORS=["#ffee00","#00f0ff","#39ff14","#ff2bd6","#ff3b30","#ffffff"];
 var KEY="deadground-outline", PIXELS=3.5;
@@ -53,6 +54,7 @@ export function updateOutlines(){
   uniforms.uPx.value.set(PIXELS*2/window.innerWidth,PIXELS*2/window.innerHeight);
   S.G.zombies.forEach(function(z){ show(z.mesh.group,aiming&&!z.dead); });
   Object.keys(NET.avatars).forEach(function(id){
-    show(NET.avatars[id].group,aiming&&S.gameMode==="ffa");   /* team-mates get no rim */
+    var enemy=S.gameMode==="ffa"||(S.gameMode==="defuse"&&!sameTeam(id,NET.myId||"p0"));
+    show(NET.avatars[id].group,aiming&&enemy);   /* team-mates get no rim */
   });
 }

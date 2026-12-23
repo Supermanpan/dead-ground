@@ -1,3 +1,4 @@
+import { isPvp } from "../core/state.js";
 import { runSpeed } from "../game/movement";
 import { aimSpread, recoilKick } from "./ballistics";
 import { ffaFlush, ffaTrace } from "../modes/ffa.js";
@@ -83,7 +84,7 @@ export function tryFire(dt){
   /* coming out of a sprint or slide takes a beat; the click is kept */
   if (S.G.sprintOut>0) return;
   if (S.G.reloadT>0||S.G.switchT>0||S.paused||S.leveling||S.G.over||
-      (NET.mode!=="solo"&&(NET.downed||NET.dead))){ S.mouseClicked=false; return; }
+      (NET.mode!=="solo"&&(NET.downed||NET.dead))||S.holdStill){ S.mouseClicked=false; return; }
   /* A click that starts and ends between frames still fires once:
      mouseClicked alone is enough, holding only repeats auto weapons. */
   if (((want&&w.auto)||S.mouseClicked)&&S.G.fireT<=0){
@@ -187,7 +188,7 @@ export function shootRay(origin,dir,w){
   });
   /* other players: only your own shots count, replays of others are just for show */
   var enemy=null;
-  if (S.gameMode==="ffa"&&!NET.currentOwner) enemy=ffaTrace(origin,dir,Math.min(blockT,barrelT));
+  if (isPvp()&&!NET.currentOwner) enemy=ffaTrace(origin,dir,Math.min(blockT,barrelT));
   /* zombies sorted by distance */
   var hits=[];
   S.G.zombies.forEach(function(z){

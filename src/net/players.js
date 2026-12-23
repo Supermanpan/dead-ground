@@ -1,3 +1,4 @@
+import { isPvp } from "../core/state.js";
 import { closeShop } from "../ui/shop.js";
 import * as THREE from "three";
 import { S } from "../core/state.js";
@@ -11,6 +12,7 @@ import { escapeHtml } from "../input/input.js";
 import { showKillPop, updateHUD } from "../ui/hud.js";
 import { feedItem } from "../game/meta.js";
 import { NET, netMaxPlayers, netBroadcast, netPlayerName, netSend, netSyncLocalRecord } from "./common.js";
+import { isDefuse, sameTeam, teamOf } from "../modes/defuse.js";
 import { gameOver } from "../game/flow.js";
 
 export var NET_CALLOUTS;
@@ -87,7 +89,7 @@ export function netBuildAvatar(pl){
   ring.rotation.x=Math.PI/2; ring.position.y=0.05; g.add(ring);
   g.traverse(function(o){ if (o.isMesh) o.castShadow=false; });
   torso.castShadow=true; vest.castShadow=true;
-  var av={group:g,hips:hips,headG:headG,armL:armL,armR:armR,legL:legL,
+  var av={accent:accent,team:null,group:g,hips:hips,headG:headG,armL:armL,armR:armR,legL:legL,
     legR:legR,gunG:gunG,gunBody:gunBody,flash:flash,ring:ring,
     plate:netNameplate(pl),animT:rand(0,9),tx:pl.x||0,ty:pl.y||0,tz:pl.z||0,
     tyaw:pl.yaw||0,weapon:-1};
@@ -159,7 +161,14 @@ export function netUpdateAvatars(dt){
     av.ring.scale.setScalar(pl.downed?1.35:1);
     av.plate.sprite.position.y=down?1.15:2.25;
     /* no names through walls when everyone is an enemy */
-    av.plate.sprite.visible=av.ring.visible=S.gameMode!=="ffa";
+    var mate=isDefuse()&&sameTeam(id,NET.myId||"p0");
+    av.plate.sprite.visible=!isPvp()||(mate&&!pl.dead);
+    av.ring.visible=!isPvp();
+    if (isDefuse()&&av.team!==teamOf(id)){     /* dressed in team colours */
+      av.team=teamOf(id);
+      var kit=av.team==="ct"?0x2f6fe0:0xe08a2a;
+      av.accent.color.setHex(kit); av.accent.emissive.setHex(kit);
+    }
     netDrawNameplate(av,pl);
   });
 }
@@ -206,7 +215,7 @@ export function netRespawnSelf(x,z){
   updateHUD(); netSyncLocalRecord(); netUpdateSquadHUD();
 }
 export function netCheckTeamWipe(){
-  if (S.gameMode==="ffa") return;
+  if (isPvp()) return;
   if (NET.mode!=="host"||!NET.started||!S.G||S.G.over) return;
   netSyncLocalRecord();
   var all=Object.keys(NET.players).map(function(id){ return NET.players[id]; });
@@ -244,7 +253,7 @@ export function netShowCallout(msg){
 /* ---- squad HUD ---- */
 export function netUpdateSquadHUD(){
   var el=$("squad");
-  if (NET.mode==="solo"||S.inMenu||S.gameMode==="ffa"){ el.style.display="none";
+  if (NET.mode==="solo"||S.inMenu||isPvp()){ el.style.display="none";
     $("callouts").style.display="none"; return; }
   el.style.display="flex";
   $("callouts").style.display="flex";

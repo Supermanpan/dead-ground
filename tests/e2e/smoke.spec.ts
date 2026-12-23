@@ -242,3 +242,53 @@ test('sensitivity can be typed and the outline colour is remembered', async ({ p
   await expect(box).toHaveValue('0.35');
   await expect(page.locator('#outlinecustom')).toHaveValue('#00f0ff');
 });
+
+test('bomb defusal: buy, plant at a site and the bomb wins the round', async ({ page }) => {
+  const errors = collectErrors(page);
+  await page.goto('/');
+  await page.locator('.mode[data-mode="defuse"]').click();
+  await page.locator('#startbtn').click();
+  await expect.poll(async () => (await hooks(page)).locked).toBe(true);
+  const df = async () => (await hooks(page)).ffa.df;
+  expect((await hooks(page)).zombies).toBe(0);
+  expect((await df()).phase).toBe('freeze');
+  /* money is 800: a flashbang is affordable, the AK is not */
+  await page.keyboard.press('b');
+  await expect(page.locator('#buymenu')).toBeVisible();
+  await page.keyboard.press('7'); /* flashbang */
+  await expect.poll(async () => (await hooks(page)).nades.flash).toBe(1);
+  await expect(page.locator('#buylist button[data-id="rifle"]')).toBeDisabled();
+  await page.keyboard.press('b');
+  await page.evaluate(() => ((window as any).__deadGround.test.roundTime(0.05)));
+  await expect.poll(async () => (await df()).phase).toBe('live');
+  await page.evaluate(() => (window as any).__deadGround.test.teleport(26.25, 16.25));
+  await page.keyboard.down('e');
+  await expect.poll(async () => (await df()).phase, { timeout: 120_000 }).toBe('planted');
+  await page.keyboard.up('e');
+  await page.evaluate(() => ((window as any).__deadGround.test.roundTime(0.05)));
+  await expect.poll(async () => (await df()).score.t).toBe(1);
+  expect(errors).toEqual([]);
+});
+
+test('bomb defusal: a guest joins the other team', async ({ page }) => {
+  const errors = collectErrors(page);
+  await page.goto('/');
+  await page.locator('.mode[data-mode="defuse"]').click();
+  await page.locator('#coopname').fill('Host');
+  const result = await page.evaluate(async () => {
+    const d = (window as any).__deadGround;
+    d.net.blockTransports({ peerjs: true, mqtt: true });
+    d.net.host();
+    const guest = d.net.mockGuest('Tester');
+    d.net.startCoop();
+    const state = d.state().ffa.df;
+    const sides = Object.values(state.teams).sort();
+    d.test.roundTime(0.05);
+    await new Promise((r) => setTimeout(r, 3000));
+    return { sides, got: guest.sent.map((m: { t: string }) => m.t) };
+  });
+  expect(result.sides).toEqual(['ct', 't']);
+  expect(result.got).toContain('ffaSpawn');
+  /* the sandbox may refuse the public message servers */
+  expect(errors.filter((e) => !e.startsWith('WebSocket connection'))).toEqual([]);
+});

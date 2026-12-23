@@ -35,6 +35,10 @@
       <div class="ffatop"><b id="ffa-time">10:00</b><span id="ffa-goal">First to 25</span></div>
       <div id="ffa-board"></div>
     </div>
+    <div id="df-money" class="hidden"></div>
+    <div id="df-prompt" class="hidden" role="status"></div>
+    <div id="df-bar" class="hidden"><i></i></div>
+    <div id="buymenu" class="hidden"><h3>Buy <small>press a number · B closes</small></h3><div id="buylist"></div></div>
     <div id="respawn" class="hidden" role="status"><b id="respawn-by"></b><span id="respawn-in"></span></div>
     <div id="bossbar"><div id="bossname">BOSS</div><div id="bosstrack"><div id="bossfill"></div></div></div>
     <div id="objective"></div>
@@ -103,6 +107,8 @@
             <b>Zombie Survival</b><span>Fight waves in the ruined city. Start with a pistol and buy guns from the dealer.</span></button>
           <button type="button" class="mode" data-mode="ffa" aria-pressed="false">
             <b>Free For All</b><span>Deathmatch on Dustbowl, a desert map. Up to 8 players, first to 25 kills.</span></button>
+          <button type="button" class="mode" data-mode="defuse" aria-pressed="false">
+            <b>Bomb Defusal</b><span>Plant or defuse on Cinder Village. Up to 5 v 5, first to 8 rounds.</span></button>
         </div>
         <h2 class="steph">2 · Play alone or with friends</h2>
         <p class="solo"><button class="big" id="startbtn" type="button">Play solo</button></p>
@@ -111,6 +117,7 @@
         <h3>Play with friends</h3>
         <p class="sub" id="coopsub">Up to 4 players in the same run. One person hosts, everyone else joins.</p>
         <p class="sub" id="lobbymode" aria-live="polite"></p>
+        <p class="sub macnote" id="mactip">If either computer is a Mac, open System Settings → Privacy &amp; Security → Local Network, switch your browser on, then restart the browser.</p>
 
         <div id="invitebanner" class="hidden">
           <div class="invtitle" id="invitetitle">Your friend invited you to play!</div>

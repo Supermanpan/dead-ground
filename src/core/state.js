@@ -31,3 +31,6 @@ export const S = {
   objectiveProp: undefined,
   shopOpen: false,
 };
+
+/** Player-versus-player modes share health and hit rules and have no zombies. */
+export function isPvp(){ return S.gameMode==="ffa"||S.gameMode==="defuse"; }

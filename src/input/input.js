@@ -1,3 +1,5 @@
+import { dfKey } from "../modes/defuse.js";
+import { isPvp } from "../core/state.js";
 import { S } from "../core/state.js";
 import { $, clamp } from "../core/utils";
 import { applyMute } from "../audio/engine.js";
@@ -221,7 +223,7 @@ window.addEventListener("keydown", function(e){
     return;
   }
   keys[k]=true;
-  if (NET.mode!=="solo"&&S.gameMode!=="ffa"&&S.G&&!S.inMenu&&!e.repeat){
+  if (NET.mode!=="solo"&&!isPvp()&&S.G&&!S.inMenu&&!e.repeat){
     if (k==="h") netCallout("help");
     if (k==="j") netCallout("onme");
     if (k==="k") netCallout("ammo");
@@ -240,10 +242,11 @@ window.addEventListener("keydown", function(e){
   if (k==="tab"&&S.G&&!S.inMenu) e.preventDefault(); /* menu keeps Tab navigation */
   if (k==="m") toggleMute();
   if (!S.G||S.inMenu) return;
+  if (S.gameMode==="defuse"&&!e.repeat&&dfKey(k)) return;
   if (k>="1"&&k<="8") switchWeapon(parseInt(k,10)-1);
   if (k==="q") switchWeapon(S.G.prevWeapon);
   if (k==="r") startReload();
-  if (S.gameMode==="ffa"){    /* no shop, building or gadgets in a match */
+  if (isPvp()){    /* no shop, building or gadgets in a match */
     if (k==="g"&&!e.repeat) throwNade();
     if (k==="z"&&!e.repeat) cycleNade();
     if (k==="p"&&!e.repeat) togglePause();

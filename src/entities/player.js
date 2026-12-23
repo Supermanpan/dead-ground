@@ -1,3 +1,4 @@
+import { isPvp } from "../core/state.js";
 import { adsSpeed } from "../combat/ballistics";
 import * as THREE from "three";
 import { updateNades } from "../combat/grenades.js";
@@ -24,7 +25,7 @@ import { gameOver } from "../game/flow.js";
 /* ============================== player ============================== */
 export function hurtPlayer(dmg,fromX,fromZ){
   if (!S.G||S.G.over) return;
-  if (S.gameMode==="ffa") return;   /* the match owns health there */
+  if (isPvp()) return;   /* the match owns health there */
   S.G.hurtAt=S.perfNow;
   if (NET.mode!=="solo"&&(NET.downed||NET.dead)) return;
   var absorbed=Math.min(S.player.armor,dmg*0.5);
@@ -66,6 +67,7 @@ export function updatePlayer(dt){
   if (keys["a"]) str-=1;
   if (keys["d"]) str+=1; /* arrows turn the camera (updateKeyLook) */
   if (joyVec.active){ str=joyVec.x; fwd=-joyVec.y; }
+  if (S.holdStill){ fwd=0; str=0; }            /* buy time, planting, defusing */
   /* Shift = sprint (forward only). Aiming or firing drops you out of it, and
      crouching out of a sprint slides. */
   var sin=Math.sin(S.player.yaw), cos=Math.cos(S.player.yaw);
@@ -99,7 +101,7 @@ export function updatePlayer(dt){
   /* jump / gravity / ramps & decks */
   var floorY=groundHeightAt(S.player.pos.x,S.player.pos.z,S.player.pos.y);
   /* One jump per press: holding Space does not bunny hop. */
-  if (keys[" "]&&!S.G.jumpHeld&&S.player.grounded&&(!crouch||sliding)&&!NET.downed){
+  if (keys[" "]&&!S.holdStill&&!S.G.jumpHeld&&S.player.grounded&&(!crouch||sliding)&&!NET.downed){
     S.G.slideT=0; S.player.vy=JUMP_SPEED; S.player.grounded=false;
   }
   S.G.jumpHeld=!!keys[" "];
@@ -128,7 +130,7 @@ export function updatePlayer(dt){
   S.player.landDip=lerp(S.player.landDip,0,dt*9);
   S.player.hurtT=Math.max(0,S.player.hurtT-dt);
   /* health comes back once you have been left alone for a while */
-  if (S.gameMode!=="ffa"&&!NET.downed&&!NET.dead&&S.perfNow-S.G.hurtAt>5&&S.player.hp<S.player.maxhp){
+  if (!isPvp()&&!NET.downed&&!NET.dead&&S.perfNow-S.G.hurtAt>5&&S.player.hp<S.player.maxhp){
     S.player.hp=Math.min(S.player.maxhp,S.player.hp+25*dt); updateHUD();
   }
   /* regen + adrenaline */

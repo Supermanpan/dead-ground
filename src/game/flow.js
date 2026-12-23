@@ -1,3 +1,4 @@
+import { isPvp } from "../core/state.js";
 import { setArena } from "../modes/arena.js";
 import { ffaSpawnAll, ffaStart, ffaStop } from "../modes/ffa.js";
 import { closeShop } from "../ui/shop.js";
@@ -56,8 +57,9 @@ export function startGame(){
   if (S.G&&!S.G.coresBanked&&S.G.coresRun>0){ meta.cores+=S.G.coresRun; S.G.coresBanked=true; saveMeta(); }
   setArena(S.gameMode);
   S.G=null; newGame();
-  if (S.gameMode==="ffa") ffaStart(); else ffaStop();
-  document.body.classList.toggle("ffa",S.gameMode==="ffa");
+  if (isPvp()) ffaStart(); else ffaStop();
+  document.body.classList.toggle("ffa",isPvp());
+  document.body.classList.toggle("defuse",S.gameMode==="defuse");
   S.inMenu=false; S.paused=false; S.leveling=false;
   S.mouseDown=false; S.rmbHeld=false; S.touchAds=false;
   hideLockHint();
@@ -73,7 +75,7 @@ export function startGame(){
   viewmodel.visible=true;
   updateHUD(); updateWeaponUI();
   netOnRunStart();
-  if (S.gameMode==="ffa"&&NET.mode==="solo") ffaSpawnAll();
+  if (isPvp()&&NET.mode==="solo") ffaSpawnAll();
   requestLock();
 }
 /* Leave the run (or the death screen) and go back to the title screen. */
@@ -86,7 +88,7 @@ export function exitToMenu(){
     S.G.pickups.forEach(function(p){ scene.remove(p.group); });
   }
   S.inMenu=true; S.paused=false; S.leveling=false; S.G=null;
-  ffaStop(); setArena("zombies"); document.body.classList.remove("ffa");
+  ffaStop(); setArena("zombies"); document.body.classList.remove("ffa","defuse");
   S.mouseDown=false; S.rmbHeld=false; S.touchAds=false;
   S.acidPools.forEach(function(p){ scene.remove(p.mesh); }); S.acidPools=[];
   orbPool.forEach(function(o){ o.active=false; o.mesh.visible=false; o.glow.visible=false; });
@@ -104,7 +106,7 @@ export function exitToMenu(){
   if (!menuZombies.length) spawnMenuZombies();
 }
 export function gameOver(){
-  if (S.gameMode==="ffa") return;
+  if (isPvp()) return;
   closeShop(false);
   S.G.over=true;
   sfx.boom();

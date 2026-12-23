@@ -58,7 +58,7 @@ window.__deadGround={gunSoundSel:gunSoundSel, GUN_PROFILES:GUN_PROFILES,
       muted:S.muted};
   }};
 window.__deadGround.state=function(){
-  return {mode:S.gameMode, punch:S.G?S.G.punchPitch:0, slide:S.G?S.G.slideT:0, ffa:S.ffa?JSON.parse(JSON.stringify(S.ffa)):null, wave:S.G?S.G.wave:0,kills:S.G?S.G.kills:0,level:S.G?S.G.level:0,
+  return {mode:S.gameMode, punch:S.G?S.G.punchPitch:0, slide:S.G?S.G.slideT:0, holdStill:!!S.holdStill, ffa:S.ffa?JSON.parse(JSON.stringify(S.ffa)):null, wave:S.G?S.G.wave:0,kills:S.G?S.G.kills:0,level:S.G?S.G.level:0,
     zombies:S.G?S.G.zombies.filter(function(z){return !z.dead;}).length:0,
     types:S.G?S.G.zombies.filter(function(z){return !z.dead;}).map(function(z){return z.type;}):[],
     turrets:S.turrets.length,drones:S.drones.length,medDrones:S.medDrones.length,
@@ -103,6 +103,7 @@ window.__deadGround.test={
   redeploy:redeployTurrets, start:startGame,
   boss:function(){ return spawnBoss(); },
   objective:function(kind){ return startObjective(kind); },
+  roundTime:function(s){ if (S.ffa&&S.ffa.df) S.ffa.df.t=s; },
   unlock:function(i){ unlockWeapon(i); },
   switchTo:function(i){ S.G.switchT=0; switchWeapon(i); },
   fire:function(){ S.mouseClicked=true; S.mouseDown=true;

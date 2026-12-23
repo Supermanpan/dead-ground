@@ -1,3 +1,4 @@
+import { assignTeams } from "../modes/defuse.js";
 import { S } from "../core/state.js";
 import { $ } from "../core/utils";
 import { escapeHtml } from "../input/input.js";
@@ -218,17 +219,27 @@ export function netRenderLobby(){
   netSyncLocalRecord();
   var rows=Object.keys(NET.players).map(function(id){ return NET.players[id]; })
     .sort(function(a,b){ return a.slot-b.slot; });
-  var html=rows.map(function(pl){
+  var defuse=S.gameMode==="defuse";
+  if (defuse&&isHost) assignTeams();
+  var line=function(pl){
     return '<div class="lobbyplayer"><span class="dot" style="background:'+
       pl.color+'"></span>'+escapeHtml(pl.name)+
       (pl.id===NET.myId?" (you)":"")+
       '<span class="tag2">'+(pl.slot===0?"Host":"In ✓")+"</span></div>";
+  };
+  var html=rows.map(line).join("");
+  if (defuse) html=["ct","t"].map(function(side){
+    var mates=rows.filter(function(pl){ return pl.team===side; });
+    var mine=mates.some(function(pl){ return pl.id===NET.myId; });
+    return '<div class="teamhead '+side+'"><b>'+(side==="ct"?"Counter-Terrorists":"Terrorists")+" "+mates.length+
+      "/5</b>"+(mine||NET.started||mates.length>=5?"":'<button type="button" data-team="'+side+'">Join</button>')+
+      "</div>"+mates.map(line).join("");
   }).join("");
-  for (var i=rows.length;i<netMaxPlayers();i++)
+  if (!defuse) for (var i=rows.length;i<netMaxPlayers();i++)
     html+='<div class="lobbyplayer" style="opacity:.45">'+
       '<span class="dot" style="background:#555"></span>Waiting for a friend…'+
       "</div>";
-  $("lobbymode").textContent="Mode: "+(S.gameMode==="ffa"?"Free For All · Dustbowl":"Zombie Survival");
+  $("lobbymode").textContent="Mode: "+(S.gameMode==="defuse"?"Bomb Defusal · Cinder Village":S.gameMode==="ffa"?"Free For All · Dustbowl":"Zombie Survival");
   $("lobbyplayers").innerHTML=html;
   $("lobbyplayersguest").innerHTML=html;
   var count=rows.length+"/"+netMaxPlayers();

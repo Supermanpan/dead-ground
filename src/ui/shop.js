@@ -1,4 +1,5 @@
 /* In-run coin shop (press B). */
+import { isPvp } from "../core/state.js";
 import { S } from "../core/state.js";
 import { $ } from "../core/utils";
 import { sfx } from "../audio/gunSounds.js";
@@ -104,7 +105,7 @@ export function renderShop(){
   });
 }
 export function openShop(atDealer){
-  if (S.shopOpen||S.gameMode==="ffa"||!playActive()||S.leveling||NET.pauseOverlay||NET.downed||NET.dead) return;
+  if (S.shopOpen||isPvp()||!playActive()||S.leveling||NET.pauseOverlay||NET.downed||NET.dead) return;
   S.shopOpen=true; S.atDealer=!!atDealer;
   if (NET.mode==="solo") S.paused=true;
   S.mouseDown=false; S.mouseClicked=false; S.rmbHeld=false;
