@@ -1,3 +1,4 @@
+import { clearNades } from "../combat/grenades.js";
 import { barricades, clearBarricades, syncBarricades } from "../world/barricades.js";
 import { addCoins, bankCoins, dropCoins } from "../game/coins.js";
 import * as THREE from "three";
@@ -458,6 +459,7 @@ export function netSyncDecoyProxies(list){
   });
 }
 export function netClearGuestWorld(){
+  clearNades();
   Object.keys(NET.puppets).forEach(function(id){
     scene.remove(NET.puppets[id].mesh.group);
   });

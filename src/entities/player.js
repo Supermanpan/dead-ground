@@ -1,4 +1,6 @@
 import * as THREE from "three";
+import { updateNades } from "../combat/grenades.js";
+import { gunReloadMul } from "../game/economy";
 import { S } from "../core/state.js";
 import { $, REDUCED, clamp, lerp, rand } from "../core/utils";
 import { sfx } from "../audio/gunSounds.js";
@@ -109,11 +111,14 @@ export function updatePlayer(dt){
   /* regen + adrenaline */
   if (st.regen>0&&!NET.downed&&!NET.dead) S.player.hp=Math.min(S.player.maxhp,S.player.hp+st.regen*dt);
   S.G.adrenalineT=Math.max(0,S.G.adrenalineT-dt);
-  /* ADS */
-  var wantAds=(S.rmbHeld||S.touchAds)&&S.G.reloadT<=0&&S.G.switchT<=0&&!S.G.sprinting;
-  S.G.ads=clamp(S.G.ads+(wantAds?dt*7:-dt*8),0,1);
+  /* scope */
+  S.G.crouching=!!crouch;
+  S.G.boltT=Math.max(0,S.G.boltT-dt);
+  if (!WEAPONS[S.G.weapon].scope||S.G.reloadT>0||S.G.switchT>0||S.G.sprinting) S.G.zoom=0;
+  var wantAds=S.G.zoom>0&&S.G.boltT<=0;
+  S.G.ads=clamp(S.G.ads+(wantAds?dt*11:-dt*11),0,1);
   var w=WEAPONS[S.G.weapon];
-  var targetFov=lerp(S.baseFov+(S.G.sprinting&&!REDUCED?6:0),w.adsFov,S.G.ads*S.G.ads*(3-2*S.G.ads));
+  var targetFov=lerp(S.baseFov+(S.G.sprinting&&!REDUCED?6:0),S.G.zoom===2?7.5:w.adsFov,S.G.ads*S.G.ads*(3-2*S.G.ads));
   if (Math.abs(camera.fov-targetFov)>0.05){
     camera.fov=targetFov; camera.updateProjectionMatrix();
   }
@@ -125,10 +130,15 @@ export function updatePlayer(dt){
   if (S.G.reloadT>0){
     S.G.reloadT-=dt;
     if (S.G.reloadT<=0){
-      var i=S.G.weapon, need=magSize(i)-S.G.ammo[i];
-      var take=Math.min(need,S.G.reserve[i]);
+      var i=S.G.weapon, gun=WEAPONS[i], need=magSize(i)-S.G.ammo[i];
+      var take=Math.min(gun.shellReload?1:need,S.G.reserve[i]);
       S.G.ammo[i]+=take;
       if (S.G.reserve[i]!==Infinity) S.G.reserve[i]-=take;
+      if (gun.shellReload){
+        sfx.shell();
+        if (need>1&&S.G.reserve[i]>0)
+          S.G.reloadT=S.G.reloadDur=gun.reload*st.reloadMul*gunReloadMul(st["gun"+i]);
+      }
       updateWeaponUI();
     }
   }
@@ -137,6 +147,7 @@ export function updatePlayer(dt){
   S.G.recoil=lerp(S.G.recoil,0,dt*9);
   updateRecoil(dt);
   tryFire(dt);
+  updateNades(dt);
   /* static field strikes (guest static fields run on the host) */
   if (st.staticField&&NET.mode!=="guest"){
     S.G.staticT=(S.G.staticT||0)-dt;

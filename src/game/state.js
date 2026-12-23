@@ -6,6 +6,8 @@ import { resetInteractables } from "../world/zones.js";
 import { decals } from "../render/particles.js";
 import { magSize } from "./upgrades.js";
 import { clearCompanions, syncCompanions } from "../entities/companions.js";
+import { clearNades } from "../combat/grenades.js";
+import { startNades } from "../combat/nades";
 import { clearCoins } from "./coins.js";
 import { clearBarricades } from "../world/barricades.js";
 import { nextWave } from "./spawning.js";
@@ -20,7 +22,7 @@ export var WEAPONS;
 export function freshStats(){
   return {
     dmgMul:1, rateMul:1, magMul:1, reloadMul:1, speedMul:1, regen:0,
-    crit:0.05, headMul:2.2, pierce:0, lifesteal:0, explosive:0,
+    crit:0, headMul:4, pierce:0, lifesteal:0, explosive:0,
     fire:0, storm:0, frost:0, acid:0, voidLv:0,
     adrenaline:0, thorns:0, magnet:7,
     turretCount:0, turretDmgMul:1, turretRateMul:1, turretRangeMul:1, turretElem:0,
@@ -54,10 +56,12 @@ export function newGame(){
     rerolls:0, banishes:0, sprinting:false, jumpHeld:false, meleeT:0,
     weather:"clear", weatherT:55, musicT:0, musicStep:0,
     blackout:false, objIndex:0, companionKills:0,
-    coins:0, shopBought:{}, barricadeStock:0
+    coins:0, shopBought:{}, barricadeStock:0,
+    zoom:0, boltT:0, nades:startNades(), nadeSel:"he"
   };
   clearCoins();
   clearBarricades();
+  clearNades();
   S.shopOpen=false;
   S.player.pos.set(0,0,16); S.player.vel.set(0,0,0); S.player.vy=0;
   S.player.yaw=0; S.player.pitch=0; S.player.hp=100; S.player.maxhp=100; S.player.armor=0;
@@ -88,31 +92,35 @@ S.player = {
   yaw:0, pitch:0, hp:100, maxhp:100, armor:0, grounded:true,
   eyeH:1.62, bobT:0, landDip:0, hurtT:0, stepT:0, radius:0.42
 };
+/* Guns use Counter-Strike 2's numbers: damage, rounds per minute, magazine, reserve,
+   reload time and damage falloff (rangeMod, per 500 units). rate is shots per second.
+   The pistol's reserve stays unlimited so a run can never end with nothing to fire.
+   M79 and katana are not CS2 weapons. */
 WEAPONS = [
-  {id:"rifle", name:"AK-47", slot:"Rifle", dmg:23, rate:9, auto:true, pellets:1,
-   mag:30, reserve:240, reload:1.9, spread:0.003, moveSpread:0.09, airSpread:0.13, kick:0.011,
-   falloff:55, sfx:"rifle", scope:true, adsFov:34},
-  {id:"shotgun", name:"M870", slot:"Shotgun", dmg:12, rate:1.05, auto:false, pellets:8,
-   mag:6, reserve:54, reload:2.7, spread:0.052, moveSpread:0.03, airSpread:0.04, kick:0.05,
-   falloff:17, sfx:"shotgun", scope:false, adsFov:58},
-  {id:"pistol", name:"USP-S", slot:"Pistol", dmg:23, rate:5.2, auto:false, pellets:1,
-   mag:15, reserve:Infinity, reload:1.25, spread:0.004, moveSpread:0.04, airSpread:0.09, kick:0.008,
-   falloff:42, sfx:"pistol", scope:false, adsFov:60},
-  {id:"smg", name:"MP5", slot:"SMG", dmg:13, rate:13, auto:true, pellets:1,
-   mag:40, reserve:320, reload:1.6, spread:0.012, moveSpread:0.025, airSpread:0.05, kick:0.006,
-   falloff:34, sfx:"smg", scope:false, adsFov:56},
-  {id:"sniper", name:"AWP", slot:"Sniper", dmg:240, rate:0.62, auto:false, pellets:1,
-   mag:5, reserve:40, reload:3.0, spread:0.001, moveSpread:0.12, airSpread:0.2, hipSpread:0.07, kick:0.075,
-   falloff:140, sfx:"sniper", scope:true, adsFov:17, pierce:4},
-  {id:"lmg", name:"M249", slot:"LMG", dmg:17, rate:10.5, auto:true, pellets:1,
-   mag:100, reserve:400, reload:4.2, spread:0.008, moveSpread:0.1, airSpread:0.14, kick:0.013,
-   falloff:48, sfx:"lmg", scope:false, adsFov:58},
+  {id:"rifle", name:"AK-47", slot:"Rifle", dmg:36, rate:600/60, auto:true, pellets:1,
+   mag:30, reserve:90, reload:2.43, rangeMod:0.98, spread:0.0024, moveSpread:0.09, airSpread:0.13, kick:0.011,
+   falloff:55, sfx:"rifle", scope:false, adsFov:74},
+  {id:"shotgun", name:"Nova", slot:"Shotgun", dmg:26, rate:68/60, auto:false, pellets:9,
+   mag:8, reserve:32, reload:0.53, shellReload:true, rangeMod:0.7, spread:0.052, moveSpread:0.03, airSpread:0.04, kick:0.05,
+   falloff:17, sfx:"shotgun", scope:false, adsFov:74},
+  {id:"pistol", name:"USP-S", slot:"Pistol", dmg:35, rate:352.9/60, auto:false, pellets:1,
+   mag:12, reserve:Infinity, reload:2.2, rangeMod:0.91, spread:0.003, moveSpread:0.04, airSpread:0.09, kick:0.008,
+   falloff:42, sfx:"pistol", scope:false, adsFov:74},
+  {id:"smg", name:"MP5-SD", slot:"SMG", dmg:27, rate:750/60, auto:true, pellets:1,
+   mag:30, reserve:120, reload:2.97, rangeMod:0.85, spread:0.008, moveSpread:0.025, airSpread:0.05, kick:0.006,
+   falloff:34, sfx:"smg", scope:false, adsFov:74},
+  {id:"sniper", name:"AWP", slot:"Sniper", dmg:115, rate:41.2/60, auto:false, pellets:1,
+   mag:5, reserve:30, reload:3.67, rangeMod:0.99, spread:0.0006, moveSpread:0.12, airSpread:0.2, hipSpread:0.07, kick:0.075,
+   falloff:140, sfx:"sniper", scope:true, adsFov:30.6, pierce:4},
+  {id:"lmg", name:"M249", slot:"LMG", dmg:32, rate:750/60, auto:true, pellets:1,
+   mag:100, reserve:200, reload:5.7, rangeMod:0.97, spread:0.006, moveSpread:0.1, airSpread:0.14, kick:0.013,
+   falloff:48, sfx:"lmg", scope:false, adsFov:74},
   {id:"launcher", name:"M79", slot:"Launcher", dmg:150, rate:0.85, auto:false, pellets:1,
    mag:4, reserve:32, reload:2.6, spread:0.004, moveSpread:0.03, airSpread:0.05, kick:0.06,
-   falloff:80, sfx:"launcher", scope:false, adsFov:58, grenade:true},
+   falloff:80, sfx:"launcher", scope:false, adsFov:74, grenade:true},
   {id:"katana", name:"KATANA", slot:"Katana", dmg:95, rate:2.4, auto:true, pellets:1,
    mag:Infinity, reserve:Infinity, reload:0, spread:0, moveSpread:0, airSpread:0, kick:0.02,
-   falloff:3, sfx:"katana", scope:false, adsFov:70, melee:true}
+   falloff:3, sfx:"katana", scope:false, adsFov:74, melee:true}
 ];
 S.G = null;
 }

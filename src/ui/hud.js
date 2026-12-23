@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { S } from "../core/state.js";
 import { $, clamp, fmtTime, rand } from "../core/utils";
 import { camera } from "../render/renderer.js";
+import { nadeLabel } from "../combat/grenades.js";
 import { WEAPONS } from "../game/state.js";
 import { UPGRADES, magSize } from "../game/upgrades.js";
 import { showReloadMsg } from "../combat/weapons.js";
@@ -30,6 +31,8 @@ export function updateHUD(){
   $("h-horde").textContent=S.G.zombies.filter(function(z){return !z.dead;}).length;
   $("xpfill").style.width=clamp(S.G.xp/S.G.xpNext*100,0,100)+"%";
   var ab=$("abilitybar"), chips=[];
+  var nades=nadeLabel();
+  if (nades) chips.push('<span class="abchip">G throw \u00b7 Z switch: '+nades+'</span>');
   if (S.G.stats.turretCount>0){
     var tFire=S.turrets.some(function(t){ return t.firingT>0; });
     var tCount=NET.mode==="guest"?S.G.stats.turretCount:S.turrets.length;
@@ -48,7 +51,7 @@ export function updateHUD(){
     chips.push('<span class="abchip">Med ×'+
       (NET.mode==="guest"?S.G.stats.medCount:S.medDrones.length)+'</span>');
   if (S.G.stats.decoyLv>0)
-    chips.push('<span class="abchip'+(S.G.decoyCd>0?" cd":"")+'"><b>G</b> Decoy'+
+    chips.push('<span class="abchip'+(S.G.decoyCd>0?" cd":"")+'"><b>X</b> Decoy'+
       (S.G.decoyCd>0?" "+Math.ceil(S.G.decoyCd)+"s":" ready")+'</span>');
   if (S.G.stats.orbitalLv>0)
     chips.push('<span class="abchip'+(S.G.orbitalCd>0?" cd":"")+'"><b>F</b> Orbital'+

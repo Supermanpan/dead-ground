@@ -1,15 +1,16 @@
+import { cs2Shot, reloadSound, shellSound } from "./cs2Sounds.js";
 import akSampleUrl from "../assets/audio/ak-shot.mp3?url";
 import { S } from "../core/state.js";
 import { $, clamp, rand } from "../core/utils";
 import { AC, ambBus, applyMute, audio, claimVoice, duckFx, fxBus, groanBus, gunBus, gunMix, hitBus, masterGain, mechClick, noiseBurst, oscHit, uiBus } from "./engine.js";
 
-export var GUN_BASE, GUN_PROFILES, AK_SAMPLE_IDX, gunSoundSel, _savedSel, _migrating, _savedSens, akBuf, akDecodeStarted, akVoices, akBytesPromise, lastPreviewAt, sfx;
+export var GUN_BASE, GUN_PROFILES, AK_SAMPLE_IDX, gunSoundSel, _savedSel, _savedSens, akBuf, akDecodeStarted, akVoices, akBytesPromise, lastPreviewAt, sfx;
 
 export function saveGunSoundSel(){
-  try{ localStorage.setItem("deadground-gunsounds-v3", JSON.stringify(gunSoundSel)); }catch(e){}
+  try{ localStorage.setItem("deadground-gunsounds-v4", JSON.stringify(gunSoundSel)); }catch(e){}
 }
 export function saveMouseSens(){
-  try{ localStorage.setItem("deadground-sens-v1", String(S.mouseSens)); }catch(e){}
+  try{ localStorage.setItem("deadground-sens-cs2", String(S.mouseSens)); }catch(e){}
 }
 export function decodeAkSample(){
   if (!AC || akBuf || akDecodeStarted || !akBytesPromise) return;
@@ -80,6 +81,7 @@ export function gunshot(kind, variantIdx){
     if (akBuf){ playAkSample(); return; }
     prof = GUN_PROFILES[0]; /* sample not decoded yet: synth fallback */
   }
+  if (prof.cs2 && cs2Shot[kind]){ cs2Shot[kind](); return; }
   var v = rand(0.9, 1.1), pv = rand(0.94, 1.06);
   var M = function(key, dflt){ return prof[key] !== undefined ? prof[key] : (dflt !== undefined ? dflt : 1); };
   var send = M("send", 0.18), send2 = M("send2", 0);
@@ -197,13 +199,13 @@ GUN_BASE = {
     mech:[[0.052,0.10,2900],[0.098,0.07,2100]],
     tailF:850, tailEnd:240, tailP:0.07, tailD:0.32,
     duck:0.09, capN:8, capDur:450, previewShots:5, previewGap:100},
-  shotgun:{label:"M870 Shotgun", crackF:950, crackP:0.55, crackD:0.045,
+  shotgun:{label:"Nova Shotgun", crackF:950, crackP:0.55, crackD:0.045,
     bodyF:1900, bodyEnd:110, bodyP:0.58, bodyD:0.34,
     subF:112, subEnd:36, subP:0.42, subD:0.30,
     mech:[[0.30,0.12,1700],[0.46,0.14,2100]], pump:true,
     tailF:650, tailEnd:160, tailP:0.09, tailD:0.50,
     duck:0.22, capN:4, capDur:1100, previewShots:2, previewGap:820},
-  smg:    {label:"MP5 SMG", crackF:2100, crackP:0.36, crackD:0.024,
+  smg:    {label:"MP5-SD", crackF:2100, crackP:0.36, crackD:0.024,
     bodyF:3400, bodyEnd:420, bodyP:0.30, bodyD:0.085,
     subF:240, subEnd:80, subP:0.16, subD:0.07,
     mech:[[0.028,0.07,3600],[0.062,0.05,2700]],
@@ -227,7 +229,7 @@ GUN_BASE = {
     mech:[[0.35,0.12,1400]],
     tailF:520, tailEnd:140, tailP:0.08, tailD:0.42,
     duck:0.2, capN:3, capDur:1000, previewShots:2, previewGap:800},
-  pistol: {label:"USP Pistol", crackF:1850, crackP:0.42, crackD:0.030,
+  pistol: {label:"USP-S", crackF:1850, crackP:0.42, crackD:0.030,
     bodyF:3200, bodyEnd:300, bodyP:0.36, bodyD:0.11,
     subF:215, subEnd:68, subP:0.22, subD:0.09,
     mech:[[0.034,0.08,3400],[0.078,0.055,2500]],
@@ -235,7 +237,7 @@ GUN_BASE = {
     duck:0.07, capN:6, capDur:380, previewShots:3, previewGap:190}
 };
 GUN_PROFILES = [
- {cs2:1, desc:"Punchy crack, metallic action, short city tail — recreated to match the CS2 clips you picked. Default for shotgun and pistol.",
+ {cs2:1, desc:"A separate synthesized voice for each gun, made to sound like its CS2 counterpart. Default for every gun.",
   crackF:1.15, crackP:1.3, crackD:0.85, bodyF:1.1, bodyP:1.18, bodyD:0.82,
   subP:1.3, subD:0.9, tailP:0.55, tailD:0.65, send:0.10, mechP:1.65, mechF:1.12,
   echo:[[0.085,0.16]],
@@ -278,29 +280,24 @@ GUN_PROFILES = [
   crackF:0.85, crackP:1.05, bodyP:1.1, subP:1.1, send:0.12,
   mechP:2.0, mechF:0.8, grit:1,
   names:{rifle:"Raw & Gritty", shotgun:"Raw & Gritty", pistol:"Slide-Heavy Mechanical"}},
- {sample:1, desc:"Your uploaded AK clip, played as-is — the real recording, not a recreation. Default for the AK.",
+ {sample:1, desc:"Your uploaded AK clip, played as-is — the real recording, not a recreation. Pick it for the AK if you prefer it.",
   names:{rifle:"My AK Sample", shotgun:"My AK Sample", pistol:"My AK Sample"}}
 ];
 AK_SAMPLE_IDX = GUN_PROFILES.length - 1;
-gunSoundSel = {rifle:AK_SAMPLE_IDX, shotgun:0, pistol:0, smg:0, sniper:0, lmg:0, launcher:0};
-S.mouseSens = 1;
+gunSoundSel = {rifle:0, shotgun:0, pistol:0, smg:0, sniper:0, lmg:0, launcher:0};
+S.mouseSens = 2.5;   /* same scale as CS2: 0.022 degrees per mouse count */
 try{
-  /* v3 key: the uploaded AK sample is the new AK default, so it
-     overrides the rifle pick saved under v2; shotgun/pistol picks
-     carry over. Once saved under v3, all three picks stick. */
-  _savedSel = JSON.parse(localStorage.getItem("deadground-gunsounds-v3") || "null");
-  _migrating = !_savedSel;
-  if (_migrating)
-    _savedSel = JSON.parse(localStorage.getItem("deadground-gunsounds-v2") || "null");
+  /* v4 key: every gun, the AK included, starts on the CS2-style set. The
+     uploaded AK sample is still selectable in the Sound Lab. */
+  _savedSel = JSON.parse(localStorage.getItem("deadground-gunsounds-v4") || "null");
   if (_savedSel) ["rifle","shotgun","pistol"].forEach(function(k){
-    if (_migrating && k === "rifle") return; /* AK starts on the sample */
     var v = _savedSel[k];
     if (typeof v === "number" && v >= 0 && v < GUN_PROFILES.length) gunSoundSel[k] = Math.floor(v);
   });
   if (gunSoundSel.shotgun === AK_SAMPLE_IDX) gunSoundSel.shotgun = 0;
   if (gunSoundSel.pistol === AK_SAMPLE_IDX) gunSoundSel.pistol = 0;
-  _savedSens = parseFloat(localStorage.getItem("deadground-sens-v1"));
-  if (_savedSens >= 0.4 && _savedSens <= 2.5) S.mouseSens = _savedSens;
+  _savedSens = parseFloat(localStorage.getItem("deadground-sens-cs2"));
+  if (_savedSens >= 0.1 && _savedSens <= 8) S.mouseSens = _savedSens;
 }catch(e){}
 /* ---- user's uploaded AK sample ----
    Bytes are fetched up front; decoding waits for the AudioContext
@@ -342,19 +339,11 @@ sfx = {
     if (!claimVoice("dry", 1, 160, 200)) return;
     mechClick(0, 0.09, 3200); mechClick(0.035, 0.05, 2100);
   },
-  reload1: function(){
+  reload: function(kind,dur){
     if (!claimVoice("reload", 1, 300, 800)) return;
-    mechClick(0, 0.10, 2400);
-    noiseBurst({delay:0.05, dur:0.12, peak:0.06, type:"bandpass", freq:900, q:1.4, bus:gunBus});
-    oscHit({delay:0.16, dur:0.09, peak:0.06, type:"sine", freq:180, freqEnd:90, bus:gunBus});
+    reloadSound(kind,dur);
   },
-  reload2: function(){
-    if (!claimVoice("reload2", 1, 300, 700)) return;
-    oscHit({dur:0.10, peak:0.11, type:"sine", freq:150, freqEnd:75, bus:gunBus});
-    mechClick(0.01, 0.11, 1900);
-    mechClick(0.12, 0.12, 2800);            /* bolt rack */
-    mechClick(0.19, 0.13, 2200);
-  },
+  shell: function(){ shellSound(); },
   swap: function(){
     if (!claimVoice("swap", 1, 250, 500)) return;
     noiseBurst({dur:0.14, peak:0.05, type:"bandpass", freq:700, q:1.2, bus:gunBus, attack:0.02});

@@ -29,7 +29,7 @@ export var _origin, _shootDir, _hitPoint, _muzzleWorld;
 export function switchWeapon(i){
   if (!S.G||i===S.G.weapon||S.G.switchT>0||S.G.over||!S.G.unlocked[i]) return;
   S.G.prevWeapon=S.G.weapon; S.G.weapon=i;
-  S.G.switchT=0.34; S.G.reloadT=0; S.G.ads=0;
+  S.G.switchT=0.34; S.G.reloadT=0; S.G.ads=0; S.G.zoom=0; S.G.boltT=0;
   S.G.recoilIdx=0;
   sfx.swap(); updateWeaponUI();
 }
@@ -38,10 +38,12 @@ export function startReload(){
   var i=S.G.weapon;
   if (S.G.ammo[i]>=magSize(i)) return;
   if (S.G.reserve[i]<=0){ sfx.dry(); showReloadMsg("NO AMMO"); return; }
-  S.G.reloadT=WEAPONS[i].reload*S.G.stats.reloadMul*gunReloadMul(S.G.stats["gun"+i]);
+  S.G.zoom=0;
+  var w=WEAPONS[i], mul=S.G.stats.reloadMul*gunReloadMul(S.G.stats["gun"+i]);
+  /* the shotgun takes a moment to start, then loads one shell at a time */
+  S.G.reloadT=(w.shellReload?w.reload+0.35:w.reload)*mul;
   S.G.reloadDur=S.G.reloadT;
-  sfx.reload1();
-  setTimeout(function(){ sfx.reload2(); },Math.max(120,S.G.reloadT*620));
+  if (!w.shellReload) sfx.reload(w.id,S.G.reloadT);
   updateWeaponUI();
 }
 export function showReloadMsg(txt){
@@ -72,11 +74,14 @@ export function updateRecoil(dt){
   S.G.punchPitch=lerp(S.G.punchPitch,to.pitch,k);
 }
 export function tryFire(dt){
-  S.G.fireT-=dt;
+  /* keep the leftover frame time so automatic fire holds its real RPM */
+  S.G.fireT=Math.max(S.G.fireT-dt,-dt);
   var w=WEAPONS[S.G.weapon];
   var want=(S.mouseDown||touchFire);
   var rate=w.rate*S.G.stats.rateMul*(S.G.adrenalineT>0?1.25:1)*(S.G.overdriveT>0?1.35:1);
   if (w.id==="pistol"&&S.G.stats.akimbo) rate*=1.4;
+  /* a shotgun reload can be cut short by firing */
+  if (w.shellReload&&S.G.reloadT>0&&S.mouseClicked&&S.G.ammo[S.G.weapon]>0) S.G.reloadT=0;
   if (S.G.reloadT>0||S.G.switchT>0||S.paused||S.leveling||S.G.over||
       (NET.mode!=="solo"&&(NET.downed||NET.dead))){ S.mouseClicked=false; return; }
   /* A click that starts and ends between frames still fires once:
@@ -88,10 +93,12 @@ export function tryFire(dt){
       else if (S.G.weapon!==2) switchWeapon(2);
       return;
     }
-    S.G.fireT=1/rate;
+    S.G.fireT+=1/rate;
+    if (S.G.fireT<=0) S.G.fireT=1/rate;
     if (!w.melee) S.G.ammo[S.G.weapon]--;
     S.G.shots++;
     fireWeapon(w);
+    if (w.id==="sniper") S.G.boltT=1.15;   /* unscope to work the bolt, then scope back */
     if (S.G.ammo[S.G.weapon]===0&&S.G.reserve[S.G.weapon]>0) setTimeout(startReload,180);
     updateWeaponUI();
   }
@@ -199,8 +206,9 @@ export function shootRay(origin,dir,w){
       summary.point=[_hitPoint.x,_hitPoint.y,_hitPoint.z];
       continue;
     }
-    var fall=clamp(1-Math.max(0,hit.t-w.falloff*0.45)/w.falloff,0.25,1);
-    var dmg=w.dmg*st.dmgMul*gunDamageMul(st["gun"+WEAPONS.indexOf(w)])*fall*rand(0.92,1.08);
+    /* CS2 falloff: damage x rangeMod for every 500 units (12.7 m) travelled */
+    var fall=w.rangeMod?Math.pow(w.rangeMod,hit.t/12.7):clamp(1-Math.max(0,hit.t-w.falloff*0.45)/w.falloff,0.25,1);
+    var dmg=w.dmg*st.dmgMul*gunDamageMul(st["gun"+WEAPONS.indexOf(w)])*fall;
     var crit=Math.random()<st.crit;
     if (hit.head) dmg*=st.headMul;
     if (crit) dmg*=2.5;

@@ -456,3 +456,6 @@
   body.touch #shopbtn,body.touch #buildbtn{display:block;width:64px;height:40px;
     bottom:calc(390px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
   body.touch #shopbtn{right:106px} body.touch #buildbtn{right:26px}
+
+/* flashbang white-out */
+#flashfx{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:6}

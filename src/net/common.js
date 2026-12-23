@@ -164,7 +164,7 @@ export function netClampStats(raw){
   var st=freshStats();
   if (!raw||typeof raw!=="object") return st;
   var caps={dmgMul:9,rateMul:3.2,magMul:4,reloadMul:1.2,speedMul:2.2,
-    regen:12,crit:0.85,headMul:5,pierce:8,lifesteal:12,explosive:8,
+    regen:12,crit:0.85,headMul:8,pierce:8,lifesteal:12,explosive:8,
     fire:10,storm:10,frost:10,acid:10,voidLv:8,adrenaline:8,thorns:90,
     magnet:30,turretCount:6,turretDmgMul:14,turretRateMul:6,
     turretRangeMul:3,turretElem:1,droneCount:5,droneDmgMul:14,

@@ -15,6 +15,7 @@ import { buildMetaUI, endObjective, meta, saveMeta, setBlackout } from "./meta.j
 import { NET } from "../net/common.js";
 import { netLeaveSession, netOnRunStart } from "../net/session.js";
 import { clearCompanions } from "../entities/companions.js";
+import { clearNades } from "../combat/grenades.js";
 import { clearCoins } from "./coins.js";
 import { clearBarricades } from "../world/barricades.js";
 import { clearExpansionFx } from "../ui/minimap.js";
@@ -84,7 +85,7 @@ export function exitToMenu(){
   orbPool.forEach(function(o){ o.active=false; o.mesh.visible=false; o.glow.visible=false; });
   dmgNums.forEach(function(d){ d.el.style.display="none"; });
   decals.forEach(function(d){ d.mesh.visible=false; });
-  clearCompanions(); clearCoins(); clearBarricades(); clearExpansionFx(); resetInteractables();
+  clearCompanions(); clearCoins(); clearBarricades(); clearNades(); clearExpansionFx(); resetInteractables();
   barrels.forEach(function(b){ b.dead=false; b.hp=22; b.group.visible=true; });
   hideLockHint(); exitLock();
   ["gameover","paused","levelup","shop","soundlab","mixer","hud","cross"].forEach(function(id){ $(id).classList.add("hidden"); });

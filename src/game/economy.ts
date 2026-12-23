@@ -21,6 +21,15 @@ export const GUN_PRICES: Record<string, number> = {
   smg: 300, sniper: 900, lmg: 800, launcher: 1000, katana: 500,
 };
 
+export const NADE_PRICES: Record<string, number> = { he: 60, flash: 40, smoke: 60, molotov: 80, decoy: 10 };
+export const NADE_DESC: Record<string, string> = {
+  he: 'Explodes after 1.6 s. Hurts you too.',
+  flash: 'Stuns zombies. Look away.',
+  smoke: '18 s of cover. Slows zombies inside and puts out fire.',
+  molotov: 'Sets the ground alight for 7 s.',
+  decoy: 'Fake gunfire that draws zombies to it.',
+};
+
 export interface ShopItem {
   id: string;
   cat: 'Barricades' | 'Turrets' | 'Health' | 'Buffs';

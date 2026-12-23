@@ -1,3 +1,4 @@
+import { addNade } from "../combat/grenades.js";
 import { addBarricade, canPlace } from "../world/barricades.js";
 import * as THREE from "three";
 import { S } from "../core/state.js";
@@ -140,6 +141,15 @@ export function netHostHandleMessage(conn,msg){
           netBroadcast({t:"shotfx",id:pl.id,weapon:6,
             x:pl.x,y:pl.y+1.45,z:pl.z},pl.id);
         }
+      }
+      break;
+    case "nade":
+      if (S.G&&!S.G.over&&!pl.downed&&!pl.dead&&S.perfNow-(pl.lastNade||0)>0.4&&
+          Array.isArray(msg.pos)&&Array.isArray(msg.vel)&&
+          Math.hypot(msg.pos[0]-pl.x,msg.pos[2]-pl.z)<4&&Math.hypot(msg.vel[0],msg.vel[2])<30){
+        pl.lastNade=S.perfNow;
+        addNade(msg.kind,msg.pos,msg.vel,pl.id);
+        netBroadcast({t:"nadefx",kind:msg.kind,pos:msg.pos,vel:msg.vel,id:pl.id},pl.id);
       }
       break;
     case "decoy":
@@ -320,6 +330,7 @@ export function netGuestHandleMessage(msg){
         if (w&&d<58&&sfx[w.sfx]) sfx[w.sfx]();
         break;
       }
+      case "nadefx": addNade(msg.kind,msg.pos,msg.vel,msg.id); break;
       case "announce": announce(msg.title,msg.sub); break;
       case "feed": feedItem(msg.txt,msg.cls); break;
       case "callout": netShowCallout(msg); break;

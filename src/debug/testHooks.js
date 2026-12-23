@@ -66,7 +66,7 @@ window.__deadGround.state=function(){
     droneTargets:S.drones.filter(function(d){return d.target&&!d.target.dead;}).length,
     tracersVisible:tracers.filter(function(t){return t.mesh.visible;}).length,
     decoys:decoys.length,zone:S.G?S.G.zone:"",generator:!!(S.G&&S.G.generatorOn),
-    locked:locked, mouseSens:S.mouseSens,
+    locked:locked, mouseSens:S.mouseSens, nades:S.G?Object.assign({},S.G.nades):null,
     aiming:document.body.classList.contains("aiming"),
     sprinting:!!(S.G&&S.G.sprinting),
     speed:Math.hypot(S.player.vel.x,S.player.vel.z),

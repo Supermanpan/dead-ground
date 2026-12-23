@@ -55,7 +55,7 @@ export function closeSoundLab(){ $("soundlab").classList.add("hidden"); }
 export function syncSensUI(){
   document.querySelectorAll(".sensslider").forEach(function(sl){ sl.value=S.mouseSens; });
   document.querySelectorAll(".sensval:not(#fovval)").forEach(function(el){
-    el.textContent=S.mouseSens.toFixed(2)+"\u00d7";
+    el.textContent=S.mouseSens.toFixed(2);
   });
 }
 
@@ -65,7 +65,7 @@ export function initUiSoundLab() {
 labKind = "rifle";
 document.querySelectorAll(".sensslider").forEach(function(sl){
   sl.addEventListener("input",function(){
-    S.mouseSens=parseFloat(sl.value)||1; saveMouseSens(); syncSensUI();
+    S.mouseSens=parseFloat(sl.value)||2.5; saveMouseSens(); syncSensUI();
   });
 });
 syncSensUI();

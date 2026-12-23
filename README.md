@@ -57,7 +57,7 @@ Values reassigned from several modules live on `S` in `src/core/state.js`.
 
 - WASD move, mouse aim, Shift sprint, Ctrl or C crouch, Space jump, B shop, V build a barricade
 - Left click fire, right click ADS, R reload, 1–8 / scroll / Q weapons
-- E interact/revive, T turret redeploy, G decoy, F orbital strike, V aim mode, P/Esc pause, M mute
+- E interact/revive, T turret redeploy, G throw grenade, Z switch grenade, X decoy, F orbital strike, V aim mode, P/Esc pause, M mute
 
 ## Co-op
 

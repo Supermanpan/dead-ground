@@ -519,7 +519,7 @@ META_SHOP = [
  {id:"banish",name:"Draft Banish",max:2,cost:80,desc:"+1 banish charge: remove a card from the pool for the run."},
  {id:"startturret",name:"Starting Turret",max:1,cost:150,desc:"Begin every run with a sentry turret deployed."},
  {id:"startdrone",name:"Starting Drone",max:1,cost:150,desc:"Begin every run with a combat drone."},
- {id:"w_smg",name:"Armory: MP5 SMG",max:1,cost:90,desc:"Start every run with the SMG unlocked [4]."},
+ {id:"w_smg",name:"Armory: MP5-SD",max:1,cost:90,desc:"Start every run with the SMG unlocked [4]."},
  {id:"w_sniper",name:"Armory: AWP Sniper",max:1,cost:160,desc:"Start every run with the AWP unlocked [5]."},
  {id:"w_lmg",name:"Armory: M249 LMG",max:1,cost:140,desc:"Start every run with the LMG unlocked [6]."},
  {id:"w_launcher",name:"Armory: M79 Launcher",max:1,cost:180,desc:"Start every run with the launcher unlocked [7]."},

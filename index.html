@@ -50,6 +50,7 @@
   </div>
   <div id="hitmark"></div>
   <div id="scope"></div>
+  <div id="flashfx" aria-hidden="true"></div>
   <div id="dmgdir"><div></div></div>
   <div id="killpop"></div>
   <div id="wavebanner"></div>
@@ -76,6 +77,7 @@
   <button class="tbtn" id="skillbtn">SKILL</button>
   <button class="tbtn" id="sprintbtn">SPRINT</button>
   <button class="tbtn" id="shopbtn">SHOP</button>
+  <button class="tbtn" id="nadebtn">NADE</button>
   <button class="tbtn" id="buildbtn">BUILD</button>
 
   <div class="overlay" id="start">
@@ -242,7 +244,7 @@
           the mouse locks when you deploy.
           <kbd>Shift</kbd> <b>sprint</b> (faster, inaccurate), <kbd>Ctrl</kbd> crouch, <kbd>Space</kbd> jump, <kbd>B</kbd> shop, <kbd>V</kbd> build.
           Running and jumping wreck your accuracy: stop or counter-strafe, then shoot, and pull down against the spray.</div>
-        <div><b>Shoot</b>Left click fire, right click aim / scope, <kbd>R</kbd> reload.
+        <div><b>Shoot</b>Left click fire, right click scopes the AWP, <kbd>R</kbd> reload.
           Headshots deal 2.2×. Red barrels explode.</div>
         <div><b>Weapons</b><kbd>1</kbd> Rifle &nbsp;<kbd>2</kbd> Shotgun &nbsp;<kbd>3</kbd> Pistol.
           Level-up cards and the armory unlock the SMG, sniper, LMG, grenade launcher and katana
@@ -258,14 +260,14 @@
           try the backup codes there — they get through on many networks that block the code.
           <kbd>H</kbd>/<kbd>J</kbd>/<kbd>K</kbd>/<kbd>L</kbd> callouts, hold <kbd>E</kbd> next to a downed teammate to revive.
           Level-up drafts don't pause the world in co-op.</div>
-        <div><b>Tech abilities</b><kbd>T</kbd> redeploys your turrets at your feet, <kbd>G</kbd> throws a
+        <div><b>Tech abilities</b><kbd>G</kbd> throws a grenade, <kbd>Z</kbd> switches grenade, <kbd>T</kbd> redeploys your turrets at your feet, <kbd>X</kbd> throws a
           hologram decoy, <kbd>F</kbd> calls an orbital strike where you aim.</div>
       </div>
       <div id="meta"></div>
       <p style="margin:22px 0 6px"><button class="big" id="startbtn">Deploy</button></p>
       <p style="margin:8px 0 0;display:flex;gap:8px;justify-content:center;flex-wrap:wrap"><button class="ghost lockbtn" id="soundbtn1" type="button">🔊 Gun Sounds — pick yours</button>
         <button class="ghost lockbtn" id="mixbtn1" type="button">Volume Mixer</button></p>
-      <p class="tag" style="font-size:13px" id="startnote">Deploy locks your mouse; <kbd>Esc</kbd> releases it and pauses. Bullets follow a spray pattern, so tap or burst at range. The AK fires your uploaded sample; shotgun and pistol default to the CS2-style set.</p>
+      <p class="tag" style="font-size:13px" id="startnote">Deploy locks your mouse; <kbd>Esc</kbd> releases it and pauses. Bullets follow a spray pattern, so tap or burst at range. Guns use CS2-style sounds; your own AK clip is in the Sound Lab.</p>
     </div>
   </div>
 
@@ -305,9 +307,9 @@
          <button class="ghost hidden" id="leavesquadbtn" type="button">Leave squad</button></p>
       <p class="tag hidden" id="pausecoopnote" style="font-size:13px;color:#bfeaff">Co-op: the horde does <b>not</b> pause while this menu is open — you can be hit. Resume fast.</p>
       <p class="senswrap" style="justify-content:center;margin-top:14px">
-        <label for="sens1">Mouse sensitivity</label>
-        <input type="range" class="sensslider" id="sens1" min="0.4" max="2.5" step="0.05" value="1">
-        <span class="sensval">1.00×</span></p>
+        <label for="sens1">Sensitivity (CS2 scale)</label>
+        <input type="range" class="sensslider" id="sens1" min="0.1" max="8" step="0.05" value="2.5">
+        <span class="sensval">2.50</span></p>
       <p class="senswrap" style="justify-content:center;margin-top:12px">
         <label for="fovslider">Field of view</label>
         <input type="range" id="fovslider" min="60" max="100" step="1" value="74">
@@ -337,16 +339,13 @@
     <div class="panel">
       <div class="kicker">Sound Lab</div>
       <h2>Pick Your Gun Sounds</h2>
-      <p class="sub">The AK defaults to <b>#1 My AK Sample</b> — your uploaded clip, played as-is.
-        Shotgun and pistol default to <b>CS2 Style</b>, recreated to match the clips you picked,
-        with 10 more synthesized variants per gun. Hit <b>▶ Preview</b> to hear one (AK fires a burst),
-        then <b>Use This</b> to switch. Your picks are remembered.</p>
+      <p class="sub">Every gun defaults to the <b>CS2 Style</b> set. Your uploaded AK clip is still here as <b>My AK Sample</b>.</p>
       <div class="labtabs" id="labtabs"></div>
       <div id="lablist"></div>
       <div class="labfoot">
-        <span class="senswrap"><label for="sens2">Mouse sensitivity</label>
-          <input type="range" class="sensslider" id="sens2" min="0.4" max="2.5" step="0.05" value="1">
-          <span class="sensval">1.00×</span></span>
+        <span class="senswrap"><label for="sens2">Sensitivity (CS2 scale)</label>
+          <input type="range" class="sensslider" id="sens2" min="0.1" max="8" step="0.05" value="2.5">
+          <span class="sensval">2.50</span></span>
         <button class="ghost lockbtn" id="mixbtn3" type="button">Volume Mixer</button>
         <button class="ghost lockbtn" id="labmute" type="button">Sound: on</button>
         <button class="big" id="labclose" type="button" style="padding:12px 34px;font-size:16px">Done</button>

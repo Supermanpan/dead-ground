@@ -2,7 +2,8 @@
 import { S } from "../core/state.js";
 import { $ } from "../core/utils";
 import { sfx } from "../audio/gunSounds.js";
-import { GUN_MAX_LEVEL, GUN_PRICES, SHOP_ITEMS, gunUpgradePrice, priceOf } from "../game/economy";
+import { NADE_KINDS, NADE_NAMES, canCarry } from "../combat/nades";
+import { GUN_MAX_LEVEL, GUN_PRICES, NADE_DESC, NADE_PRICES, SHOP_ITEMS, gunUpgradePrice, priceOf } from "../game/economy";
 import { WEAPONS } from "../game/state.js";
 import { UPGRADES, refillMags, unlockWeapon } from "../game/upgrades.js";
 import { checkEvolutions } from "../game/meta.js";
@@ -30,6 +31,11 @@ export function shopOffers(){
       desc:w.melee?"+25% damage.":"+25% damage, +20% magazine, 10% faster reload.",
       price:gunUpgradePrice(lv),sold:lv>=GUN_MAX_LEVEL,
       apply:function(){ G.stats["gun"+i]=lv+1; refillMags(); }});
+  });
+  NADE_KINDS.forEach(function(kind){
+    out.push({id:"nade:"+kind,cat:"Grenades",name:NADE_NAMES[kind]+" · have "+G.nades[kind],desc:NADE_DESC[kind],
+      price:NADE_PRICES[kind],sold:!canCarry(G.nades,kind),
+      apply:function(){ G.nades[kind]++; if (!G.nades[G.nadeSel]) G.nadeSel=kind; }});
   });
   SHOP_ITEMS.forEach(function(item){
     var bought=G.shopBought[item.id]||0;

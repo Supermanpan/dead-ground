@@ -143,3 +143,23 @@ test('exit to menu ends the run and a new one can start', async ({ page }) => {
   await page.locator('#startbtn').click();
   await expect(page.locator('#hud')).toBeVisible();
 });
+
+test('a thrown grenade leaves the bag', async ({ page }) => {
+  await deploy(page);
+  expect((await hooks(page)).nades.he).toBe(1);
+  await page.keyboard.press('g');
+  await expect.poll(async () => (await hooks(page)).nades.he).toBe(0);
+});
+
+test('the Nova reloads one shell at a time', async ({ page }) => {
+  test.setTimeout(240_000);
+  await deploy(page);
+  await page.keyboard.press('2');
+  await expect.poll(async () => (await hooks(page)).switchT, { timeout: 60_000 }).toBeLessThanOrEqual(0);
+  await page.mouse.down();
+  await expect.poll(async () => (await hooks(page)).ammo[1], { timeout: 60_000 }).toBe(7);
+  await page.mouse.up();
+  await page.keyboard.press('r');
+  await expect.poll(async () => (await hooks(page)).ammo[1], { timeout: 90_000 }).toBe(8);
+  expect((await hooks(page)).reserve[1]).toBe(31);
+});

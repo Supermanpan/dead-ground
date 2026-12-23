@@ -1,3 +1,4 @@
+import { nadeLure, nadeSlow } from "../combat/grenades.js";
 import * as THREE from "three";
 import { S } from "../core/state.js";
 import { clamp, lerp, rand } from "../core/utils";
@@ -152,6 +153,8 @@ export function updateZombies(dt){
         tx=dc.x; tz=dc.z; targetDecoy=dc;
       }
     });
+    var lure=targetDecoy?null:nadeLure(z.pos);
+    if (lure){ tx=lure.x; tz=lure.z; targetDecoy=lure; }
     if (!targetDecoy&&z.navPass<=0){
       var zz=zoneOf(z.pos.x,z.pos.z,z.pos.y);
       var pz=zoneOf(tp.x,tp.z,tp.y);
@@ -183,7 +186,7 @@ export function updateZombies(dt){
     var dx=tx-z.pos.x, dz=tz-z.pos.z;
     var dist=Math.hypot(dx,dz)||0.001;
     var slow=1-z.chillStacks*0.11;
-    slow*=netBlizzardSlow(z);
+    slow*=netBlizzardSlow(z)*nadeSlow(z.pos);
     if (z.frozenT>0||z.stunT>0) slow=0;
     var speed=z.speed*slow*(z.buffT>0?1.38:1);
   if (z.boss&&z.chargeState) speed=0;
