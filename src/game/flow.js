@@ -27,7 +27,7 @@ export var menuZombies;
 
 export function spawnMenuZombies(){
   for (var i=0;i<16;i++){
-    var z=spawnZombie(["brute","spitter","armored","stalker","exploder","screamer","leaper"][i]||(i<11?"runner":"walker"));
+    var z=spawnZombie(["brute","spitter","armored","stalker","exploder","screamer","leaper","bloater","crawler","crawler"][i]||(i<12?"runner":"walker"));
     var a=rand(0,Math.PI*2), r=rand(9,24);
     z.pos.set(Math.cos(a)*r,0,Math.sin(a)*r);
     z.waypoint=new THREE.Vector3(rand(-22,22),0,rand(-22,22));

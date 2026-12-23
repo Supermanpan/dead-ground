@@ -98,11 +98,22 @@ export function makeHand(x,y,z,ry){
   arm.rotation.x=1.25; arm.rotation.z=-0.25;
   return g;
 }
-function model(g,muzzle,hip,ads){
-  return {group:g,muzzle:new THREE.Vector3().fromArray(muzzle),
+function model(g,muzzle,hip,ads,anim){
+  return {group:g,anim:anim||null,muzzle:new THREE.Vector3().fromArray(muzzle),
     hip:new THREE.Vector3().fromArray(hip),ads:new THREE.Vector3().fromArray(ads)};
 }
 function newGun(){ var g=new THREE.Group(); viewmodel.add(g); return g; }
+/* Gathers the meshes added since `from` into a part that can move during a reload. */
+function part(g,from,pivot){
+  var p=new THREE.Group(); p.position.fromArray(pivot||[0,0,0]);
+  g.children.slice(from).forEach(function(m){ g.add(p); p.add(m); m.position.sub(p.position); });
+  g.add(p); p.userData.seat=p.position.clone(); return p;
+}
+function shellPart(g,z,r){
+  var from=g.children.length;
+  tube(r,0,z+0.03,z-0.02,shellRed,g); tube(r*1.05,0,z+0.045,z+0.03,brass,g);
+  var p=part(g,from,[0,0,0]); p.visible=false; return p;
+}
 
 /* AK-47 */
 export function buildRifle(){
@@ -126,16 +137,20 @@ export function buildRifle(){
   ring(0.014,0.0028,gunMetal,g,0,0.074,-0.775);
   tube(0.016,0.012,-0.84,-0.885,gunMetal,g);
   tube(0.004,-0.012,-0.545,-0.8,steel,g);                                     /* cleaning rod */
+  var magFrom=g.children.length;
   /* the curved magazine */
   profile([[-0.095,-0.03],[-0.19,-0.03],[-0.325,-0.245,-0.215,-0.17],[-0.255,-0.285],[-0.095,-0.03,-0.14,-0.19]],0.033,magMat,g);
   [-0.0,0.022].forEach(function(o){
     profile([[-0.13-o,-0.045],[-0.14-o,-0.045],[-0.28-o*0.6,-0.252,-0.172-o,-0.17],[-0.27-o*0.6,-0.257],[-0.13-o,-0.045,-0.165-o,-0.165]],0.037,gunMetal2,g);
   });
+  var mag=part(g,magFrom,[0,-0.14,-0.18]);
   profile([[0.075,-0.033],[0.022,-0.033],[0.05,-0.07],[0.082,-0.158],[0.135,-0.142],[0.1,-0.062],[0.09,-0.033]],0.03,woodDarkMat,g);
   triggerGuard(g,-0.028,-0.033);
   block(0.006,0.008,0.09,steel,g,0.025,0.004,-0.05);                          /* selector */
+  var actFrom=g.children.length;
   tube(0.007,0.014,-0.1,-0.07,steel,g,0.03);                                  /* charging handle */
-  return model(g,[0,0.012,-0.9],[0.2,-0.2,-0.46],[0,-0.086,-0.38]);
+  var act=part(g,actFrom,null);
+  return model(g,[0,0.012,-0.9],[0.2,-0.2,-0.46],[0,-0.086,-0.38],{mag:mag,action:act,drop:[-0.03,-0.2,0.04],travel:[0,0,0.07],grab:[0,-0.04,0]});
 }
 /* Nova-style pump shotgun */
 export function buildShotgun(){
@@ -144,8 +159,10 @@ export function buildShotgun(){
   tube(0.017,0.032,-0.22,-0.79,gunMetal2,g);
   tube(0.015,-0.008,-0.22,-0.68,gunMetal,g);
   tube(0.02,-0.008,-0.66,-0.69,steel,g);
+  var actFrom=g.children.length;
   profile([[-0.3,0.014],[-0.52,0.014],[-0.53,-0.03],[-0.5,-0.045],[-0.31,-0.045],[-0.29,-0.025]],0.052,polymer,g);
   for (var i=0;i<6;i++) block(0.056,0.05,0.008,gunMetal,g,0,-0.016,-0.335-i*0.033);
+  var act=part(g,actFrom,null);
   profile([[0.13,0.02],[0.48,0.0],[0.5,-0.01],[0.49,-0.14],[0.45,-0.138],[0.22,-0.07],[0.19,-0.14],[0.135,-0.135],[0.1,-0.045]],0.038,polymer,g,0,
     [[[0.215,-0.012],[0.38,-0.026],[0.38,-0.074],[0.23,-0.045]]]);
   profile([[0.49,-0.008],[0.515,-0.012],[0.505,-0.142],[0.485,-0.14]],0.042,rubber,g);
@@ -157,25 +174,34 @@ export function buildShotgun(){
   for (var k=0;k<3;k++){
     tube(0.011,0.008,0.02-k*0.045+0.022,0.02-k*0.045-0.018,shellRed,g,-0.033);
   }
-  return model(g,[0,0.032,-0.81],[0.2,-0.21,-0.42],[0,-0.072,-0.36]);
+  var shell=shellPart(g,0,0.012);
+  shell.userData.seat.set(0,-0.045,-0.12); shell.position.copy(shell.userData.seat);
+  return model(g,[0,0.032,-0.81],[0.2,-0.21,-0.42],[0,-0.072,-0.36],{mag:shell,loose:true,action:act,drop:[-0.04,-0.16,0.08],travel:[0,0,0.09],grab:[0,-0.03,0.03]});
 }
 /* USP-S */
 export function buildPistol(){
   var g=newGun();
+  var actFrom=g.children.length;
   profile([[0.045,0.012],[0.045,0.05],[0.032,0.06],[-0.185,0.06],[-0.198,0.048],[-0.198,0.012]],0.032,gunMetal2,g);
   for (var i=0;i<6;i++) block(0.034,0.034,0.0035,gunMetal,g,0,0.035,0.032-i*0.008);
   block(0.004,0.018,0.052,steel,g,0.0158,0.045,-0.07);                        /* ejection port */
+  var act=part(g,actFrom,null);
   profile([[0.052,0.012],[-0.19,0.012],[-0.19,-0.006],[-0.085,-0.01],[-0.06,-0.022],[0.04,-0.02]],0.03,polymer,g);
   profile([[0.05,0.0],[-0.012,-0.012],[0.012,-0.06,-0.002,-0.03],[0.022,-0.14],[0.088,-0.136],[0.062,-0.04,0.058,-0.08],[0.062,0.006]],0.032,polymer,g);
+  var magFrom=g.children.length;
   profile([[0.018,-0.138],[0.092,-0.133],[0.094,-0.148],[0.02,-0.153]],0.036,gunMetal,g);
+  profile([[0.026,-0.04],[0.056,-0.036],[0.084,-0.138],[0.03,-0.142]],0.022,magMat,g);
+  var mag=part(g,magFrom,[0,-0.11,0.055]);
   [-0.0,0.022,0.044].forEach(function(o){ block(0.0345,0.004,0.042,rubber,g,0,-0.055-o*1.2,0.032+o*0.3); });
   triggerGuard(g,-0.045,-0.012);
   tube(0.011,0.036,-0.198,-0.215,steel,g);
   tube(0.0215,0.036,-0.212,-0.41,gunMetal,g);                                 /* suppressor */
   [-0.225,-0.245,-0.38,-0.398].forEach(function(z){ tube(0.0225,0.036,z,z-0.006,gunMetal2,g); });
+  var sightFrom=g.children.length;
   block(0.006,0.016,0.008,gunMetal,g,0,0.068,-0.18);
   block(0.008,0.016,0.012,gunMetal,g,-0.009,0.068,0.028); block(0.008,0.016,0.012,gunMetal,g,0.009,0.068,0.028);
-  return model(g,[0,0.036,-0.42],[0.17,-0.18,-0.4],[0,-0.078,-0.32]);
+  g.children.slice(sightFrom).forEach(function(m){ act.add(m); });
+  return model(g,[0,0.036,-0.42],[0.17,-0.18,-0.4],[0,-0.078,-0.32],{mag:mag,action:act,drop:[-0.02,-0.16,0.04],travel:[0,0,0.05],grab:[0,-0.05,0]});
 }
 /* MP5-SD */
 export function buildSMG(){
@@ -185,18 +211,22 @@ export function buildSMG(){
   tube(0.029,0.014,-0.2,-0.52,gunMetal2,g);                                   /* integral suppressor */
   tube(0.032,0.008,-0.2,-0.35,polymer,g).scale.z=1.04;
   [-0.36,-0.5].forEach(function(z){ tube(0.031,0.014,z,z-0.012,gunMetal,g); });
+  var actFrom=g.children.length;
   tube(0.009,0.052,-0.12,-0.34,gunMetal,g);                                   /* cocking tube */
   block(0.04,0.006,0.012,steel,g,-0.02,0.056,-0.26);
+  var act=part(g,actFrom,null);
   ring(0.016,0.004,gunMetal,g,0,0.072,-0.33); block(0.004,0.02,0.005,gunMetal,g,0,0.066,-0.33);
   block(0.006,0.022,0.008,gunMetal,g,0,0.05,-0.33);
   tube(0.017,0.062,0.06,0.02,gunMetal,g);                                     /* drum rear sight */
+  var magFrom=g.children.length;
   profile([[-0.07,-0.03],[-0.13,-0.03],[-0.19,-0.225,-0.14,-0.14],[-0.13,-0.24],[-0.07,-0.03,-0.082,-0.14]],0.024,magMat,g);
+  var mag=part(g,magFrom,[0,-0.13,-0.11]);
   profile([[-0.06,-0.028],[-0.14,-0.028],[-0.14,-0.06],[-0.062,-0.058]],0.04,gunMetal2,g);
   profile([[0.085,-0.02],[0.035,-0.03],[0.06,-0.07],[0.085,-0.135],[0.135,-0.125],[0.105,-0.055],[0.11,-0.02]],0.032,polymer,g);
   triggerGuard(g,0.0,-0.032);
   profile([[0.12,0.026],[0.37,0.014],[0.39,0.008],[0.385,-0.095],[0.355,-0.095],[0.19,-0.03],[0.12,-0.02]],0.036,polymer,g,0,
     [[[0.18,0.006],[0.33,-0.004],[0.33,-0.052]]]);
-  return model(g,[0,0.014,-0.55],[0.19,-0.19,-0.42],[0,-0.075,-0.34]);
+  return model(g,[0,0.014,-0.55],[0.19,-0.19,-0.42],[0,-0.075,-0.34],{mag:mag,action:act,drop:[-0.03,-0.2,0.02],travel:[0,0,0.06],grab:[0,-0.04,0]});
 }
 /* AWP */
 export function buildSniper(){
@@ -210,9 +240,11 @@ export function buildSniper(){
   tube(0.013,0.026,-0.24,-0.84,gunMetal2,g,0,0.0105);
   tube(0.022,0.026,-0.84,-0.93,gunMetal,g);
   [-0.858,-0.884,-0.91].forEach(function(z){ block(0.047,0.012,0.009,rubber,g,0,0.026,z); });
+  var actFrom=g.children.length;
   /* bolt */
   var bolt=tube(0.006,0.028,0.05,0.07,steel,g,0.03); bolt.rotation.set(0,0,Math.PI/2-0.5);
   vmMesh(new THREE.SphereGeometry(0.014,12,10),gunMetal,0.052,0.012,0.06,g);
+  var act=part(g,actFrom,null);
   /* scope */
   tube(0.021,0.098,0.085,-0.19,gunMetal,g);
   tube(0.021,0.098,-0.19,-0.225,gunMetal,g,0,0.036); tube(0.036,0.098,-0.224,-0.285,gunMetal,g);
@@ -222,16 +254,20 @@ export function buildSniper(){
   vmMesh(new THREE.CylinderGeometry(0.014,0.014,0.028,14),gunMetal,0,0.128,-0.055,g);
   var tur=vmMesh(new THREE.CylinderGeometry(0.014,0.014,0.028,14),gunMetal,0.028,0.098,-0.055,g); tur.rotation.z=Math.PI/2;
   [0.035,-0.14].forEach(function(z){ block(0.02,0.038,0.022,gunMetal,g,0,0.062,z); });
+  var magFrom=g.children.length;
   profile([[-0.01,-0.04],[-0.1,-0.04],[-0.105,-0.115],[-0.015,-0.11]],0.036,gunMetal,g);
+  var mag=part(g,magFrom,[0,-0.08,-0.055]);
   triggerGuard(g,0.05,-0.048);
-  return model(g,[0,0.026,-0.94],[0.2,-0.2,-0.48],[0,-0.098,-0.4]);
+  return model(g,[0,0.026,-0.94],[0.2,-0.2,-0.48],[0,-0.098,-0.4],{mag:mag,action:act,drop:[-0.03,-0.18,0.03],travel:[0,0,0.085],grab:[0,-0.04,0]});
 }
 /* M249 */
 export function buildLMG(){
   var g=newGun();
   profile([[0.14,-0.05],[0.14,0.036],[0.1,0.05],[-0.24,0.05],[-0.26,0.03],[-0.26,-0.05]],0.066,gunMetal2,g);
+  var actFrom=g.children.length;
   profile([[0.08,0.05],[0.07,0.075],[-0.17,0.078],[-0.2,0.05]],0.052,gunMetal,g);                /* feed cover */
   for (var i=0;i<6;i++) block(0.03,0.008,0.012,gunMetal2,g,0,0.082,0.04-i*0.032);
+  var act=part(g,actFrom,[0,0.05,0.08]);
   tube(0.028,0.018,-0.26,-0.46,gunMetal,g);
   [-0.29,-0.32,-0.35,-0.38,-0.41].forEach(function(z){ tube(0.031,0.018,z,z-0.01,gunMetal2,g); });
   tube(0.015,0.02,-0.46,-0.75,steel,g);
@@ -241,23 +277,27 @@ export function buildLMG(){
   profile([[-0.28,0.0],[-0.4,0.0],[-0.4,-0.045],[-0.29,-0.048]],0.058,polymer,g);
   block(0.006,0.05,0.008,gunMetal,g,0,0.07,-0.68);
   profile([[-0.3,0.05],[-0.33,0.105],[-0.46,0.105],[-0.47,0.05],[-0.455,0.05],[-0.448,0.09],[-0.342,0.09],[-0.315,0.05]],0.012,gunMetal,g,0.012); /* carry handle */
+  var magFrom=g.children.length;
   profile([[-0.05,-0.05],[-0.21,-0.05],[-0.215,-0.21],[-0.055,-0.2]],0.095,boxGreen,g,-0.008);
   block(0.1,0.016,0.15,gunMetal,g,-0.008,-0.064,-0.13);
   for (var k=0;k<7;k++){                                                       /* belt */
     var a=k/6; tube(0.0085,-0.062+a*0.052,-0.13-0.033,-0.13+0.022,brass,g,-0.052+a*0.022);
   }
+  var mag=part(g,magFrom,[-0.008,-0.13,-0.13]);
   profile([[0.13,0.03],[0.42,0.016],[0.44,0.01],[0.435,-0.11],[0.405,-0.11],[0.14,-0.045]],0.044,polymer,g,0,
     [[[0.2,0.008],[0.385,-0.004],[0.385,-0.072]]]);
   profile([[0.11,-0.045],[0.06,-0.05],[0.09,-0.09],[0.115,-0.17],[0.165,-0.158],[0.13,-0.075],[0.135,-0.045]],0.034,polymer,g);
   triggerGuard(g,0.025,-0.05);
-  return model(g,[0,0.02,-0.8],[0.21,-0.21,-0.48],[0,-0.098,-0.42]);
+  return model(g,[0,0.02,-0.8],[0.21,-0.21,-0.48],[0,-0.098,-0.42],{mag:mag,action:act,drop:[-0.05,-0.3,0.04],travel:[0,0,0],swing:0.95,grab:[0,-0.07,0]});
 }
 /* M79 */
 export function buildLauncher(){
   var g=newGun();
+  var actFrom=g.children.length;
   tube(0.047,0.022,-0.06,-0.47,olive,g);
   tube(0.053,0.022,-0.46,-0.5,gunMetal,g); tube(0.053,0.022,-0.04,-0.09,gunMetal,g);
   tube(0.037,0.022,-0.499,-0.502,bore,g);
+  var act=part(g,actFrom,[0,-0.03,-0.06]);
   profile([[0.08,-0.05],[0.08,0.045],[0.03,0.062],[-0.06,0.062],[-0.07,-0.045]],0.064,gunMetal,g);
   profile([[-0.08,-0.012],[-0.3,-0.012],[-0.31,-0.04],[-0.28,-0.056],[-0.085,-0.056]],0.062,woodMat,g);
   profile([[0.075,0.01],[0.15,-0.004,0.11,-0.012],[0.42,-0.04],[0.445,-0.045],[0.43,-0.165],[0.4,-0.162],[0.19,-0.095,0.29,-0.1],[0.12,-0.13],[0.07,-0.05]],0.046,woodMat,g);
@@ -266,7 +306,9 @@ export function buildLauncher(){
   [-0.016,0.016].forEach(function(x){ block(0.005,0.07,0.008,gunMetal,g,x,0.103,-0.22); });
   block(0.037,0.006,0.008,gunMetal,g,0,0.11,-0.22); block(0.037,0.006,0.008,gunMetal,g,0,0.138,-0.22);
   block(0.008,0.028,0.012,gunMetal,g,0,0.08,-0.47);
-  return model(g,[0,0.022,-0.52],[0.2,-0.2,-0.42],[0,-0.11,-0.38]);
+  var shell=shellPart(g,0,0.033);
+  shell.userData.seat.set(0,0.022,-0.03); shell.position.copy(shell.userData.seat);
+  return model(g,[0,0.022,-0.52],[0.2,-0.2,-0.42],[0,-0.11,-0.38],{mag:shell,loose:true,action:act,drop:[-0.05,-0.14,0.12],travel:[0,0,0],swing:-0.6,grab:[0,-0.03,0.04]});
 }
 /* Katana */
 export function buildKatana(){
@@ -314,6 +356,16 @@ gloveMat = std({color:0x26281f,roughness:0.82,envMapIntensity:0.4});
 knuckleMat = std({color:0x15160f,roughness:0.6,envMapIntensity:0.4});
 sleeveMat = std({map:fabric("#4a5138"),roughness:0.95,envMapIntensity:0.25});
 gunModels = [buildRifle(),buildShotgun(),buildPistol(),buildSMG(),buildSniper(),buildLMG(),buildLauncher(),buildKatana()];
+/* the bought scope, bolted on top of each gun that can take one: [index, height, z] */
+[[0,0.06,-0.06],[1,0.058,-0.06],[2,0.066,-0.07],[3,0.052,-0.06],[5,0.084,-0.08],[6,0.066,0.01]].forEach(function(o){
+  var g=gunModels[o[0]].group, from=g.children.length, y=o[1]+0.026, z=o[2];
+  block(0.018,0.026,0.06,gunMetal,g,0,o[1]+0.006,z);
+  tube(0.019,y,z+0.055,z-0.06,gunMetal,g);
+  tube(0.019,y,z-0.06,z-0.085,gunMetal,g,0,0.027); tube(0.027,y,z-0.085,z-0.11,gunMetal,g);
+  tube(0.023,y,z-0.108,z-0.112,lensMat,g); tube(0.02,y,z+0.055,z+0.059,lensMat,g);
+  vmMesh(new THREE.CylinderGeometry(0.009,0.009,0.018,12),gunMetal2,0,y+0.024,z,g);
+  var optic=part(g,from); optic.visible=false; gunModels[o[0]].optic=optic;
+});
 /* akimbo: second USP in the left hand */
 akimboModel = buildPistol();
 akimboModel.group.visible=false;

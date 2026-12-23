@@ -163,3 +163,10 @@ test('the Nova reloads one shell at a time', async ({ page }) => {
   await expect.poll(async () => (await hooks(page)).ammo[1], { timeout: 90_000 }).toBe(8);
   expect((await hooks(page)).reserve[1]).toBe(31);
 });
+
+test('the first wave opens small', async ({ page }) => {
+  await deploy(page);
+  const state = await hooks(page);
+  expect(state.zombies).toBeLessThanOrEqual(8);
+  expect(state.zombies + state.toSpawn).toBe(8);
+});

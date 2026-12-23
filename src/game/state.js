@@ -57,7 +57,7 @@ export function newGame(){
     weather:"clear", weatherT:55, musicT:0, musicStep:0,
     blackout:false, objIndex:0, companionKills:0,
     coins:0, shopBought:{}, barricadeStock:0,
-    zoom:0, boltT:0, nades:startNades(), nadeSel:"he"
+    zoom:0, boltT:0, cycleT:0, cycleDur:0, screamT:0, screamPower:0, scopes:{}, nades:startNades(), nadeSel:"he"
   };
   clearCoins();
   clearBarricades();
@@ -100,7 +100,7 @@ WEAPONS = [
   {id:"rifle", name:"AK-47", slot:"Rifle", dmg:36, rate:600/60, auto:true, pellets:1,
    mag:30, reserve:90, reload:2.43, rangeMod:0.98, spread:0.0024, moveSpread:0.09, airSpread:0.13, kick:0.011,
    falloff:55, sfx:"rifle", scope:false, adsFov:74},
-  {id:"shotgun", name:"Nova", slot:"Shotgun", dmg:26, rate:68/60, auto:false, pellets:9,
+  {id:"shotgun", name:"Nova", slot:"Shotgun", dmg:26, rate:136/60, auto:false, pellets:9,
    mag:8, reserve:32, reload:0.53, shellReload:true, rangeMod:0.7, spread:0.052, moveSpread:0.03, airSpread:0.04, kick:0.05,
    falloff:17, sfx:"shotgun", scope:false, adsFov:74},
   {id:"pistol", name:"USP-S", slot:"Pistol", dmg:35, rate:352.9/60, auto:false, pellets:1,

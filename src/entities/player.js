@@ -114,15 +114,18 @@ export function updatePlayer(dt){
   /* scope */
   S.G.crouching=!!crouch;
   S.G.boltT=Math.max(0,S.G.boltT-dt);
-  if (!WEAPONS[S.G.weapon].scope||S.G.reloadT>0||S.G.switchT>0||S.G.sprinting) S.G.zoom=0;
+  S.G.cycleT=Math.max(0,S.G.cycleT-dt);
+  var held=WEAPONS[S.G.weapon];
+  if (!(held.scope||S.G.scopes[held.id])||S.G.reloadT>0||S.G.switchT>0||S.G.sprinting) S.G.zoom=0;
   var wantAds=S.G.zoom>0&&S.G.boltT<=0;
   S.G.ads=clamp(S.G.ads+(wantAds?dt*11:-dt*11),0,1);
   var w=WEAPONS[S.G.weapon];
-  var targetFov=lerp(S.baseFov+(S.G.sprinting&&!REDUCED?6:0),S.G.zoom===2?7.5:w.adsFov,S.G.ads*S.G.ads*(3-2*S.G.ads));
+  var targetFov=lerp(S.baseFov+(S.G.sprinting&&!REDUCED?6:0),w.scope?(S.G.zoom===2?7.5:w.adsFov):40,S.G.ads*S.G.ads*(3-2*S.G.ads));
   if (Math.abs(camera.fov-targetFov)>0.05){
     camera.fov=targetFov; camera.updateProjectionMatrix();
   }
-  var scoped=w.scope&&S.G.ads>0.82;
+  var scoped=(w.scope||S.G.scopes[w.id])&&S.G.ads>0.82;
+  $("scope").classList.toggle("optic",!w.scope);
   $("scope").style.display=scoped?"block":"none";
   $("cross").style.visibility=scoped?"hidden":"visible";
   viewmodel.visible=!scoped;

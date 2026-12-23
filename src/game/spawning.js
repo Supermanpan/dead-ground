@@ -5,6 +5,7 @@ import { sfx } from "../audio/gunSounds.js";
 import { groundHeightAt, zoneOf } from "../world/zones.js";
 import { buildZombieMesh } from "../entities/zombies.js";
 import { WEAPONS } from "./state.js";
+import { aliveCap, batchSize, waveSize } from "./waves";
 import { waveBonus } from "./economy";
 import { addCoins, bankCoins } from "./coins.js";
 import { isTouch } from "../input/input.js";
@@ -16,11 +17,11 @@ import { netOnNewWave } from "../net/session.js";
 
 export var SPAWN_POINTS, spI;
 
+export function squadScale(){
+  return NET.mode==="host"?1+0.5*(netPlayerCount()-1):1;
+}
 export function hordeCap(){
-  var w=S.G?S.G.wave:1;
-  var base=Math.min(isTouch?52:100, 28+w*7);
-  if (NET.mode==="host") base=Math.round(base*(1+0.55*(netPlayerCount()-1)));
-  return Math.min(150,base);
+  return Math.min(150,aliveCap(S.G?S.G.wave:1,squadScale(),isTouch?52:100));
 }
 export function farGates(n){
   var pz=zoneOf(S.player.pos.x,S.player.pos.z,S.player.pos.y);
@@ -61,14 +62,16 @@ export function spawnZombie(forceType,gate){
   if (!forceType){
     var roll=Math.random(), acc=0;
     var table=[
-      ["runner",  w>=2?Math.min(0.34,0.14+w*0.02):0],
-      ["spitter", w>=3?Math.min(0.075,0.03+w*0.005):0],
-      ["exploder",w>=4?Math.min(0.065,0.025+w*0.004):0],
-      ["leaper",  w>=5?Math.min(0.06,0.02+w*0.004):0],
-      ["screamer",w>=6?0.03:0],
-      ["armored", w>=7?Math.min(0.055,0.02+w*0.0035):0],
-      ["stalker", w>=8?Math.min(0.06,0.02+w*0.004):0],
-      ["brute",   w>=3?0.038:0]
+      ["runner",  w>=3?Math.min(0.3,0.08+w*0.02):0],
+      ["crawler", w>=2?Math.min(0.16,0.08+w*0.008):0],
+      ["screamer",w>=3?0.035:0],
+      ["spitter", w>=4?Math.min(0.075,0.02+w*0.005):0],
+      ["exploder",w>=5?Math.min(0.065,0.02+w*0.004):0],
+      ["leaper",  w>=6?Math.min(0.06,0.015+w*0.004):0],
+      ["bloater", w>=7?0.035:0],
+      ["armored", w>=8?Math.min(0.055,0.015+w*0.0035):0],
+      ["stalker", w>=9?Math.min(0.06,0.015+w*0.004):0],
+      ["brute",   w>=4?0.038:0]
     ];
     for (var ti=0;ti<table.length;ti++){
       acc+=table[ti][1];
@@ -88,7 +91,7 @@ export function spawnZombie(forceType,gate){
     burnStacks:0,burnT:0,burnDps:0,chillStacks:0,chillT:0,frozenT:0,
     acidStacks:0,acidT:0,acidDps:0,stunT:0,buffT:0,
     spitT:rand(1.2,2.6),fuseT:0,beepT:0,leapT:rand(1.5,3),leapState:"",
-    leapVx:0,leapVz:0,leapVy:0,screamT:rand(4,8),screamAnim:0,navPass:0,
+    leapVx:0,leapVz:0,leapVy:0,screamT:rand(2,4),screamAnim:0,navPass:0,
     dead:false,deathT:0,deathDir:1,groanT:rand(2,9),stuckT:0,sideSign:Math.random()<0.5?-1:1
   };
   var sp=Math.min(w,14);
@@ -101,6 +104,8 @@ export function spawnZombie(forceType,gate){
   if (type==="screamer"){ z.hp=z.maxhp=88*hpMul; z.speed=2.5+sp*0.04; z.dmg=10; z.xp=9; }
   if (type==="armored"){ z.hp=z.maxhp=310*hpMul; z.speed=1.55+sp*0.03; z.dmg=24; z.xp=11; z.radius=0.56; }
   if (type==="stalker"){ z.hp=z.maxhp=44*hpMul; z.speed=4.65+sp*0.06; z.dmg=13; z.xp=8; z.radius=0.36; }
+  if (type==="crawler"){ z.hp=z.maxhp=22*hpMul; z.speed=rand(2.4,3.0)+sp*0.05; z.dmg=6; z.xp=2; z.radius=0.3; }
+  if (type==="bloater"){ z.hp=z.maxhp=240*hpMul; z.speed=1.25+sp*0.03; z.dmg=22; z.xp=12; z.radius=0.66; }
   z.pos.y=groundHeightAt(z.pos.x,z.pos.z,z.pos.y+0.1);
   collideCircle(z.pos,z.radius,z.pos.y);
   m.group.position.copy(z.pos);
@@ -127,26 +132,28 @@ export function nextWave(first){
     if (NET.mode==="host") netRewardGuests({coins:bonus,bank:true});
     showKillPop("Wave bonus ● "+bonus+" · ammo resupplied");
   }
-  /* the wave arrives as a flood, not a trickle (scaled per squad size) */
-  var scaleN=NET.mode==="host"?1+0.5*(netPlayerCount()-1):1;
-  spawnCluster(Math.round((first?14:Math.min(10+S.G.wave*6,80))*scaleN), farGates(3));
+  /* a few to open with; the rest trickle in (updateZombies) */
+  S.G.waveSize=waveSize(S.G.wave,squadScale());
+  S.G.toSpawn=S.G.waveSize;
+  S.G.spawnT=first?2.5:1.5; S.G.clearT=0; S.G.surged=false;
+  var opening=Math.min(S.G.toSpawn,first?3:2+batchSize(S.G.wave));
+  spawnCluster(opening,farGates(3)); S.G.toSpawn-=opening;
   if (S.G.wave%5===0) spawnBoss();
   else if (S.G.wave>=2) startObjective();
-  var intro={3:"spitter",4:"exploder",5:"leaper",6:"screamer",7:"armored",8:"stalker"};
-  if (intro[S.G.wave]){
-    for (var si=0;si<3;si++) spawnZombie(intro[S.G.wave]);
-    showKillPop("New threat: "+intro[S.G.wave]+"s");
+  var intro={2:["crawler",3],3:["screamer",1],4:["spitter",2],5:["exploder",2],6:["leaper",2],
+    7:["bloater",1],8:["armored",2],9:["stalker",2]}[S.G.wave];
+  if (intro){
+    for (var si=0;si<intro[1];si++) spawnZombie(intro[0]);
+    S.G.toSpawn=Math.max(0,S.G.toSpawn-intro[1]);
+    showKillPop("New threat: "+(intro[0]==="crawler"?"baby crawlers":intro[0]+"s"));
   }
   updateHUD();
 }
 export function waveFlavor(w){
-  if (w===1) return "They are coming";
-  if (w===3) return "Spitters — acid at range";
-  if (w===4) return "Exploders — shoot them early";
-  if (w===5) return "Leapers — watch them crouch";
-  if (w===6) return "A screamer calls the horde";
-  if (w===7) return "Armored — flank or headshot";
-  if (w===8) return "Stalkers in the dark";
+  var intro={1:"They are coming",2:"Something small is crawling",3:"A screamer — cover your ears",
+    4:"Spitters — acid at range",5:"Exploders — shoot them early",6:"Leapers — watch them crouch",
+    7:"Bloaters — they are carrying young",8:"Armored — flank or headshot",9:"Stalkers in the dark"};
+  if (w%5!==0&&intro[w]) return intro[w];
   if (w%5===0) return "BOSS INCOMING";
   return choice(["The swarm is coming","They smell you","No mercy","Keep moving",
     "Check your corners","The ground shakes","More of them","Stand and deliver"]);

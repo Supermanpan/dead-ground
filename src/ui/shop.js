@@ -3,7 +3,7 @@ import { S } from "../core/state.js";
 import { $ } from "../core/utils";
 import { sfx } from "../audio/gunSounds.js";
 import { NADE_KINDS, NADE_NAMES, canCarry } from "../combat/nades";
-import { GUN_MAX_LEVEL, GUN_PRICES, NADE_DESC, NADE_PRICES, SHOP_ITEMS, gunUpgradePrice, priceOf } from "../game/economy";
+import { GUN_MAX_LEVEL, GUN_PRICES, NADE_DESC, NADE_PRICES, SCOPE_PRICE, SHOP_ITEMS, gunUpgradePrice, priceOf } from "../game/economy";
 import { WEAPONS } from "../game/state.js";
 import { UPGRADES, refillMags, unlockWeapon } from "../game/upgrades.js";
 import { checkEvolutions } from "../game/meta.js";
@@ -31,6 +31,11 @@ export function shopOffers(){
       desc:w.melee?"+25% damage.":"+25% damage, +20% magazine, 10% faster reload.",
       price:gunUpgradePrice(lv),sold:lv>=GUN_MAX_LEVEL,
       apply:function(){ G.stats["gun"+i]=lv+1; refillMags(); }});
+  });
+  WEAPONS.forEach(function(w,i){
+    if (!G.unlocked[i]||w.scope||w.melee) return;
+    out.push({id:"scope:"+w.id,cat:"Scopes",name:w.name+" scope",desc:"Right click to zoom. Tighter aim while zoomed.",
+      price:SCOPE_PRICE,sold:!!G.scopes[w.id],apply:function(){ G.scopes[w.id]=true; }});
   });
   NADE_KINDS.forEach(function(kind){
     out.push({id:"nade:"+kind,cat:"Grenades",name:NADE_NAMES[kind]+" · have "+G.nades[kind],desc:NADE_DESC[kind],
@@ -85,7 +90,7 @@ export function renderShop(){
       var b=document.createElement("button");
       b.type="button"; b.className="shopitem"; b.dataset.id=o.id;
       b.disabled=o.sold||!!o.useless||S.G.coins<o.price;
-      [["nm",o.name],["ds",o.desc],["pr",o.sold?"MAXED":(o.useless?"FULL HEALTH":"● "+o.price)]].forEach(function(p){
+      [["nm",o.name],["ds",o.desc],["pr",o.sold?(o.cat==="Scopes"?"FITTED":"MAXED"):(o.useless?"FULL HEALTH":"● "+o.price)]].forEach(function(p){
         var s=document.createElement("span"); s.className=p[0]; s.textContent=p[1]; b.appendChild(s);
       });
       b.addEventListener("click",function(){ buyShop(o.id); });

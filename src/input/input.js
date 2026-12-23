@@ -100,12 +100,15 @@ export function updateKeyLook(dt){
 /* Scoped turning slows with the field of view, as CS2's zoom sensitivity does. */
 function zoomSens(){
   if (!S.G||S.G.ads<0.5) return 1;
+  if (!WEAPONS[S.G.weapon].scope) return 40/74;
   return S.G.zoom===2?10/90:40/90;
 }
-/* Right click steps the AWP through its two zoom levels; other guns have no sights. */
+/* Right click steps the AWP through its two zoom levels, or raises a bought scope. */
 export function cycleZoom(){
-  if (!playActive()||!WEAPONS[S.G.weapon].scope||S.G.reloadT>0||S.G.switchT>0) return;
-  S.G.zoom=(S.G.zoom+1)%3;
+  if (!playActive()||S.G.reloadT>0||S.G.switchT>0) return;
+  var w=WEAPONS[S.G.weapon];
+  if (w.scope) S.G.zoom=(S.G.zoom+1)%3;
+  else if (S.G.scopes[w.id]) S.G.zoom=S.G.zoom?0:1;
 }
 export function togglePause(){
   if (!S.G||S.G.over||S.inMenu||S.leveling||S.shopOpen) return;

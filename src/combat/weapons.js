@@ -1,3 +1,4 @@
+import { spawnZombie } from "../game/spawning.js";
 import * as THREE from "three";
 import { S } from "../core/state.js";
 import { $, REDUCED, clamp, lerp, rand } from "../core/utils";
@@ -29,7 +30,7 @@ export var _origin, _shootDir, _hitPoint, _muzzleWorld;
 export function switchWeapon(i){
   if (!S.G||i===S.G.weapon||S.G.switchT>0||S.G.over||!S.G.unlocked[i]) return;
   S.G.prevWeapon=S.G.weapon; S.G.weapon=i;
-  S.G.switchT=0.34; S.G.reloadT=0; S.G.ads=0; S.G.zoom=0; S.G.boltT=0;
+  S.G.switchT=0.34; S.G.reloadT=0; S.G.ads=0; S.G.zoom=0; S.G.boltT=0; S.G.cycleT=0;
   S.G.recoilIdx=0;
   sfx.swap(); updateWeaponUI();
 }
@@ -55,7 +56,7 @@ export function currentSpread(){
   var still=w.spread;
   /* Aiming tightens standing accuracy only; it never hides movement error. */
   if (w.id==="sniper") still=lerp(w.hipSpread,w.spread,S.G.ads);
-  else still*=lerp(1,0.6,S.G.ads);
+  else still*=lerp(1,S.G.scopes[w.id]?0.35:0.6,S.G.ads);
   if (keys["control"]||keys["c"]) still*=0.7;
   var spread=still+movementSpread(w.moveSpread,speed,fullSpeed(),S.G.sprinting)+S.G.spreadBloom;
   if (!S.player.grounded) spread+=w.airSpread;
@@ -98,6 +99,8 @@ export function tryFire(dt){
     if (!w.melee) S.G.ammo[S.G.weapon]--;
     S.G.shots++;
     fireWeapon(w);
+    /* work the pump or the bolt */
+    if (w.id==="shotgun"||w.id==="sniper") S.G.cycleT=S.G.cycleDur=w.id==="sniper"?1.15:Math.min(0.4,1/rate);
     if (w.id==="sniper") S.G.boltT=1.15;   /* unscope to work the bolt, then scope back */
     if (S.G.ammo[S.G.weapon]===0&&S.G.reserve[S.G.weapon]>0) setTimeout(startReload,180);
     updateWeaponUI();
@@ -186,9 +189,10 @@ export function shootRay(origin,dir,w){
     if (z.dead) return;
     var s=z.mesh.scale;
     var fx=Math.sin(z.mesh.group.rotation.y), fz=Math.cos(z.mesh.group.rotation.y);
-    var headC={x:z.pos.x+fx*0.17*s,y:z.pos.y+1.7*s,z:z.pos.z+fz*0.17*s};
-    var ht=raySphere(origin,dir,headC,0.2*s);
-    var bt=raySegment(origin,dir,z.pos.x,z.pos.z,z.pos.y+0.15,z.pos.y+1.56*s,0.36*s*((z.type==="brute"||z.type==="armored")?1.3:1));
+    var low=z.type==="crawler";          /* on all fours: head forward and low */
+    var headC={x:z.pos.x+fx*(low?0.72:0.17)*s,y:z.pos.y+(low?0.66:1.7)*s,z:z.pos.z+fz*(low?0.72:0.17)*s};
+    var ht=raySphere(origin,dir,headC,(low?0.3:0.2)*s);
+    var bt=raySegment(origin,dir,z.pos.x,z.pos.z,z.pos.y+(low?0.05:0.15),z.pos.y+(low?0.7:1.56)*s,(low?0.6:0.36)*s*((z.type==="brute"||z.type==="armored"||z.type==="bloater")?1.3:1));
     if (ht>0&&(bt<0||ht<bt+0.15)) hits.push({z:z,t:ht,head:true});
     else if (bt>0) hits.push({z:z,t:bt,head:false});
   });
@@ -493,11 +497,11 @@ export function killZombie(z,opts){
     if (NET.mode==="host") netRewardGuests({cores:1});
   }
   if (z.boss) onBossKilled(z);
-  else if (["brute","screamer","armored","stalker","spitter","leaper","exploder"].indexOf(z.type)>=0)
+  else if (["brute","screamer","armored","stalker","spitter","leaper","exploder","bloater"].indexOf(z.type)>=0)
     feedItem((NET.mode!=="solo"?ownerName+" ▸ ":"")+z.type+" down");
   if (S.G.objective&&S.G.objective.kind==="nest"&&z.nestTarget) onNestZombieKilled(z);
   showKillPop({brute:"Brute down",screamer:"Screamer silenced",armored:"Armored down",
-    stalker:"Stalker down",spitter:"Spitter down",leaper:"Leaper down"}[z.type]||"");
+    stalker:"Stalker down",spitter:"Spitter down",leaper:"Leaper down",bloater:"Bloater burst"}[z.type]||"");
   spawnParticles(bloodPS,z.pos.x,z.pos.y+1.1,z.pos.z,z.type==="brute"?44:24,0x6e120c,3.4,0.8,8);
   addDecal(z.pos.x,z.pos.z,z.type==="brute"?1.9:1.25,z.pos.y);
   z.mesh.hpBg.visible=false; z.mesh.hpFg.visible=false;
@@ -526,6 +530,13 @@ export function killZombie(z,opts){
     else S.player.hp=Math.min(S.player.maxhp,S.player.hp+st.lifesteal);
   }
   if (z.type==="screamer") sfx.scream();
+  if (z.type==="bloater"){                     /* the belly splits and babies crawl out */
+    spawnParticles(bloodPS,z.pos.x,z.pos.y+0.9,z.pos.z,60,0x7a8a1e,4.5,0.9,8);
+    for (var bi=0;bi<3;bi++){
+      var baby=spawnZombie("crawler",[z.pos.x,z.pos.z,z.pos.y]);
+      baby.pos.set(z.pos.x+Math.cos(bi*2.09)*0.7,z.pos.y,z.pos.z+Math.sin(bi*2.09)*0.7);
+    }
+  }
   if (z.type==="exploder"&&(z.fuseT>0||(opts&&opts.chain)))
     pendingBooms.push({z:z,t:0.14,ownerId:ownerId});
   if (st.adrenaline>0){

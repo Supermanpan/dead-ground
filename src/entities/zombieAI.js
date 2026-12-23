@@ -12,7 +12,8 @@ import { collideCircle } from "../game/collision.js";
 import { barricadeNear, damageBarricade } from "../world/barricades.js";
 import { damageZombie, explodeZombie, killZombie, updateZombieHpBar } from "../combat/weapons.js";
 import { decoys, spitProjectile } from "./companions.js";
-import { farGates, hordeCap, nextWave, spawnCluster } from "../game/spawning.js";
+import { BREATHER, batchSize, spawnInterval, waveTimeLimit } from "../game/waves";
+import { farGates, hordeCap, nextWave, spawnCluster, squadScale } from "../game/spawning.js";
 import { showKillPop, spawnDmgNumber } from "../ui/hud.js";
 import { announce, feedItem } from "../game/meta.js";
 import { NET, netAllPlayerPositions, netBlizzardSlow, netHurtPlayerById, netPlayerCount, netZombieTarget } from "../net/common.js";
@@ -23,26 +24,26 @@ export function updateZombies(dt){
   var st=S.G.stats;
   /* spawning */
   S.G.waveT+=dt;
-  if (S.G.waveT>42) nextWave();
-  S.G.spawnT-=dt;
   var alive=S.G.zombies.filter(function(z){ return !z.dead; }).length;
-  var pScale=NET.mode==="host"?1+0.5*(netPlayerCount()-1):1;
-  var interval=Math.max(0.1,(1.0-S.G.wave*0.085)/pScale);
-  if (S.G.spawnT<=0&&alive<hordeCap()){
-    S.G.spawnT=interval;
-    var batch=Math.round(Math.min(2+Math.floor(S.G.wave*0.7),14)*pScale);
-    spawnCluster(batch,farGates(2));
+  /* next wave: shortly after this one is cleared, or when it has dragged on */
+  S.G.clearT=(S.G.toSpawn<=0&&alive<=1)?S.G.clearT+dt:0;
+  if (S.G.clearT>BREATHER||S.G.waveT>waveTimeLimit(S.G.wave)) nextWave();
+  S.G.spawnT-=dt;
+  var progress=1-S.G.toSpawn/S.G.waveSize;
+  if (S.G.spawnT<=0&&S.G.toSpawn>0&&alive<hordeCap()){
+    S.G.spawnT=spawnInterval(S.G.wave,progress,squadScale());
+    var batch=Math.min(S.G.toSpawn,batchSize(S.G.wave));
+    spawnCluster(batch,farGates(2)); S.G.toSpawn-=batch;
   }
-  /* periodic horde surge: a wall of them pours in from two gates */
-  S.G.surgeT=(S.G.surgeT===undefined?17:S.G.surgeT)-dt;
-  if (S.G.surgeT<=0){
-    S.G.surgeT=rand(15,21);
-    if (alive<hordeCap()+16){
+  /* from wave 4, one surge halfway through: a chunk of the wave all at once */
+  if (!S.G.surged&&S.G.wave>=4&&progress>0.5){
+    S.G.surged=true;
+    var rush=Math.min(S.G.toSpawn,Math.round(S.G.waveSize*0.25));
+    if (rush>0){
       announce("HORDE SURGE","They pour in from the gates");
       feedItem("Horde surge");
       sfx.groan(0.14); setTimeout(function(){ sfx.groan(0.12); },260);
-      setTimeout(function(){ sfx.groan(0.1); },520);
-      spawnCluster(Math.round(Math.min(8+S.G.wave*4,48)*pScale),farGates(2));
+      spawnCluster(rush,farGates(2)); S.G.toSpawn-=rush;
     }
   }
   /* groans */
@@ -267,18 +268,17 @@ export function updateZombies(dt){
         var nearby=S.G.zombies.filter(function(o){
           return !o.dead&&o!==z&&Math.hypot(o.pos.x-z.pos.x,o.pos.z-z.pos.z)<17;
         });
-        if (nearby.length>=2&&pDist<42){
-          z.screamAnim=1.1; z.attackAnim=0.42;
-          sfx.scream();
+        if (pDist<30){
+          z.screamAnim=1.6; z.attackAnim=0.42;   /* the sound and screen shake follow screamAnim */
           nearby.forEach(function(o){ o.buffT=4.5; });
           spawnParticles(sparkPS,z.pos.x,z.pos.y+1.7,z.pos.z,36,0xffffff,4.5,0.6,0);
           spawnDmgNumber(new THREE.Vector3(z.pos.x,z.pos.y+2.2,z.pos.z),"SCREAM!",{crit:true});
           var aliveNow=S.G.zombies.filter(function(o){ return !o.dead; }).length;
-          if (aliveNow<hordeCap()+8){
+          if (aliveNow<hordeCap()+4){
             showKillPop("The screamer calls more of them");
-            spawnCluster(Math.min(4+Math.floor(S.G.wave/2),9),farGates(1));
+            spawnCluster(Math.min(2+Math.floor(S.G.wave/3),7),farGates(1));
           }
-        }
+        } else z.screamT=1;
       }
     }
     var wobble=z.type==="runner"||z.type==="stalker"?0.05:0.16;

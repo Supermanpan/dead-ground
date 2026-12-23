@@ -257,7 +257,7 @@ export function initNetCommon() {
 NET_COLORS = ["#ffb04e","#57d7ff","#9be33d","#ff7ad9"];
 NET_SPAWNS = [[0,16],[-3.5,18.5],[3.5,18.5],[0,21]];
 NET_ZTYPES = ["walker","runner","brute","spitter","exploder","leaper",
-  "screamer","armored","stalker"];
+  "screamer","armored","stalker","crawler","bloater"];
 NET_VERSION = 1;
 NET = {
   mode:"solo", peer:null, code:"", myId:"p0", myName:"", mySlot:0,

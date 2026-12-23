@@ -30,6 +30,8 @@ export const NADE_DESC: Record<string, string> = {
   decoy: 'Fake gunfire that draws zombies to it.',
 };
 
+export const SCOPE_PRICE = 120;
+
 export interface ShopItem {
   id: string;
   cat: 'Barricades' | 'Turrets' | 'Health' | 'Buffs';
