@@ -7,9 +7,10 @@ import { escapeHtml } from "../input/input.js";
 import { buildMetaUI, feedItem } from "../game/meta.js";
 import { NET, netMaxPlayers, NET_SPAWNS, NET_VERSION, netBroadcast, netBroadcastRoster, netClearGuestCompanions, netLocalRecord, netPlayerCount, netSend, netSendStats, netSendTo, netSyncGuestCompanions, netSyncLocalRecord, netZombieTarget } from "./common.js";
 import { netCheckTeamWipe, netEnsureAvatars, netRespawnSelf, netUpdateSquadHUD } from "./players.js";
+import { hasOwnRelay, hasRelayCandidate, joinReport } from "./diagnostics";
 import { netClearGuestWorld } from "./sync.js";
 import { netCopyWithFeedback, netFlashManual, netOpenManual, netPeerId, netReadName, netRenderLobby, netRequireName, netRoomCode, netShowView, netStatus } from "./lobby.js";
-import { NET_MQTT_BROKERS, NET_SERVICE_COUNT, netCleanupPeer, netMakeRtcConn, netMqttClient, netMqttTopic, netNewPeerConnection, netPackCode, netPeerOptions, netRenderTransports, netSetConnectButtons, netTimer, netTransportSet, netTransportsSettled, netTransportsUp, netUnpackCode, netWaitIce } from "./signaling.js";
+import { NET_MQTT_BROKERS, NET_SERVICE_COUNT, netCleanupPeer, netMakeRtcConn, netMqttClient, NET_TURN, netMqttTopic, netNewPeerConnection, netPackCode, netPeerOptions, netRenderTransports, netSetConnectButtons, netTimer, netTransportSet, netTransportsSettled, netTransportsUp, netUnpackCode, netWaitIce } from "./signaling.js";
 import { netGuestHandleMessage, netHostHandleMessage } from "./messages.js";
 import { menuZombies, spawnMenuZombies, startGame } from "../game/flow.js";
 
@@ -337,12 +338,28 @@ export function netJoinGame(codeOverride,isRetry){
     "This can take up to 30 seconds on some networks — hang tight.");
   netGuestPeerAttempt(NET.attempt,code);
 }
+/* PeerJS and the backup brokers can both be connecting at once. The first
+   data channel to open wins; the other is dropped before it says hello. */
+function netClaimRoute(attempt,conn,via){
+  if (attempt!==NET.attempt||NET.helloSent) return false;
+  NET.helloSent=true; NET.hostConn=conn; NET.via=via;
+  conn.send({t:"hello",name:NET.myName,version:NET_VERSION});
+  return true;
+}
 export function netGuestPeerAttempt(attempt,code){
-  function fallback(reason){
-    if (attempt!==NET.attempt||NET.mode!=="guest"||NET.welcomed) return;
-    netTransportSet("peerjs","PeerJS cloud (port 443)","failed",reason);
+  var backupStarted=false;
+  function startBackup(){
+    if (backupStarted||attempt!==NET.attempt||NET.mode!=="guest"||
+        NET.welcomed||NET.helloSent) return;
+    backupStarted=true;
     netConnectingStatus("<b>Still connecting…</b> trying another way in.");
     netGuestMqttAttempt(attempt,code);
+  }
+  function fallback(reason){
+    if (attempt!==NET.attempt||NET.mode!=="guest"||NET.welcomed) return;
+    NET.peerPending=false;
+    netTransportSet("peerjs","PeerJS cloud (port 443)","failed",reason);
+    startBackup();
   }
   if (typeof Peer==="undefined"||NET.transportBlock.peerjs){
     fallback(typeof Peer==="undefined"?"library didn't load":"blocked (test)");
@@ -355,14 +372,14 @@ export function netGuestPeerAttempt(attempt,code){
   var peer;
   try{ peer=new Peer(netPeerOptions()); }
   catch(e){ fallback(String(e&&e.message||e)); return; }
-  NET.peer=peer;
+  NET.peer=peer; NET.peerPending=true;
   var settled=false;
   var timer=netTimer(function(){
     if (settled) return;
-    settled=true;
-    try{ peer.destroy(); }catch(e){}
-    if (NET.peer===peer) NET.peer=null;
-    fallback("timed out after 12s");
+    /* slow, not necessarily dead: leave it running next to the backup */
+    netTransportSet("peerjs","PeerJS cloud (port 443)","trying",
+      "slow — still trying while the backup runs");
+    startBackup();
   },12000);
   peer.on("open",function(){
     if (attempt!==NET.attempt) return;
@@ -373,20 +390,19 @@ export function netGuestPeerAttempt(attempt,code){
         String(e&&e.message||e)); }
       return;
     }
-    NET.hostConn=conn;
     conn.on("open",function(){
-      if (attempt!==NET.attempt) return;
+      if (!netClaimRoute(attempt,conn,"PeerJS cloud")){ conn.close(); return; }
       settled=true; clearTimeout(timer);
-      NET.via="PeerJS cloud";
       netTransportSet("peerjs","PeerJS cloud (port 443)","up","");
-      conn.send({t:"hello",name:NET.myName,version:NET_VERSION});
     });
     conn.on("data",function(msg){ netGuestHandleMessage(msg); });
     conn.on("close",function(){
-      if (NET.welcomed) netGuestHostGone("Your friend closed the game.");
+      if (NET.welcomed&&NET.hostConn===conn) netGuestHostGone("Your friend closed the game.");
     });
     conn.on("error",function(){
-      if (NET.welcomed) netGuestHostGone("The connection to your friend dropped.");
+      if (NET.welcomed){
+        if (NET.hostConn===conn) netGuestHostGone("The connection to your friend dropped.");
+      }
       else if (!settled){
         settled=true; clearTimeout(timer);
         fallback("peer connection failed (NAT/firewall)");
@@ -400,7 +416,6 @@ export function netGuestPeerAttempt(attempt,code){
     var type=err&&err.type?err.type:"";
     try{ peer.destroy(); }catch(e){}
     if (NET.peer===peer) NET.peer=null;
-    if (NET.hostConn&&!NET.hostConn.open) NET.hostConn=null;
     fallback(type==="peer-unavailable"
       ? "no host registered there (host may be on a backup service)"
       : type?("error: "+type):"connection failed");
@@ -419,17 +434,14 @@ export function netGuestMqttAttempt(attempt,code){
   var conn=netMakeRtcConn(pc,"mqtt");
   var dc=pc.createDataChannel("deadground",{ordered:true});
   conn._attachDc(dc);
-  NET.hostConn=conn;
-  var offerSdp=null, answerApplied=false, presenceSeen=false;
+  var offerSdp=null, answerSdp="", answerApplied=false, presenceSeen=false;
   var brokersUp=0, brokersDown=0, finished=false;
   conn.on("open",function(){
-    if (attempt!==NET.attempt||NET.welcomed) return;
-    NET.via="backup broker";
-    conn.send({t:"hello",name:NET.myName,version:NET_VERSION});
+    if (NET.welcomed||!netClaimRoute(attempt,conn,"backup broker")) conn.close();
   });
   conn.on("data",function(msg){ netGuestHandleMessage(msg); });
   conn.on("close",function(){
-    if (NET.welcomed) netGuestHostGone("Your friend closed the game.");
+    if (NET.welcomed&&NET.hostConn===conn) netGuestHostGone("Your friend closed the game.");
   });
   conn.on("error",function(){});
   function failAll(reason,retryable){
@@ -447,9 +459,17 @@ export function netGuestMqttAttempt(attempt,code){
       return;
     }
     netSetConnectButtons(false);
-    NET.connecting=false;
+    NET.connecting=false; NET.peerPending=false;
+    if (NET.peer){ try{ NET.peer.destroy(); }catch(e){} NET.peer=null; }
+    var report=joinReport({
+      hostSeen:presenceSeen, hostReplied:answerApplied,
+      myRelay:hasRelayCandidate(offerSdp&&offerSdp.sdp),
+      hostRelay:hasRelayCandidate(answerSdp),
+      ownRelay:hasOwnRelay(NET_TURN)
+    });
     netStatus('<span class="err"><b>Couldn\'t join your friend\'s game.</b> '+
       escapeHtml(reason)+"</span><br>"+
+      "<small>"+report.map(escapeHtml).join("<br>")+"</small><br>"+
       "<b>Next step:</b> ask your friend for a <b>backup code</b> "+
       "(on their screen: “Friends can't join? Use backup codes” → "+
       "“I'm hosting”), then paste it below. Also double-check the code "+
@@ -483,7 +503,7 @@ export function netGuestMqttAttempt(attempt,code){
             if (attempt!==NET.attempt||NET.welcomed) return;
             if (!wasUp) brokersDown++;
             netTransportSet(broker.id,broker.label,"failed",reason);
-            if (brokersUp===0&&
+            if (brokersUp===0&&!NET.peerPending&&
                 brokersDown>=NET_MQTT_BROKERS.length)
               failAll("Your network seems to be blocking the connection.");
           },
@@ -506,7 +526,7 @@ export function netGuestMqttAttempt(attempt,code){
             }
             if (msg.kind==="answer"&&msg.sdp&&!answerApplied){
               answerApplied=true;
-              NET.via=broker.label;
+              answerSdp=msg.sdp.sdp;
               netConnectingStatus("<b>Almost there</b> — finishing the connection…");
               pc.setRemoteDescription(new RTCSessionDescription(msg.sdp))
                 .catch(function(){

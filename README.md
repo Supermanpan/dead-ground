@@ -67,3 +67,7 @@ Pick Free For All on the menu for a deathmatch on Dustbowl, a desert map. Up to 
 ## Co-op
 
 Under Play on the menu, host a game, copy the invite link, send it to friends. They click, enter a name, and join — up to 4 players. Co-op is peer-to-peer (host browser runs the world) with relay fallbacks and manual backup codes if a network blocks the easy join.
+
+## Relay server
+
+Some networks block direct connections, and the game then needs a relay (TURN) server. By default it uses a shared public login. To use your own, set `VITE_TURN_USERNAME` and `VITE_TURN_CREDENTIAL` in Vercel (Preview and Production) and redeploy. `VITE_TURN_URLS` is only needed if your provider is not Metered. These values end up in the page, so use a login made for this game.

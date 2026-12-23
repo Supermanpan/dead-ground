@@ -270,7 +270,7 @@ NET = {
   reviveIntent:null, reviveProgress:{}, avatars:{}, puppets:{},
   compProxies:{}, pickupProxies:{}, poolProxies:[], projProxies:[],
   grenadeProxies:[], decoyProxies:{}, strikeProxies:[], markers:[],
-  connecting:false, connectTimer:null, lastShotAt:{}, staticT:{},
+  connecting:false, connectTimer:null, helloSent:false, peerPending:false, lastShotAt:{}, staticT:{},
   decoyCd:{}, orbitalCd:{}, calloutCd:0, groanT:2, teamKills:0,
   snapObjectiveKey:"", welcomed:false,
   /* signaling transports */

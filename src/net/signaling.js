@@ -2,6 +2,13 @@ import { $ } from "../core/utils";
 import { escapeHtml } from "../input/input.js";
 import { NET } from "./common.js";
 import { netRenderInvites } from "./session.js";
+import { buildIceServers } from "./diagnostics";
+
+export var NET_TURN={
+  username:import.meta.env.VITE_TURN_USERNAME,
+  credential:import.meta.env.VITE_TURN_CREDENTIAL,
+  urls:import.meta.env.VITE_TURN_URLS
+};
 
 export var NET_ICE_SERVERS, NET_MQTT_BROKERS, NET_SERVICE_COUNT;
 
@@ -416,6 +423,7 @@ export function netCleanupPeer(){
   NET.transports={};
   NET.peerOpened=false;
   NET.connecting=false; NET.welcomed=false;
+  NET.helloSent=false; NET.peerPending=false;
   netRenderTransports();
   netRenderInvites();
 }
@@ -432,6 +440,15 @@ export function netGuestAttemptDone(via){
   NET.via=via||NET.via;
   netClearTimers();
   netCloseGuestSignaling();
+  /* drop whichever route lost the race */
+  var won=NET.hostConn;
+  if (won&&won._label&&NET.peer){ try{ NET.peer.destroy(); }catch(e){} NET.peer=null; }
+  NET.pendingPcs=NET.pendingPcs.filter(function(pc){
+    if (won&&won._pc===pc) return true;
+    try{ pc.close(); }catch(e){}
+    return false;
+  });
+  NET.peerPending=false;
   NET.connecting=false;
   netSetConnectButtons(false);
 }
@@ -452,21 +469,7 @@ export function initNetSignaling() {
    least one path looks like ordinary web traffic. The same list is
    passed to PeerJS connections (netPeerOptions) and to every manual /
    backup RTCPeerConnection (netNewPeerConnection). */
-NET_ICE_SERVERS = [
-  {urls:["stun:stun.l.google.com:19302","stun:stun1.l.google.com:19302",
-         "stun:stun.cloudflare.com:3478","stun:openrelay.metered.ca:80"]},
-  {urls:["turn:openrelay.metered.ca:80",
-         "turn:openrelay.metered.ca:443",
-         "turn:openrelay.metered.ca:80?transport=tcp",
-         "turn:openrelay.metered.ca:443?transport=tcp",
-         "turns:openrelay.metered.ca:443?transport=tcp"],
-   username:"openrelayproject",credential:"openrelayproject"},
-  {urls:["turn:eu-0.turn.peerjs.com:3478",
-         "turn:us-0.turn.peerjs.com:3478",
-         "turn:eu-0.turn.peerjs.com:3478?transport=tcp",
-         "turn:us-0.turn.peerjs.com:3478?transport=tcp"],
-   username:"peerjs",credential:"peerjsp"}
-];
+NET_ICE_SERVERS = buildIceServers(NET_TURN);
 /* Signaling services, most firewall-friendly first: PeerJS cloud is
    wss on 443, then MQTT brokers on 443, then the odd-port brokers
    (8084/8884) that strict firewalls often block. Host listens on all
