@@ -2,20 +2,33 @@
 import * as dust from './dustLayout';
 import * as inferno from './infernoLayout';
 import * as sandgate from './sandgateLayout';
+import * as duneside from './dunesideLayout';
 
-export type MapId = 'classic' | 'sandgate';
+export type MapId = 'classic' | 'sandgate' | 'duneside';
 
-export const mapId = (id: unknown): MapId => (id === 'sandgate' ? 'sandgate' : 'classic');
+/** The maps that both match modes offer besides their original one. */
+const EXTRA = { sandgate, duneside } as const;
+const NAMES = { sandgate: 'Sandgate', duneside: 'Duneside' } as const;
+
+export const mapId = (id: unknown): MapId => (id === 'sandgate' || id === 'duneside' ? id : 'classic');
 
 export function mapName(mode: string, id: unknown): string {
-  if (mapId(id) === 'sandgate') return 'Sandgate';
+  const map = mapId(id);
+  if (map !== 'classic') return NAMES[map];
   return mode === 'defuse' ? 'Cinder Village' : 'Dustbowl';
 }
 
-export const defuseLayout = (id: unknown) =>
-  mapId(id) === 'sandgate' ? sandgate : { ...inferno, YAW: { t: -Math.PI / 2, ct: Math.PI / 2 } };
+export function defuseLayout(id: unknown) {
+  const map = mapId(id);
+  return map === 'classic' ? { ...inferno, YAW: { t: -Math.PI / 2, ct: Math.PI / 2 } } : EXTRA[map];
+}
 
-export const ffaSpawns = (id: unknown) => (mapId(id) === 'sandgate' ? sandgate.FFA_SPAWNS : dust.SPAWNS);
+export function ffaSpawns(id: unknown) {
+  const map = mapId(id);
+  return map === 'classic' ? dust.SPAWNS : EXTRA[map].FFA_SPAWNS;
+}
 
-export const layoutFor = (mode: string, id: unknown) =>
-  mapId(id) === 'sandgate' ? sandgate : mode === 'defuse' ? inferno : dust;
+export function layoutFor(mode: string, id: unknown) {
+  const map = mapId(id);
+  return map !== 'classic' ? EXTRA[map] : mode === 'defuse' ? inferno : dust;
+}

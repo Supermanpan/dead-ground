@@ -6,7 +6,7 @@ import { amb, hemi, moon, obstacles, renderer, scene } from "../render/renderer.
 import { PLATFORMS, RAMPS } from "../world/zones.js";
 import { ashPS } from "../render/particles.js";
 import { buildDust } from "./dustMap.js";
-import { buildInferno, buildSandgate } from "./infernoMap.js";
+import { buildDuneside, buildInferno, buildSandgate } from "./infernoMap.js";
 import { mapId } from "./layouts";
 
 var city=null, current=null;
@@ -18,6 +18,9 @@ var MAPS={
 var SAND={build:buildSandgate,sky:0x8fbce8,fog:0xdcc9a0,density:0.003,ground:0xa8895a,sun:0xfff2d4};
 MAPS["ffa:sandgate"]=SAND;
 MAPS["defuse:sandgate"]=Object.assign({},SAND);
+var DUNE=Object.assign({},SAND,{build:buildDuneside});
+MAPS["ffa:duneside"]=DUNE;
+MAPS["defuse:duneside"]=Object.assign({},DUNE);
 
 function fill(list,items){ list.length=0; items.forEach(function(i){ list.push(i); }); }
 
@@ -34,7 +37,8 @@ function restoreCity(){
   city=null; current=null;
 }
 export function setArena(mode){
-  var map=MAPS[mapId(S.mapId)==="sandgate"?mode+":sandgate":mode]||null;
+  var id=mapId(S.mapId);
+  var map=(id==="classic"?MAPS[mode]:MAPS[mode+":"+id])||null;
   if (map===current) return;
   if (current) restoreCity();
   if (!map) return;

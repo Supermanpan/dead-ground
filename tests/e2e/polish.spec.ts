@@ -91,3 +91,11 @@ for (const [mode, side] of [['ffa', 'Free For All'], ['defuse', 'Bomb Defusal']]
     await expect(page.locator('#maprow button[data-map="sandgate"]')).toHaveAttribute('aria-pressed', 'true');
   });
 }
+
+test('free for all can be played on Duneside', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('.mode[data-mode="ffa"]').click();
+  await page.locator('#maprow button[data-map="duneside"]').click();
+  await page.locator('#startbtn').click();
+  await expect.poll(async () => (await hooks(page)).locked, slow).toBe(true);
+});
