@@ -6,6 +6,7 @@ import { scene } from "../render/renderer.js";
 import * as inferno from "./infernoLayout";
 import * as sandgate from "./sandgateLayout";
 import * as duneside from "./dunesideLayout";
+import { retroSkin } from "./retroSkin.js";
 
 /* The town builder is shared; each map brings its floor plan and its dressing. */
 var VILLAGE={
@@ -20,7 +21,9 @@ var DESERT={
   arches:[[4,14,1,true],[18.5,12,2,true],[18,30,1,true],[13,16,2,false],[34,15,3,true],[12,8,5,false],[29.5,21,5,false]],
   lines:[[7,17,3],[34,17,3],[24,28,3]], tower:[14,2]
 };
-var DUNE=Object.assign({},DESERT,{ shutters:false, arches:[], lines:[], tower:[20,13] });
+/* arches sit over the mid doors and both pairs of long doors */
+var DUNE=Object.assign({},DESERT,{ retro:true, shutters:false, lines:[], tower:null,
+  arches:[[28.9,22.5,3,true],[43.7,34.7,4,true],[43.7,41.4,4,true]] });
 var built={};
 
 function speckle(g,w,h,base,dots,n){
@@ -95,7 +98,11 @@ function buildTown(key,L,theme){
   }
   function collide(x,z,w,d,h,y0){ obstacles.push({x:x,z:z,hw:w/2,hd:d/2,h:h,y0:y0||0}); }
 
-  var ground=add(new THREE.PlaneGeometry(SIZE*CELL,SIZE*CELL),cobble,0,0,0);
+  var skin=theme.retro?retroSkin(SIZE*CELL):null;
+  /* textured block for the retro skin */
+  function stone(w,h,d,mat,x,y,z,tile){ return add(skin.geo(w,h,d,tile===undefined?3.2:tile),mat,x,y,z); }
+
+  var ground=add(new THREE.PlaneGeometry(SIZE*CELL,SIZE*CELL),skin?skin.sand:cobble,0,0,0);
   ground.rotation.x=-Math.PI/2; ground.castShadow=false;
 
   /* buildings with tiled roofs */
@@ -103,8 +110,13 @@ function buildTown(key,L,theme){
     var w=r[2]*CELL, d=r[3]*CELL;
     var x=(r[0]-SIZE/2)*CELL+w/2, z=(r[1]-SIZE/2)*CELL+d/2;
     var h=5.2+((i*7)%5)*0.55;
-    add(boxGeo(w,h,d),plaster[i%plaster.length],x,h/2,z);
     collide(x,z,w,d,h);
+    if (skin){
+      stone(w,h,d,skin.walls[i%skin.walls.length],x,h/2,z);
+      add(skin.geo(w+0.3,0.3,d+0.3),skin.trim,x,h+0.12,z);
+      return;
+    }
+    add(boxGeo(w,h,d),plaster[i%plaster.length],x,h/2,z);
     box(w+0.45,0.22,d+0.45,theme.roof,x,h+0.11,z);
     if (w>2.5&&d>2.5) box(w*0.62,0.55,d*0.62,theme.roofTop,x,h+0.45,z);
     if (i%4===0) box(0.6,1.2,0.6,0x8a5a44,x+w*0.2,h+0.8,z-d*0.2);
@@ -201,11 +213,13 @@ function buildTown(key,L,theme){
   });
 
   /* bell tower behind the church lane */
-  var tx=cellX(theme.tower[0]), tz=cellZ(theme.tower[1]);
-  box(4,13,4,0xd2b283,tx,6.5,tz); box(4.6,0.4,4.6,0x9c4a32,tx,13.2,tz);
-  box(2.6,2,4.1,0x2a2420,tx,10.8,tz); box(4.1,2,2.6,0x2a2420,tx,10.8,tz);
-  cyl(0.5,0.8,0.9,0xb08a3a,tx,10.6,tz);
-  add(new THREE.ConeGeometry(3,3,4),flat(0x9c4a32),tx,14.9,tz).rotation.y=Math.PI/4;
+  if (theme.tower){
+    var tx=cellX(theme.tower[0]), tz=cellZ(theme.tower[1]);
+    box(4,13,4,0xd2b283,tx,6.5,tz); box(4.6,0.4,4.6,0x9c4a32,tx,13.2,tz);
+    box(2.6,2,4.1,0x2a2420,tx,10.8,tz); box(4.1,2,2.6,0x2a2420,tx,10.8,tz);
+    cyl(0.5,0.8,0.9,0xb08a3a,tx,10.6,tz);
+    add(new THREE.ConeGeometry(3,3,4),flat(0x9c4a32),tx,14.9,tz).rotation.y=Math.PI/4;
+  }
 
   /* bomb sites: painted outline and letters */
   ["A","B"].forEach(function(name){
@@ -232,14 +246,14 @@ function buildTown(key,L,theme){
     var raisedAt=function(x,z){ return L.RAISED.some(function(c){ var s=span(c); return x>s.x0&&x<s.x1&&z>s.z0&&z<s.z1; }); };
     L.RAISED.forEach(function(c){
       var s=span(c), w=s.x1-s.x0, d=s.z1-s.z0, x=s.x0+w/2, z=s.z0+d/2;
-      box(w,H,d,0xc4a574,x,H/2,z).castShadow=false;   /* flat tops striped with self-shadow */
+      (skin?stone(w,H,d,skin.low,x,H/2,z):box(w,H,d,0xc4a574,x,H/2,z)).castShadow=false;   /* flat tops striped with self-shadow */
       collide(x,z,w,d,H);
       platforms.push({x:x,z:z,hw:w/2,hd:d/2,y:H});
     });
     L.RAMPS.forEach(function(r){
       var s=span(r.cells), w=s.x1-s.x0, d=s.z1-s.z0, alongX=r.axis==="x";
       var run=alongX?w:d, len=Math.hypot(run,H), tilt=Math.atan2(r.to-r.from,run);
-      var m=add(new THREE.BoxGeometry(alongX?len:w,0.14,alongX?d:len),flat(theme.trim),s.x0+w/2,H/2-0.06,s.z0+d/2);
+      var m=add(new THREE.BoxGeometry(alongX?len:w,0.14,alongX?d:len),skin?skin.sand:flat(theme.trim),s.x0+w/2,H/2-0.06,s.z0+d/2);
       if (alongX) m.rotation.z=tilt; else m.rotation.x=-tilt;
       m.castShadow=false;
       ramps.push(alongX?{x0:s.x0,x1:s.x1,z:s.z0+d/2,hd:d/2,y0:r.from,y1:r.to}
@@ -249,15 +263,21 @@ function buildTown(key,L,theme){
       var x=L.at((t[0]+t[2])/2), z=L.at((t[1]+t[3])/2);
       var w=Math.max(0.3,(t[2]-t[0])*L.UNIT), d=Math.max(0.3,(t[3]-t[1])*L.UNIT);
       var door=t[4]===3;
-      box(w,t[4],d,door?0x6e4a28:0xb89668,x,t[4]/2,z);
+      if (skin) stone(w,t[4],d,door?skin.door:skin.low,x,t[4]/2,z,door?0:2.4);
+      else box(w,t[4],d,door?0x6e4a28:0xb89668,x,t[4]/2,z);
       collide(x,z,w,d,t[4]);
     });
     L.COVER.forEach(function(c,i){
       var x=L.at(c[0]+c[2]/2), z=L.at(c[1]+c[3]/2), w=c[2]*L.UNIT, d=c[3]*L.UNIT, h=c[4];
       var base=raisedAt(x,z)?H:0;
-      box(w,h,d,i%3?0x8a6238:0x74603f,x,base+h/2,z);
-      box(w+0.06,0.1,d+0.06,0x4f361d,x,base+h-0.05,z);
-      box(w+0.06,0.1,d+0.06,0x4f361d,x,base+0.05,z);
+      if (skin){
+        /* a long stretch of cover reads as a row of crates */
+        var alongX=w>=d, long=Math.max(w,d), count=Math.max(1,Math.round(long/Math.min(w,d))), each=long/count;
+        for (var k=0;k<count;k++){
+          var off=(k+0.5)*each-long/2;
+          stone(alongX?each-0.02:w,h,alongX?d:each-0.02,skin.crate,x+(alongX?off:0),base+h/2,z+(alongX?0:off),0);
+        }
+      } else box(w,h,d,i%3?0x8a6238:0x74603f,x,base+h/2,z);
       collide(x,z,w,d,base+h,base);
       if (h<=1.2) platforms.push({x:x,z:z,hw:w/2+0.1,hd:d/2+0.1,y:base+h});
     });
