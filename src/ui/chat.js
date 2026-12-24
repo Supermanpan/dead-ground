@@ -10,12 +10,13 @@ var teamOnly=false, lastFrom={};
 
 export function chatOpen(){ return !$("chatbox").classList.contains("hidden"); }
 export function openChat(team){
-  if (NET.mode==="solo"||!S.G||S.inMenu||S.leveling||S.shopOpen) return false;
+  if (!S.G||S.inMenu||S.leveling||S.shopOpen) return false;
   teamOnly=!!team&&isDefuse();
   clearKeys(); S.mouseDown=false; S.rmbHeld=false;
   $("chatto").textContent=teamOnly?"Team":"All";
   $("chatbox").classList.remove("hidden"); $("chatlog").classList.add("open");
-  $("chatin").value=""; $("chatin").focus();
+  $("chatin").value=""; $("chatin").placeholder=NET.mode==="solo"?"Playing solo — nobody else will see this":"";
+  $("chatin").focus();
   return true;
 }
 export function closeChat(){
@@ -29,6 +30,7 @@ function submit(){
   var text=clean($("chatin").value);
   closeChat();
   if (!text) return;
+  if (NET.mode==="solo"){ showChat(NET.myId,text,false); return; }
   if (NET.mode==="host") relayChat(NET.myId,text,teamOnly);
   else netSend({t:"chat",text:text,team:teamOnly});
 }

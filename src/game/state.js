@@ -34,8 +34,8 @@ export function freshStats(){
     decoyLv:0, orbitalLv:0, medCount:0,
     laser:0, akimbo:0, explosiveTips:0, elemMul:1, xpMul:1,
     evoPlasma:0, evoBlackIce:0, evoNapalmGas:0, evoNetwork:0,
-    gun0:0, gun1:0, gun2:0, gun3:0, gun4:0, gun5:0, gun6:0, gun7:0,
-    att0:0, att1:0, att2:0, att3:0, att4:0, att5:0, att6:0, att7:0
+    gun0:0, gun1:0, gun2:0, gun3:0, gun4:0, gun5:0, gun6:0, gun7:0, gun8:0, gun9:0,
+    att0:0, att1:0, att2:0, att3:0, att4:0, att5:0, att6:0, att7:0, att8:0, att9:0
   };
 }
 export function newGame(){
@@ -126,7 +126,14 @@ WEAPONS = [
    falloff:80, sfx:"launcher", scope:false, adsFov:74, grenade:true},
   {id:"katana", name:"KATANA", slot:"Katana", dmg:95, rate:2.4, auto:true, pellets:1,
    mag:Infinity, reserve:Infinity, reload:0, spread:0, moveSpread:0, airSpread:0, kick:0.02,
-   falloff:3, sfx:"katana", scope:false, adsFov:74, melee:true}
+   falloff:3, sfx:"katana", scope:false, adsFov:74, melee:true},
+  /* Bomb Defusal only: carried by everyone, never sold. "nade" is whichever grenade you have out. */
+  {id:"knife", name:"Knife", slot:"Knife", dmg:40, rate:2.2, auto:true, pellets:1,
+   mag:Infinity, reserve:Infinity, reload:0, spread:0, moveSpread:0, airSpread:0, kick:0.012,
+   falloff:3, sfx:"katana", scope:false, adsFov:74, melee:true, gear:true},
+  {id:"nade", name:"Grenade", slot:"Grenade", dmg:0, rate:1.4, auto:false, pellets:1,
+   mag:Infinity, reserve:Infinity, reload:0, spread:0, moveSpread:0, airSpread:0, kick:0,
+   falloff:3, sfx:"swap", scope:false, adsFov:74, melee:true, nade:true, gear:true}
 ];
 S.G = null;
 S.gameMode="zombies"; S.menuMode="zombies"; S.ffa=null;

@@ -28,7 +28,7 @@ export const jumpSpeed = (): number => MOVE.jumpForce * UNIT;
 
 /** How fast each weapon lets you run, out of 250. */
 const RUN_SPEED: Record<string, number> = {
-  rifle: 215, shotgun: 220, pistol: 240, smg: 235, sniper: 200, lmg: 195, launcher: 220, katana: 250,
+  rifle: 215, shotgun: 220, pistol: 240, smg: 235, sniper: 200, lmg: 195, launcher: 220, katana: 250, knife: 250, nade: 245,
 };
 
 export const runSpeed = (weaponId: string): number =>

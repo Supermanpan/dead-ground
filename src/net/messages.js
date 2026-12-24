@@ -204,7 +204,7 @@ export function netHostHandleMessage(conn,msg){
       }
       break;
     case "ffaHit": ffaHostMessage(pl.id,msg); break;
-    case "dfUse": case "dfBuy": case "dfTeam": dfHostMessage(pl.id,msg); break;
+    case "dfUse": case "dfBuy": case "dfSwap": case "dfTeam": dfHostMessage(pl.id,msg); break;
     case "interact": netHostHandleInteract(pl,msg); break;
     case "build": {
       if (!S.G||S.G.over||pl.downed||pl.dead) break;

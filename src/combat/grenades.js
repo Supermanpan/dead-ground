@@ -2,6 +2,7 @@
    effects and takes its own flash or burn. Only the host (or a solo player)
    changes zombies. */
 import { isPvp } from "../core/state.js";
+import { afterThrow } from "../modes/defuse.js";
 import { ffaBlast } from "../modes/ffa.js";
 import * as THREE from "three";
 import { S } from "../core/state.js";
@@ -37,14 +38,15 @@ export function cycleNade(){
   sfx.swap(); updateHUD();
 }
 export function throwNade(){
-  if (!playActive()||S.G.switchT>0||NET.downed||NET.dead) return false;
+  if (!playActive()||S.G.switchT>0||S.holdStill||NET.downed||NET.dead) return false;
   var G=S.G;
   if (!G.nades[G.nadeSel]) G.nadeSel=nextNade(G.nades,G.nadeSel);
   var kind=G.nadeSel;
-  if (!G.nades[kind]){ showKillPop("No grenades \u2014 buy more in the shop (B)"); return false; }
+  if (!G.nades[kind]){ showKillPop("No grenades left"); return false; }
   G.nades[kind]--;
   if (!G.nades[kind]) G.nadeSel=nextNade(G.nades,kind);
   G.reloadT=0; G.zoom=0; G.switchT=0.55;      /* the gun is away while you throw */
+  if (isPvp()) afterThrow();
   var dir=camera.getWorldDirection(new THREE.Vector3());
   var lob=S.G.crouching?0.5:1;                 /* crouch for a short underhand toss */
   var pos=[S.player.pos.x+dir.x*0.5,S.player.pos.y+S.player.eyeH-0.1+dir.y*0.5,S.player.pos.z+dir.z*0.5];

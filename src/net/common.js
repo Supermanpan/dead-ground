@@ -261,7 +261,7 @@ NET_COLORS = ["#ffb04e","#57d7ff","#9be33d","#ff7ad9","#c08bff","#ff6a5c","#ffe4
 NET_SPAWNS = [[0,16],[-3.5,18.5],[3.5,18.5],[0,21],[-6,16],[6,16],[-3.5,23],[3.5,23],[-6,21],[6,21]];
 NET_ZTYPES = ["walker","runner","brute","spitter","exploder","leaper",
   "screamer","armored","stalker","crawler","bloater"];
-NET_VERSION = ((1)+"-defuse");
+NET_VERSION = ((2)+"-defuse");
 NET = {
   mode:"solo", peer:null, code:"", myId:"p0", myName:"", mySlot:0,
   players:{}, conns:{}, hostConn:null, started:false, lobby:false,

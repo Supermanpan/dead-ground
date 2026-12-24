@@ -152,7 +152,7 @@ export function netUpdateAvatars(dt){
     av.gunG.visible=!down;
     if (av.weapon!==pl.weapon){
       av.weapon=pl.weapon;
-      var lens=[1,0.92,0.45,0.8,1.35,1.15,0.85,0.7];
+      var lens=[1,0.92,0.45,0.8,1.35,1.15,0.85,0.7,0.3,0.15];
       av.gunBody.scale.z=lens[pl.weapon]||1;
     }
     av.flash.material.opacity=Math.max(0,av.flash.material.opacity-dt*16);

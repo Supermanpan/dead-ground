@@ -25,6 +25,8 @@ const FEEL: Record<string, Feel> = {
   lmg: { hip: 0.055, ads: 0.0025, up: 0.011, side: 0.007, adsSpeed: 3 },
   launcher: { hip: 0.02, ads: 0.006, up: 0.05, side: 0.006, adsSpeed: 4.5 },
   katana: { hip: 0, ads: 0, up: 0, side: 0, adsSpeed: 6 },
+  knife: { hip: 0, ads: 0, up: 0, side: 0, adsSpeed: 6 },
+  nade: { hip: 0, ads: 0, up: 0, side: 0, adsSpeed: 6 },
 };
 const feel = (id: string): Feel => FEEL[id] ?? FEEL.rifle!;
 

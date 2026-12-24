@@ -1,5 +1,5 @@
 import { MOVE } from "../game/movement";
-import { ffaSpawnAll } from "../modes/ffa.js";
+import { ffaClaim, ffaSpawnAll } from "../modes/ffa.js";
 import { S } from "../core/state.js";
 import { $ } from "../core/utils";
 import { AC, fxMix, gunMix, masterGain, mixer, resetMixer, setMixer, uiMix, zombieMix } from "../audio/engine.js";
@@ -106,6 +106,8 @@ window.__deadGround.test={
   boss:function(){ return spawnBoss(); },
   objective:function(kind){ return startObjective(kind); },
   roundTime:function(s){ if (S.ffa&&S.ffa.df) S.ffa.df.t=s; },
+  money:function(n){ var m=S.ffa.df.money; Object.keys(m).forEach(function(id){ m[id]=n; }); },
+  claim:function(id,weapon,heads){ ffaClaim(id,weapon,heads); },
   unlock:function(i){ unlockWeapon(i); },
   switchTo:function(i){ S.G.switchT=0; switchWeapon(i); },
   fire:function(){ S.mouseClicked=true; S.mouseDown=true;

@@ -28,7 +28,7 @@ export interface BuyItem {
   price: number;
   /** Weapon slot for guns. */
   gun?: number;
-  nade?: 'he' | 'flash' | 'smoke';
+  nade?: 'he' | 'flash' | 'smoke' | 'molotov' | 'decoy';
   ctOnly?: boolean;
 }
 
@@ -41,6 +41,8 @@ export const BUY_ITEMS: ReadonlyArray<BuyItem> = [
   { id: 'he', name: 'HE grenade', price: 300, nade: 'he' },
   { id: 'flash', name: 'Flashbang', price: 200, nade: 'flash' },
   { id: 'smoke', name: 'Smoke', price: 300, nade: 'smoke' },
+  { id: 'molotov', name: 'Molotov', price: 400, nade: 'molotov' },
+  { id: 'decoy', name: 'Decoy', price: 50, nade: 'decoy' },
   { id: 'kit', name: 'Defuse kit', price: 400, ctOnly: true },
 ];
 

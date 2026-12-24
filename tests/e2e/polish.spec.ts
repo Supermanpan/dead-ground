@@ -223,3 +223,68 @@ test('chat goes to everyone, or only to your team, and the dead watch a team-mat
   const after = (await hooks(page)).player;
   expect([after.x, after.z]).toEqual([before.x, before.z]); // the body did not move
 });
+
+test('defusal: chat opens with the mouse locked, and the number keys follow the slots', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('.mode[data-mode="defuse"]').click();
+  await page.locator('#startbtn').click();
+  await expect.poll(async () => (await hooks(page)).locked, slow).toBe(true);
+  const held = async () => (await hooks(page)).weapon;
+  for (const [key, text] of [['Enter', 'hello 1234'], ['u', 'team 5']] as const) {
+    await page.keyboard.press(key);
+    await expect(page.locator('#chatin')).toBeFocused();
+    await page.keyboard.type(text);
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#chatlog p').last()).toContainText(text);
+  }
+  expect((await hooks(page)).locked).toBe(true);
+  await page.evaluate(() => { const d = (window as any).__deadGround; d.test.money(9000); });
+  await page.keyboard.press('b');
+  for (const k of ['3', '1', '6', '7', '8']) { await page.keyboard.press(k); await page.waitForTimeout(400); } // AK, Nova, HE, flash, smoke
+  await page.keyboard.press('b');
+  await expect.poll(async () => (await hooks(page)).ffa.df.guns[Object.keys((await hooks(page)).ffa.df.guns)[0]!], slow).toEqual({ primary: 0, extra: 1 });
+  for (const [key, id] of [['1', 'rifle'], ['2', 'pistol'], ['3', 'knife'], ['5', 'shotgun'], ['4', 'nade']] as const) {
+    await expect.poll(async () => { await page.keyboard.press(key === '4' ? '3' : key); return held(); }, slow).toBe(key === '4' ? 'knife' : id);
+    if (key === '4') { await expect.poll(async () => (await hooks(page)).switchT, slow).toBeLessThanOrEqual(0); await page.keyboard.press('4'); await expect.poll(held, slow).toBe('nade'); }
+  }
+  const kinds = new Set<string | null>();
+  for (let i = 0; i < 3; i++) { kinds.add(await page.locator('#weaponname').textContent()); await page.keyboard.press('4'); await page.waitForTimeout(500); }
+  expect([...kinds].sort()).toEqual(['Flashbang', 'HE', 'Smoke']);
+});
+
+test('defusal: the dead drop their guns and others pick them up', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('.mode[data-mode="defuse"]').click();
+  await page.locator('#coopname').fill('Host');
+  await page.evaluate(() => {
+    const w = window as any;
+    const net = w.__deadGround.net;
+    net.blockTransports({ peerjs: true, mqtt: true });
+    net.host();
+    w.guests = [net.mockGuest('Ann'), net.mockGuest('Bo')];
+    net.startCoop();
+    w.__deadGround.test.money(9000);
+  });
+  await expect.poll(async () => (await hooks(page)).ffa?.df?.phase, slow).toBe('freeze');
+  // the guest on the other side buys a rifle
+  const info = await page.evaluate(() => {
+    const d = (window as any).__deadGround;
+    const s = d.net.state();
+    const teams = d.state().ffa.df.teams;
+    const others = s.players.filter((p: any) => p.id !== s.myId);
+    const foe = others.findIndex((p: any) => teams[p.id] !== teams[s.myId]);
+    (window as any).guests[foe].send({ t: 'dfBuy', item: 'rifle' });
+    d.test.roundTime(0.05);
+    return { me: s.myId, foe, foeId: others[foe].id };
+  });
+  const df = async () => (await hooks(page)).ffa.df;
+  await expect.poll(async () => (await df()).phase, slow).toBe('live');
+  expect((await df()).guns[info.foeId].primary).toBe(0);
+  await expect.poll(async () => { await page.evaluate((i) => (window as any).__deadGround.test.claim(i.foeId, 'pistol', 1), info); return (await df()).drops.length; }, slow).toBe(1);
+  expect((await df()).guns[info.foeId].primary).toBeNull();
+  const drop = (await df()).drops[0];
+  await page.evaluate((d) => (window as any).__deadGround.test.teleport(d.x, d.z, d.y), drop);
+  await expect.poll(async () => (await df()).guns[info.me].primary, slow).toBe(0);
+  await expect.poll(async () => (await hooks(page)).weapon, slow).toBe('rifle');
+  expect((await df()).drops).toEqual([]);
+});

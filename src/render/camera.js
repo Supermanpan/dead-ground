@@ -5,6 +5,7 @@ import { $, REDUCED, clamp, lerp, rand } from "../core/utils";
 import { camera } from "./renderer.js";
 import { akimboModel, flashCore, flashLight, flashSprite, gunModels, handL, handR, viewmodel } from "./guns.js";
 import { reloadPose, window4 } from "./reloadAnim";
+import { shape, sprintFeel } from "./sprintFeel";
 import { WEAPONS } from "../game/state.js";
 import { currentSpread } from "../combat/weapons.js";
 import { updateLaserSight } from "../game/meta.js";
@@ -34,11 +35,13 @@ function animateParts(gm,pose,cycle,rp){
 
 export function updateCameraAndGun(dt){
   updateOutlines();
+  var feel=REDUCED?sprintFeel("off"):sprintFeel(S.sprintFeel), run=shape(S.G.sprintK||0)*(1-S.G.ads);
   var bobY=0,bobX=0;
   var spd=Math.hypot(S.player.vel.x,S.player.vel.z);
   if (!REDUCED&&S.player.grounded&&spd>0.6){
     bobY=Math.sin(S.player.bobT*2)*0.021*clamp(spd/5,0,1)*(1-S.G.ads*0.8);
     bobX=Math.cos(S.player.bobT)*0.014*clamp(spd/5,0,1)*(1-S.G.ads*0.8);
+    bobY*=1+feel.bob*run; bobX*=1+feel.bob*run;
   }
   var shakeX=0,shakeY=0;
   if (S.G&&S.G.shake>0&&!REDUCED){
@@ -63,7 +66,7 @@ export function updateCameraAndGun(dt){
     +deathFall*0.7;
   /* lean into a slide */
   S.player.slideRoll=lerp(S.player.slideRoll||0,S.G&&S.G.slideT>0&&!REDUCED?0.07:0,0.18);
-  camera.rotation.z+=S.player.slideRoll;
+  camera.rotation.z+=S.player.slideRoll+(S.player.grounded?Math.cos(S.player.bobT)*feel.lean*run:0);
   /* watching a team-mate: their eyes, not yours */
   if (S.spec){
     camera.position.set(S.spec.x,S.spec.y,S.spec.z);
@@ -89,6 +92,9 @@ export function updateCameraAndGun(dt){
     cycle=window4(cp,0.25,0.5,0.55,0.85);
   }
   animateParts(gm,pose,cycle,rp);
+  if (gm.kinds) Object.keys(gm.kinds).forEach(function(k){ gm.kinds[k].visible=k===S.G.nadeSel; });
+  /* sprinting carries the gun lower and turned aside */
+  viewmodel.position.y=-feel.drop*run; viewmodel.rotation.y=feel.turn*run; viewmodel.position.x=-feel.turn*run*0.12;
   if (gm.optic) gm.optic.visible=!!S.G.scopes[w.id];
   if (w.scope) $("cross").style.visibility=S.G.ads>0.5?"hidden":"visible";
   S.swayX=lerp(S.swayX,0,dt*7); S.swayY=lerp(S.swayY,0,dt*7);
@@ -124,6 +130,7 @@ export function updateCameraAndGun(dt){
     if (toAct>0) handL.position.lerp(handTarget(gm,gm.anim.action),toAct);
   }
   handR.visible=handL.visible=viewmodel.visible&&adsT<0.6;   /* arms stay out of the sight picture */
+  if (w.gear) handL.visible=false;
   /* muzzle flash decay */
   flashSprite.material.opacity=Math.max(0,flashSprite.material.opacity-dt*22);
   flashCore.material.opacity=Math.max(0,flashCore.material.opacity-dt*26);
@@ -152,6 +159,8 @@ HAND_POS = [
   {r:new THREE.Vector3(0.215,-0.3,-0.3),l:new THREE.Vector3(0.205,-0.245,-0.8)},
   {r:new THREE.Vector3(0.22,-0.31,-0.28),l:new THREE.Vector3(0.21,-0.25,-0.74)},
   {r:new THREE.Vector3(0.215,-0.3,-0.26),l:new THREE.Vector3(0.205,-0.25,-0.66)},
-  {r:new THREE.Vector3(0.24,-0.32,-0.3),l:new THREE.Vector3(0.05,-0.34,-0.3)}
+  {r:new THREE.Vector3(0.24,-0.32,-0.3),l:new THREE.Vector3(0.05,-0.34,-0.3)},
+  {r:new THREE.Vector3(0.21,-0.21,-0.31),l:new THREE.Vector3(0,-0.6,0)},
+  {r:new THREE.Vector3(0.21,-0.23,-0.33),l:new THREE.Vector3(0,-0.6,0)}
 ];
 }

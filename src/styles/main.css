@@ -608,3 +608,6 @@ body.coop #chat,body.ffa #chat{display:block}
 .pausekeys{margin-top:10px}
 .pausekeys summary{cursor:pointer;color:#ffb04e;font-weight:800;padding:8px}
 body.coop:not(.ffa) #chat{bottom:250px}
+.opts{display:flex;gap:8px;flex-wrap:wrap}
+input,textarea{-webkit-user-select:text;user-select:text}
+.slot u{color:#ffd75e;text-underline-offset:3px}

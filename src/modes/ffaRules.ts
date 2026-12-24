@@ -23,6 +23,7 @@ const DAMAGE: Record<string, Damage> = {
   pistol: { near: 34, far: 20, from: 12, to: 30, head: 1.5 },
   smg: { near: 28, far: 18, from: 10, to: 28, head: 1.4 },
   sniper: { near: 110, far: 100, from: 40, to: 80, head: 1.6 },
+  knife: { near: 40, far: 40, from: 3, to: 4, head: 1 },
   lmg: { near: 30, far: 24, from: 28, to: 55, head: 1.35 },
 };
 
@@ -33,6 +34,9 @@ export function pvpDamage(id: string, distance: number, heads: number, bodies: n
   const per = d.near + (d.far - d.near) * t;
   return Math.round(per * (bodies + heads * d.head));
 }
+
+export const KNIFE_REACH = 2.1;
+export const BACKSTAB = 150;
 
 export const BLAST_RADIUS = 7;
 export const blastDamage = (distance: number): number =>

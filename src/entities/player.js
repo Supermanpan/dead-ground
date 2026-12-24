@@ -20,6 +20,7 @@ import { updateHUD, updateWeaponUI } from "../ui/hud.js";
 import { CROUCH_FACTOR, MOVE, SLIDE_BOOST, SLIDE_TIME, SPRINT_FACTOR, airMove, clipVelocity, gravity, groundMove, jumpSpeed, runSpeed } from "../game/movement";
 import { NET } from "../net/common.js";
 import { netGoDown } from "../net/players.js";
+import { easeSprint, shape, sprintFeel } from "../render/sprintFeel";
 import { showDamageFrom } from "../ui/damageDir.js";
 import { sprintWanted } from "../input/input.js";
 import { gameOver } from "../game/flow.js";
@@ -165,8 +166,10 @@ export function updatePlayer(dt){
   S.G.zoom=wantAds?1:0;
   var rateIn=adsSpeed(w.id)*attachmentMods(S.G.stats["att"+S.G.weapon]).adsSpeed;
   S.G.ads=clamp(S.G.ads+(wantAds&&S.G.boltT<=0?dt*rateIn:-dt*rateIn*1.3),0,1);
+  var feel=REDUCED?sprintFeel("off"):sprintFeel(S.sprintFeel);
+  S.G.sprintK=easeSprint(S.G.sprintK||0,S.G.sprinting||sliding,dt,feel);
   var zoomFov=w.scope?w.adsFov:(S.G.scopes[w.id]?40:S.baseFov*0.78);
-  var targetFov=lerp(S.baseFov+((S.G.sprinting||sliding)&&!REDUCED?7:0),zoomFov,S.G.ads*S.G.ads*(3-2*S.G.ads));
+  var targetFov=lerp(S.baseFov+feel.fov*shape(S.G.sprintK),zoomFov,S.G.ads*S.G.ads*(3-2*S.G.ads));
   if (Math.abs(camera.fov-targetFov)>0.05){
     camera.fov=targetFov; camera.updateProjectionMatrix();
   }

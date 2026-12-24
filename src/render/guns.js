@@ -328,6 +328,42 @@ export function buildKatana(){
   return model(g,[0,0.02,-0.9],[0.24,-0.24,-0.38],[0.16,-0.2,-0.36]);
 }
 
+/* Combat knife */
+export function buildKnife(){
+  var g=newGun();
+  profile([[-0.05,-0.014],[-0.2,-0.01],[-0.27,0.022,-0.25,-0.004],[-0.2,0.022],[-0.05,0.02]],0.006,bladeMat,g);
+  profile([[-0.06,0.02],[-0.17,0.021],[-0.165,0.012],[-0.06,0.011]],0.0075,steel,g);
+  block(0.02,0.06,0.012,gunMetal,g,0,0.003,-0.046);
+  tube(0.015,0.002,-0.04,0.075,rubber,g); tube(0.017,0.002,0.075,0.088,gunMetal,g);
+  g.rotation.z=0.3;
+  return model(g,[0,0.01,-0.28],[0.2,-0.19,-0.36],[0.16,-0.18,-0.36]);
+}
+/* A grenade in the hand. The camera code picks the body that matches the chosen kind. */
+export function buildNade(){
+  var g=newGun(), kinds={}, colors={he:0x3f4a2c,flash:0x8d949c,smoke:0x57606a,molotov:0x7a3b16,decoy:0x6b6f3a};
+  Object.keys(colors).forEach(function(k){
+    var b=new THREE.Group(), mat=gunMetal.clone(); g.add(b); kinds[k]=b;
+    mat.color.setHex(colors[k]); mat.metalness=0.4; mat.roughness=0.5;
+    if (k==="he") vmMesh(new THREE.SphereGeometry(0.036,16,12),mat,0,0,0,b);
+    else if (k==="molotov"){
+      vmMesh(new THREE.CylinderGeometry(0.026,0.03,0.11,14),mat,0,0,0,b);
+      vmMesh(new THREE.CylinderGeometry(0.012,0.02,0.05,12),mat,0,0.078,0,b); block(0.018,0.04,0.018,sleeveMat,b,0,0.115,0);
+    } else {
+      vmMesh(new THREE.CylinderGeometry(0.027,0.027,0.11,16),mat,0,0,0,b);
+      if (k!=="flash") vmMesh(new THREE.CylinderGeometry(0.0275,0.0275,0.02,16),k==="smoke"?boxGreen:brass,0,0.02,0,b);
+    }
+    if (k!=="molotov"){
+      var top=k==="he"?0.036:0.055;
+      vmMesh(new THREE.CylinderGeometry(0.01,0.012,0.02,12),steel,0,top+0.006,0,b);
+      block(0.009,0.06,0.006,steel,b,0.018,top-0.02,0.012);
+      var ring=vmMesh(new THREE.TorusGeometry(0.012,0.002,8,18),steel,-0.02,top+0.008,0,b); ring.rotation.y=0.6;
+    }
+  });
+  var m=model(g,[0,0.02,-0.05],[0.2,-0.18,-0.36],[0.18,-0.18,-0.36]);
+  m.kinds=kinds;
+  return m;
+}
+
 /** Runs this module's start-up statements. Called once, in order, by main.js. */
 export function initRenderGuns() {
 
@@ -356,7 +392,7 @@ bore = new THREE.MeshBasicMaterial({color:0x030303});
 gloveMat = std({color:0x26281f,roughness:0.82,envMapIntensity:0.4});
 knuckleMat = std({color:0x15160f,roughness:0.6,envMapIntensity:0.4});
 sleeveMat = std({map:fabric("#4a5138"),roughness:0.95,envMapIntensity:0.25});
-gunModels = [buildRifle(),buildShotgun(),buildPistol(),buildSMG(),buildSniper(),buildLMG(),buildLauncher(),buildKatana()];
+gunModels = [buildRifle(),buildShotgun(),buildPistol(),buildSMG(),buildSniper(),buildLMG(),buildLauncher(),buildKatana(),buildKnife(),buildNade()];
 /* the bought scope, bolted on top of each gun that can take one: [index, height, z] */
 [[0,0.06,-0.06],[1,0.058,-0.06],[2,0.066,-0.07],[3,0.052,-0.06],[5,0.084,-0.08],[6,0.066,0.01]].forEach(function(o){
   var g=gunModels[o[0]].group, from=g.children.length, y=o[1]+0.026, z=o[2];

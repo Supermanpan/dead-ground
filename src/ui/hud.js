@@ -2,6 +2,8 @@ import * as THREE from "three";
 import { S } from "../core/state.js";
 import { $, clamp, fmtTime, rand } from "../core/utils";
 import { camera } from "../render/renderer.js";
+import { dfSlots, isDefuse } from "../modes/defuse.js";
+import { NADE_NAMES } from "../combat/nades";
 import { nadeLabel } from "../combat/grenades.js";
 import { WEAPONS } from "../game/state.js";
 import { UPGRADES, magSize } from "../game/upgrades.js";
@@ -66,13 +68,16 @@ export function updateHUD(){
 export function updateWeaponUI(){
   if (!S.G) return;
   var w=WEAPONS[S.G.weapon];
-  $("weaponname").textContent=w.name;
+  $("weaponname").textContent=w.nade?NADE_NAMES[S.G.nadeSel]:w.name;
   var reserve=S.G.reserve[S.G.weapon]===Infinity?"∞":S.G.reserve[S.G.weapon];
   var ammoEl=$("ammo");
-  ammoEl.innerHTML=w.melee?"∞":S.G.ammo[S.G.weapon]+" <small>/ "+reserve+"</small>";
+  ammoEl.innerHTML=w.nade?"×"+S.G.nades[S.G.nadeSel]:w.melee?"∞":S.G.ammo[S.G.weapon]+" <small>/ "+reserve+"</small>";
   ammoEl.classList.toggle("low",!w.melee&&S.G.ammo[S.G.weapon]<=Math.ceil(magSize(S.G.weapon)*0.22));
   var slotsEl=$("slots"), html="";
-  WEAPONS.forEach(function(wp,i){
+  if (isDefuse()&&S.ffa) dfSlots().forEach(function(s){
+    html+='<div class="slot'+(s[2]?" on":"")+'"><span class="k">'+s[0]+"</span>"+s[1]+"</div>";
+  });
+  else WEAPONS.forEach(function(wp,i){
     if (!S.G.unlocked[i]) return;
     html+='<div class="slot'+(i===S.G.weapon?" on":"")+'"><span class="k">'+(i+1)+"</span>"+wp.slot+"</div>";
   });

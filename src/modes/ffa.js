@@ -18,7 +18,7 @@ import { camera } from "../render/renderer.js";
 import { clearDamageDir, showDamageFrom } from "../ui/damageDir.js";
 import { ffaSpawns, layoutFor, spawnHeight } from "./layouts";
 import { dfHud, dfLateJoin, dfOnKill, dfReset, dfSetup, dfSpawn, dfStartMatch, dfTick, dfGuestMessage, isDefuse, sameTeam, teamOf } from "./defuse.js";
-import { BLAST_RADIUS, MATCH_SECONDS, MAX_HP, REGEN_DELAY, REGEN_PER_SECOND, RESPAWN_SECONDS, SCORE_LIMIT,
+import { BACKSTAB, BLAST_RADIUS, KNIFE_REACH, MATCH_SECONDS, MAX_HP, REGEN_DELAY, REGEN_PER_SECOND, RESPAWN_SECONDS, SCORE_LIMIT,
   SPAWN_SHIELD, blastDamage, pickSpawn, pvpDamage, standings } from "./ffaRules";
 
 var pending={};          /* this trigger pull: target -> pellets landed */
@@ -149,6 +149,7 @@ export function ffaBlast(at){
 function report(msg){
   if (authority()) applyHit(me(),msg); else netSend(msg);
 }
+export function ffaClaim(id,weapon,heads){ report({t:"ffaHit",target:id,weapon:weapon,heads:heads,bodies:0}); }
 export function ffaHostMessage(fromId,msg){
   if (active()&&msg.t==="ffaHit") applyHit(fromId,msg);
 }
@@ -171,11 +172,15 @@ function applyHit(attacker,m){
   } else {
     var w=WEAPONS.filter(function(x){ return x.id===m.weapon; })[0];
     if (!w||a.dead||heads<0||bodies<0||heads+bodies<1||heads+bodies>w.pellets) return;
+    if (w.id==="knife"&&Math.hypot(to.x-from.x,to.z-from.z,to.y-from.y)>KNIFE_REACH+1.5) return;
     /* one shot per target per cycle of the gun, with slack for network jitter */
     if (now-(a.lastShot[m.target]||-9)<0.5/w.rate) return;
     a.lastShot[m.target]=now;
     a.shield=0;
-    dmg=pvpDamage(w.id,Math.hypot(to.x-from.x,to.z-from.z),heads,bodies);
+    var tyaw=m.target===me()?S.player.yaw:(NET.players[m.target]||{}).yaw||0, away=Math.hypot(to.x-from.x,to.z-from.z)||1;
+    var behind=(-Math.sin(tyaw)*(to.x-from.x)-Math.cos(tyaw)*(to.z-from.z))/away>0.5;
+    if (w.id==="knife"&&behind) dmg=BACKSTAB;
+    else dmg=pvpDamage(w.id,Math.hypot(to.x-from.x,to.z-from.z),heads,bodies);
   }
   applyDamage(attacker,m.target,dmg,from,m.weapon,heads>0);
 }

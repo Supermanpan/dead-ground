@@ -21,7 +21,7 @@ function upgradeById(id){ return UPGRADES.find(function(u){ return u.id===id; })
 export function shopOffers(){
   var G=S.G, out=[];
   WEAPONS.forEach(function(w,i){
-    if (!G.unlocked[i]){
+    if (!G.unlocked[i]&&!w.gear){
       out.push({id:"gun:"+w.id,cat:"Guns",name:w.name,desc:w.slot+". Slot "+(i+1)+".",
         price:GUN_PRICES[w.id],sold:false,apply:function(){ unlockWeapon(i); G.switchT=0; switchWeapon(i); }});
     }

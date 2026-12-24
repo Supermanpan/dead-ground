@@ -1,5 +1,5 @@
 import { showTabScreen } from "../ui/tabScreen.js";
-import { dfKey } from "../modes/defuse.js";
+import { dfKey, dfWheel, isDefuse } from "../modes/defuse.js";
 import { isPvp } from "../core/state.js";
 import { S } from "../core/state.js";
 import { $, clamp } from "../core/utils";
@@ -224,7 +224,8 @@ window.addEventListener("mouseup", function(e){
 window.addEventListener("contextmenu", function(e){ e.preventDefault(); });
 window.addEventListener("wheel", function(e){
   if (!S.G||S.paused||S.leveling||S.inMenu||S.G.over) return;
-  switchWeapon(nextUnlockedWeapon(e.deltaY>0?1:-1));
+  var dir=e.deltaY>0?1:-1;
+  switchWeapon(isDefuse()?dfWheel(dir):nextUnlockedWeapon(dir));
 },{passive:true});
 window.addEventListener("keydown", function(e){
   var tag=e.target&&e.target.tagName;
@@ -264,7 +265,7 @@ window.addEventListener("keydown", function(e){
   if ((k==="enter"||(k==="u"&&S.gameMode==="defuse"))&&!e.repeat&&!NET.pauseOverlay&&!S.leveling&&openChat(k==="u")){
     e.preventDefault(); return;
   }
-  if (S.gameMode==="defuse"&&!e.repeat&&dfKey(k)) return;
+  if (isDefuse()&&!e.repeat&&dfKey(k)) return;
   if (k>="1"&&k<="8") switchWeapon(parseInt(k,10)-1);
   if (k==="q") switchWeapon(S.G.prevWeapon);
   if (k==="r") startReload();

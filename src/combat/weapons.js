@@ -1,3 +1,5 @@
+import { throwNade } from "./grenades.js";
+import { KNIFE_REACH } from "../modes/ffaRules";
 import { showArmorMark } from "../ui/armorMark.js";
 import { attachmentMods } from "../game/attachments";
 import { difficulty } from "../game/difficulty";
@@ -113,6 +115,7 @@ export function tryFire(dt){
   S.mouseClicked=false;
 }
 export function fireWeapon(w){
+  if (w.nade){ throwNade(); return; }
   sfx[w.sfx]();
   var st=S.G.stats;
   camera.getWorldPosition(_origin);
@@ -137,6 +140,7 @@ export function fireWeapon(w){
   spawnParticles(sparkPS,_muzzleWorld.x,_muzzleWorld.y,_muzzleWorld.z,
     w.id==="shotgun"?10:5,0xffb45e,2.2,0.16,-1);
 
+  if (w.melee&&isPvp()){ S.G.meleeT=0.32; knifeStab(w); return; }
   if (w.melee){
     if (NET.mode==="guest"){ S.G.meleeT=0.32; netSend({t:"melee"}); }
     else { meleeSwing(w); netBroadcastShotFx(w,_muzzleWorld,null); }
@@ -172,6 +176,21 @@ export function fireWeapon(w){
     netSend({t:"shot",weapon:S.G.weapon,origin:[_origin.x,_origin.y,_origin.z],dirs:dirs});
   else if (NET.mode==="host")
     netBroadcastShotFx(w,_muzzleWorld,null);
+}
+/* A knife reaches a little to each side, but not through walls. */
+function knifeStab(w){
+  for (var i=0;i<3;i++){
+    var yaw=S.player.yaw+[0,-0.16,0.16][i];
+    _shootDir.set(-Math.sin(yaw)*Math.cos(S.player.pitch),Math.sin(S.player.pitch),-Math.cos(yaw)*Math.cos(S.player.pitch));
+    var reach=KNIFE_REACH;
+    obstacles.forEach(function(o){
+      if (o.barrel) return;
+      var t=rayBox(_origin,_shootDir,o);
+      if (t>0.05&&t<reach) reach=t;
+    });
+    if (ffaTrace(_origin,_shootDir,reach)) break;
+  }
+  ffaFlush(w);
 }
 var _head=new THREE.Vector3();
 export function shootRay(origin,dir,w){
