@@ -215,9 +215,10 @@ export function buildSMG(){
   tube(0.009,0.052,-0.12,-0.34,gunMetal,g);                                   /* cocking tube */
   block(0.04,0.006,0.012,steel,g,-0.02,0.056,-0.26);
   var act=part(g,actFrom,null);
-  ring(0.016,0.004,gunMetal,g,0,0.072,-0.33); block(0.004,0.02,0.005,gunMetal,g,0,0.066,-0.33);
+  ring(0.016,0.004,gunMetal,g,0,0.072,-0.33); block(0.003,0.016,0.005,gunMetal,g,0,0.064,-0.33);  /* front hood and post */
   block(0.006,0.022,0.008,gunMetal,g,0,0.05,-0.33);
-  tube(0.017,0.062,0.06,0.02,gunMetal,g);                                     /* drum rear sight */
+  ring(0.016,0.0035,gunMetal,g,0,0.072,0.04);                                  /* rear sight: open, to look through */
+  block(0.012,0.022,0.02,gunMetal,g,0,0.043,0.04);
   var magFrom=g.children.length;
   profile([[-0.07,-0.03],[-0.13,-0.03],[-0.19,-0.225,-0.14,-0.14],[-0.13,-0.24],[-0.07,-0.03,-0.082,-0.14]],0.024,magMat,g);
   var mag=part(g,magFrom,[0,-0.13,-0.11]);
@@ -226,7 +227,7 @@ export function buildSMG(){
   triggerGuard(g,0.0,-0.032);
   profile([[0.12,0.026],[0.37,0.014],[0.39,0.008],[0.385,-0.095],[0.355,-0.095],[0.19,-0.03],[0.12,-0.02]],0.036,polymer,g,0,
     [[[0.18,0.006],[0.33,-0.004],[0.33,-0.052]]]);
-  return model(g,[0,0.014,-0.55],[0.19,-0.19,-0.42],[0,-0.075,-0.34],{mag:mag,action:act,drop:[-0.03,-0.2,0.02],travel:[0,0,0.06],grab:[0,-0.04,0]});
+  return model(g,[0,0.014,-0.55],[0.19,-0.19,-0.42],[0,-0.072,-0.32],{mag:mag,action:act,drop:[-0.03,-0.2,0.02],travel:[0,0,0.06],grab:[0,-0.04,0]});
 }
 /* AWP */
 export function buildSniper(){
