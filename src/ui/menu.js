@@ -10,6 +10,11 @@ import { netStartCoop } from "../net/session.js";
 import { NET, netBroadcast, netBroadcastRoster } from "../net/common.js";
 import { netRenderLobby, netStatus } from "../net/lobby.js";
 
+/* One settings block, shown in the main menu and moved into the Esc menu during a game. */
+export function placeSettings(where){
+  $(where).appendChild($("settingsbody"));
+  $(where==="tab-settings"?"tab-controls":"pausecontrols").appendChild($("controlsbody"));
+}
 export function showTab(name){
   document.querySelectorAll(".tabs button").forEach(function(b){
     b.setAttribute("aria-selected",String(b.dataset.tab===name));
@@ -89,7 +94,21 @@ export function initUiMenu() {
       tellLobby();
     });
   });
-  var sliders=[["fovslider","fovval"],["fovmenu","fovmenuval"]];
+  var sliders=[["fovmenu","fovmenuval"]];
+  document.querySelectorAll("[data-sprint]").forEach(function(b){
+    b.addEventListener("click",function(){
+      S.toggleSprint=b.dataset.sprint==="toggle";
+      try{ localStorage.setItem("dg_sprint",b.dataset.sprint); }catch(e){ /* private mode */ }
+      showSprint();
+    });
+  });
+  function showSprint(){
+    document.querySelectorAll("[data-sprint]").forEach(function(b){
+      b.setAttribute("aria-pressed",String((b.dataset.sprint==="toggle")===S.toggleSprint));
+    });
+  }
+  try{ S.toggleSprint=localStorage.getItem("dg_sprint")==="toggle"; }catch(e){ S.toggleSprint=false; }
+  showSprint();
   function showFov(){
     sliders.forEach(function(p){ $(p[0]).value=S.baseFov; $(p[1]).textContent=S.baseFov+"°"; });
   }

@@ -331,17 +331,21 @@ function drawBomb(dt){
   if (beepT<=0){ beepT=clamp(d.t/30,0.14,1); sfx.hit(); }
   bombMesh.userData.lamp.visible=beepT>0.07;
 }
+var specEye=1.62;
 /* Dead players ride along with a living team-mate. */
 function spectate(){
   var mine=teamOf(me());
   var who=ids().filter(function(id){ return id!==me()&&teamOf(id)===mine&&!stat(id).dead&&NET.avatars[id]; })[0];
   Object.keys(NET.avatars).forEach(function(id){ NET.avatars[id].group.visible=!(NET.dead&&id===who); });
+  S.spec=null;
   if (!NET.dead) return;
   $("respawn-in").textContent=who?"Watching "+nameOf(who):"Waiting for the next round";
   if (!who) return;
-  var g=NET.avatars[who].group, pl=NET.players[who];
-  S.player.pos.copy(g.position); S.player.vel.set(0,0,0);
-  S.player.yaw=pl.yaw; S.player.pitch=pl.pitch||0; S.player.eyeH=1.62;
+  var pose=NET.avatars[who].pose;
+  if (!pose) return;
+  /* only the camera moves: your own body stays where it fell */
+  specEye+=((NET.players[who].crouch?1.08:1.62)-specEye)*0.2;
+  S.spec={x:pose.x,y:pose.y+specEye,z:pose.z,yaw:pose.yaw,pitch:pose.pitch};
 }
 export function dfTick(dt){
   var d=df();

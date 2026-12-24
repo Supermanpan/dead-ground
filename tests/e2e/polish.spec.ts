@@ -131,3 +131,95 @@ test('a host can change mode and map in the lobby, and the guest follows', async
   // both spawns are off the floor of the world: T on its hill, CT in its hollow
   await expect.poll(async () => (await hooks(page)).player.y, slow).toBeGreaterThan(1);
 });
+
+test('sprint can be set to toggle, and every setting is in the Esc menu', async ({ page }) => {
+  await deploy(page);
+  await page.keyboard.press('p');
+  await expect(page.locator('#paused')).toBeVisible();
+  for (const id of ['#outlineon', '#fovmenu', '#sens3', '#mixbtn1', '#soundbtn1']) await expect(page.locator(`#paused ${id}`)).toBeVisible();
+  await page.locator('#paused [data-sprint="toggle"]').click();
+  await page.locator('#resumebtn').click();
+  await expect.poll(async () => (await hooks(page)).locked, slow).toBe(true);
+  await page.keyboard.down('w');
+  await page.waitForTimeout(800);
+  await page.keyboard.down('Shift');
+  await page.waitForTimeout(800);
+  await page.keyboard.up('Shift');
+  await expect.poll(async () => (await hooks(page)).sprinting, slow).toBe(true);
+  await page.keyboard.up('w');
+  await expect.poll(async () => (await hooks(page)).sprinting, slow).toBe(false);
+  // back in the main menu, the settings are where they were
+  await page.keyboard.press('p');
+  await page.locator('#exitbtn').click();
+  await page.locator('#exitbtn').click();
+  await page.locator('.tabs button[data-tab="settings"]').click();
+  await expect(page.locator('#start [data-sprint="toggle"]')).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('getting hurt points at the attacker', async ({ page }) => {
+  await deploy(page);
+  const turn = () => page.evaluate(() => {
+    const d = (window as any).__deadGround;
+    d.test.teleport(0, 0, 0, 0); // facing -z
+    d.test.hurt(5, 10, 0); // from the right
+    const m = new DOMMatrix(getComputedStyle(document.querySelector('#dmgdir i')!).transform);
+    return Math.round((Math.atan2(m.b, m.a) * 180) / Math.PI);
+  });
+  expect(await turn()).toBe(90);
+  await expect(page.locator('#dmgdir i')).toHaveCount(0, slow);
+});
+
+test('chat goes to everyone, or only to your team, and the dead watch a team-mate', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('.mode[data-mode="defuse"]').click();
+  await page.locator('#maprow button[data-map="duneside"]').click();
+  await page.locator('#coopname').fill('Host');
+  await page.evaluate(() => {
+    const w = window as any;
+    const net = w.__deadGround.net;
+    net.blockTransports({ peerjs: true, mqtt: true });
+    net.host();
+    w.guests = [net.mockGuest('Ann'), net.mockGuest('Bo'), net.mockGuest('Cy')];
+    net.startCoop();
+  });
+  await expect.poll(async () => (await hooks(page)).ffa?.df?.phase, slow).toBe('freeze');
+  await page.evaluate(() => (window as any).guests[0].send({ t: 'chat', text: '<b>hi</b>   all', from: 'fake' }));
+  await expect(page.locator('#chatlog p')).toHaveText('Ann: <b>hi</b> all');
+  const got = () => page.evaluate(() => (window as any).guests.map((g: any) => g.sent.filter((m: any) => m.t === 'chat').length));
+  expect(await got()).toEqual([1, 1, 1]);
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('wasd hello');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#chatbox')).toBeHidden();
+  expect(await got()).toEqual([2, 2, 2]);
+  await page.waitForTimeout(700);
+  await page.keyboard.press('u');
+  await page.keyboard.type('secret');
+  await page.keyboard.press('Enter');
+  expect((await got()).reduce((a: number, b: number) => a + b)).toBe(7); // one team-mate
+
+  // an enemy kills the host, whose camera then follows the team-mate, far away
+  const info = await page.evaluate(() => {
+    const d = (window as any).__deadGround;
+    const s = d.net.state();
+    const teams = d.state().ffa.df.teams;
+    const others = s.players.map((p: any) => p.id).filter((id: string) => id !== s.myId);
+    d.test.roundTime(0.05);
+    return { me: s.myId, mate: others.findIndex((id: string) => teams[id] === teams[s.myId]), foe: others.findIndex((id: string) => teams[id] !== teams[s.myId]) };
+  });
+  await expect.poll(async () => (await hooks(page)).ffa.df.phase, slow).toBe('live');
+  await expect.poll(async () => {
+    await page.evaluate(({ foe, me }) => (window as any).guests[foe].send({ t: 'ffaHit', target: me, weapon: 'pistol', heads: 1, bodies: 0 }), info);
+    return page.evaluate(() => (window as any).__deadGround.net.state().dead);
+  }, slow).toBe(true);
+  const before = (await hooks(page)).player;
+  const walk = (x: number) => page.evaluate(({ mate, x }) => (window as any).guests[mate].send({ t: 'input', x, y: 4.6, z: 20, yaw: 1, pitch: 0.2, hp: 100, grounded: true }), { ...info, x });
+  const cam = () => page.evaluate(() => (window as any).__deadGround.test.camera());
+  // in steps the host accepts
+  const start = await page.evaluate(({ mate }) => { const s = (window as any).__deadGround.net.state(); return s.players.filter((p: any) => p.id !== s.myId)[mate]; }, info);
+  for (let i = 1; i <= 8; i++) { await page.evaluate(({ mate, x, z, i }) => (window as any).guests[mate].send({ t: 'input', x: x + ((-10 - x) * i) / 8, y: 4.6, z: z + ((20 - z) * i) / 8, yaw: 1, pitch: 0.2, hp: 100, grounded: true }), { ...info, x: start.x, z: start.z, i }); await page.waitForTimeout(400); }
+  await walk(-10);
+  await expect.poll(async () => Math.hypot((await cam())[0] + 10, (await cam())[2] - 20), slow).toBeLessThan(0.3);
+  const after = (await hooks(page)).player;
+  expect([after.x, after.z]).toEqual([before.x, before.z]); // the body did not move
+});

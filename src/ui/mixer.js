@@ -62,7 +62,6 @@ document.querySelectorAll("[data-mixtest]").forEach(function(b){
   });
 });
 $("mixbtn1").addEventListener("click", openMixer);
-$("mixbtn2").addEventListener("click", openMixer);
 $("mixbtn3").addEventListener("click", openMixer);
 $("mixclose").addEventListener("click", closeMixer);
 $("mixmute").addEventListener("click", toggleMute);

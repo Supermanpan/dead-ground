@@ -17,10 +17,24 @@ import { netCallout } from "../net/players.js";
 import { closeSoundLab } from "../ui/soundLab.js";
 import { closeMixer } from "../ui/mixer.js";
 import { escapeShop, openShop, toggleShop } from "../ui/shop.js";
+import { placeSettings } from "../ui/menu.js";
+import { closeChat, openChat } from "../ui/chat.js";
 import { placeBarricade } from "../world/barricades.js";
 
 export var keys, locked, isTouch, joyVec, touchFire, touchSprint, realMouseSeen, joyEl, stickEl, joyId, lookId, lookLast;
 
+export function clearKeys(){ keys={}; }
+/* Hold: down means sprint. Toggle: one press starts it, and it lasts until you stop,
+   shoot, aim, crouch or press again. */
+var sprintOn=false, shiftWas=false;
+export function sprintWanted(able){
+  var shift=!!keys["shift"];
+  if (!S.toggleSprint){ sprintOn=false; shiftWas=shift; return shift||touchSprint; }
+  if (shift&&!shiftWas) sprintOn=!sprintOn;
+  shiftWas=shift;
+  if (!able) sprintOn=false;
+  return sprintOn||touchSprint;
+}
 export function escapeHtml(t){
   return String(t).replace(/[&<>"']/g,function(c){
     return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];
@@ -76,6 +90,7 @@ export function exitLock(){ if (locked) document.exitPointerLock(); }
 export function showPause(){
   if (NET.mode==="solo") S.paused=true; else NET.pauseOverlay=true;
   S.mouseDown=false; S.rmbHeld=false;
+  placeSettings("pausesettings");
   $("paused").classList.remove("hidden");
   delete $("exitbtn").dataset.armed; $("exitbtn").textContent="Exit to menu";
   $("pausehint").textContent="Click Resume to lock the mouse and keep playing. Esc pauses.";
@@ -84,6 +99,7 @@ export function showPause(){
 export function hidePause(){
   S.paused=false; NET.pauseOverlay=false;
   $("paused").classList.add("hidden");
+  placeSettings("tab-settings");
 }
 /* With a mouse, play resumes when the lock engages (pointerlockchange). */
 export function resumeGame(){
@@ -167,6 +183,7 @@ realMouseSeen = false;
 document.addEventListener("pointerlockchange", function(){
   var wasLocked=locked;
   locked=!!document.pointerLockElement;
+  if (!locked) closeChat();
   if (locked) hidePause();
   /* Losing the lock mid-fight (Esc, alt-tab) pauses. */
   else if (wasLocked && S.G && S.G.started && !S.G.over && !S.leveling && !S.inMenu && !S.shopOpen) showPause();
@@ -244,6 +261,9 @@ window.addEventListener("keydown", function(e){
   if (k==="enter"&&S.leveling){ e.preventDefault(); $("confirmup").click(); }
   if (k==="m") toggleMute();
   if (!S.G||S.inMenu) return;
+  if ((k==="enter"||(k==="u"&&S.gameMode==="defuse"))&&!e.repeat&&!NET.pauseOverlay&&!S.leveling&&openChat(k==="u")){
+    e.preventDefault(); return;
+  }
   if (S.gameMode==="defuse"&&!e.repeat&&dfKey(k)) return;
   if (k>="1"&&k<="8") switchWeapon(parseInt(k,10)-1);
   if (k==="q") switchWeapon(S.G.prevWeapon);

@@ -13,13 +13,15 @@ import { fireArc } from "../render/particles.js";
 import { viewmodel } from "../render/guns.js";
 import { WEAPONS } from "../game/state.js";
 import { magSize } from "../game/upgrades.js";
-import { joyVec, keys, touchFire, touchSprint } from "../input/input.js";
+import { joyVec, keys, touchFire } from "../input/input.js";
 import { collideCircle } from "../game/collision.js";
 import { damageZombie, tryFire, updateRecoil } from "../combat/weapons.js";
 import { updateHUD, updateWeaponUI } from "../ui/hud.js";
 import { CROUCH_FACTOR, MOVE, SLIDE_BOOST, SLIDE_TIME, SPRINT_FACTOR, airMove, clipVelocity, gravity, groundMove, jumpSpeed, runSpeed } from "../game/movement";
 import { NET } from "../net/common.js";
 import { netGoDown } from "../net/players.js";
+import { showDamageFrom } from "../ui/damageDir.js";
+import { sprintWanted } from "../input/input.js";
 import { gameOver } from "../game/flow.js";
 
 
@@ -37,13 +39,7 @@ export function hurtPlayer(dmg,fromX,fromZ){
   if (!REDUCED) S.G.shake=Math.min(1,S.G.shake+0.34);
   sfx.hurt();
   if (fromX!==undefined){
-    var ang=Math.atan2(fromX-S.player.pos.x,fromZ-S.player.pos.z);
-    var rel=ang-(S.player.yaw+Math.PI);
-    var dd=$("dmgdir");
-    dd.style.transform="translate(-50%,-50%) rotate("+(-rel*180/Math.PI)+"deg)";
-    dd.style.opacity=1;
-    clearTimeout(dd._t);
-    dd._t=setTimeout(function(){ dd.style.opacity=0; },650);
+    showDamageFrom(fromX,fromZ);
   }
   updateHUD();
   if (S.player.hp<=0){
@@ -90,7 +86,7 @@ export function updatePlayer(dt){
   S.G.slideT=Math.max(0,S.G.slideT-dt);
   if (!crouch||NET.downed) S.G.slideT=0;
   var sliding=S.G.slideT>0;
-  S.G.sprinting=!!((keys["shift"]||touchSprint)&&!crouch&&!busy&&fwd>0.1&&!NET.downed);
+  S.G.sprinting=!!(sprintWanted(fwd>0.1&&!busy&&!crouch)&&!crouch&&!busy&&fwd>0.1&&!NET.downed);
   if (S.G.sprinting||sliding) S.G.sprintOut=0.18;
   else S.G.sprintOut=Math.max(0,S.G.sprintOut-dt);
   var full=fullSpeed();

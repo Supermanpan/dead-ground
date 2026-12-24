@@ -21,17 +21,21 @@ import { spawnPickup } from "../game/pickups.js";
 import { showKillPop, updateHUD, updateWeaponUI } from "../ui/hud.js";
 import { gainXP, showLevelUp } from "../game/leveling.js";
 import { baseFog, clearObjectiveFx, feedItem, setBlackout, setObjectiveMarker } from "../game/meta.js";
+import { isPvp } from "../core/state.js";
+import { placed } from "../audio/placed.js";
 import { NET, NET_ZTYPES, netBroadcast, netLocalRecord, netSend, netSendTo, netSyncLocalRecord, netWithGuestCtx } from "./common.js";
 
 
 /* ---- host snapshot ---- */
 export function r2(v){ return Math.round(v*100)/100; }
+/* Aim needs finer steps, or it visibly ticks when you watch someone. */
+export function r4(v){ return Math.round(v*1e4)/1e4; }
 export function netBuildSnapshot(){
   netSyncLocalRecord();
   var players=Object.keys(NET.players).map(function(id){
     var pl=NET.players[id];
     return {id:id,name:pl.name,slot:pl.slot,color:pl.color,
-      x:r2(pl.x),y:r2(pl.y),z:r2(pl.z),yaw:r2(pl.yaw||0),pitch:r2(pl.pitch||0),
+      x:r2(pl.x),y:r2(pl.y),z:r2(pl.z),yaw:r4(pl.yaw||0),pitch:r4(pl.pitch||0),
       vx:r2(pl.vx||0),vz:r2(pl.vz||0),weapon:pl.weapon||0,
       hp:Math.round(pl.hp||0),maxhp:Math.round(pl.maxhp||100),
       armor:Math.round(pl.armor||0),downed:!!pl.downed,dead:!!pl.dead,
@@ -604,7 +608,7 @@ export function netApplyFx(fx){
   if (fx.kind==="tracer"){
     fireTracer(new THREE.Vector3(fx.from[0],fx.from[1],fx.from[2]),
       new THREE.Vector3(fx.to[0],fx.to[1],fx.to[2]),fx.color||0xffd98a,
-      {width:fx.width||1.4,life:0.16,opacity:0.92});
+      {width:fx.width||(isPvp()?2:1.4),life:isPvp()?0.24:0.16,opacity:0.92});
   } else if (fx.kind==="arc"){
     var savedMode=NET.mode;
     fireArc(new THREE.Vector3(fx.from[0],fx.from[1],fx.from[2]),
@@ -713,7 +717,13 @@ export function netHostHandleShot(pl,msg){
     kill:total.kill,dmg:Math.round(total.dmg),point:total.point});
   netBroadcast({t:"shotfx",id:pl.id,weapon:wi,
     x:_muzzleWorld.x,y:_muzzleWorld.y,z:_muzzleWorld.z},pl.id);
-  netFlashAvatar(pl.id);
+  netShotHeard(pl.id,w,pl.x,pl.z);
+}
+/* Someone else fired: light up their gun and play it from where they stand. */
+export function netShotHeard(id,w,x,z){
+  netFlashAvatar(id);
+  var eye=S.spec||S.player.pos;
+  if (w&&sfx[w.sfx]&&Math.hypot(eye.x-x,eye.z-z)<(isPvp()?90:58)) placed(x,z,sfx[w.sfx]);
 }
 export function netFlashAvatar(id){
   var av=NET.avatars[id];

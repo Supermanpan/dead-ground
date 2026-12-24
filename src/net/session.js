@@ -1,3 +1,4 @@
+import { placeSettings } from "../ui/menu.js";
 import { ffaSpawnAll } from "../modes/ffa.js";
 import { Peer } from "peerjs";
 import { S } from "../core/state.js";
@@ -875,7 +876,7 @@ export function netGuestHostGone(reason){
     S.inMenu=true; NET.started=false;
     $("hud").classList.add("hidden");
     $("cross").classList.add("hidden");
-    $("paused").classList.add("hidden");
+    $("paused").classList.add("hidden"); placeSettings("tab-settings");
     $("levelup").classList.add("hidden");
     $("gameover").classList.add("hidden");
     $("start").classList.remove("hidden");

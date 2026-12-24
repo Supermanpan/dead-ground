@@ -2,7 +2,7 @@ import { cs2Shot, reloadSound, shellSound } from "./cs2Sounds.js";
 import akSampleUrl from "../assets/audio/ak-shot.mp3?url";
 import { S } from "../core/state.js";
 import { $, clamp, rand } from "../core/utils";
-import { AC, ambBus, applyMute, audio, claimVoice, duckFx, fxBus, groanBus, gunBus, gunMix, hitBus, masterGain, mechClick, noiseBurst, oscHit, uiBus } from "./engine.js";
+import { AC, ambBus, applyMute, audio, claimVoice, duckFx, fxBus, groanBus, gunBus, gunMix, hitBus, masterGain, mechClick, noiseBurst, oscHit, placeNode, uiBus } from "./engine.js";
 
 export var GUN_BASE, GUN_PROFILES, AK_SAMPLE_IDX, gunSoundSel, _savedSel, _savedSens, akBuf, akDecodeStarted, akVoices, akBytesPromise, lastPreviewAt, sfx;
 
@@ -62,7 +62,7 @@ export function playAkSample(){
   /* into the Guns mixer strip (then master + compressor + mute),
      bypassing the gun-bus saturator so the recording plays back as-is
      but still follows the Guns volume slider */
-  src.connect(g); g.connect(gunMix || masterGain);
+  src.connect(g); g.connect(placeNode || gunMix || masterGain);
   var voice = {src:src, gain:g, level:level, t0:now};
   akVoices.push(voice);
   src.onended = function(){

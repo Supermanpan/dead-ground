@@ -10,6 +10,7 @@ import { $, clamp, rand } from "../core/utils";
 import { sfx } from "../audio/gunSounds.js";
 import { scene } from "../render/renderer.js";
 import { ARENA } from "../world/environment.js";
+import { relayChat, showChat } from "../ui/chat.js";
 import { groundHeightAt } from "../world/zones.js";
 import { fireArc } from "../render/particles.js";
 import { WEAPONS, freshStats } from "../game/state.js";
@@ -22,7 +23,7 @@ import { showLevelUp } from "../game/leveling.js";
 import { announce, feedItem, launchGrenade, meleeSwing } from "../game/meta.js";
 import { NET, netMaxPlayers, NET_COLORS, NET_SPAWNS, NET_VERSION, netBroadcast, netBroadcastRoster, netClampStats, netLocalRecord, netMakeProxy, netPlayerName, netRosterMsg, netSend, netSendStats, netSendTo, netSyncGuestCompanions, netSyncLocalRecord, netWithGuestCtx } from "./common.js";
 import { netCheckTeamWipe, netDie, netEnsureAvatars, netRespawnSelf, netReviveSelf, netShowCallout, netUpdateAvatars, netUpdateSquadHUD } from "./players.js";
-import { netApplyFx, netApplyInteractState, netApplyReward, netApplySnapshot, netBroadcastInteractState, netBuildSnapshot, netFlashAvatar, netHostHandleInteract, netHostHandlePickup, netHostHandleShot, r2 } from "./sync.js";
+import { netApplyFx, netApplyInteractState, netApplyReward, netApplySnapshot, netBroadcastInteractState, netBuildSnapshot, netFlashAvatar, netHostHandleInteract, netHostHandlePickup, netHostHandleShot, netShotHeard, r2, r4 } from "./sync.js";
 import { netCloseManual, netRenderLobby, netShowView, netStatus } from "./lobby.js";
 import { netGuestAttemptDone } from "./signaling.js";
 import { netGuestHostGone, netHostGuestLeft, netLeaveSession } from "./session.js";
@@ -121,6 +122,7 @@ export function netHostHandleMessage(conn,msg){
       if (msg.maxhp) pl.maxhp=clamp(parseFloat(msg.maxhp)||100,50,2000);
       if (NET.started) netSyncGuestCompanions(pl);
       break;
+    case "chat": relayChat(pl.id,msg.text,msg.team); break;
     case "shot": netHostHandleShot(pl,msg); break;
     case "melee":
       if (S.G&&!S.G.over&&!pl.downed&&!pl.dead&&pl.unlocked&&pl.unlocked[7]){
@@ -346,12 +348,10 @@ export function netGuestHandleMessage(msg){
       case "ffaSpawn": case "ffaHurt": case "ffaKill": case "ffaState": case "ffaOver": case "dfBoom": case "dfBought":
         ffaGuestMessage(msg); break;
       case "shotfx": {
-        netFlashAvatar(msg.id);
-        var d=Math.hypot(S.player.pos.x-msg.x,S.player.pos.z-msg.z);
-        var w=WEAPONS[msg.weapon||0];
-        if (w&&d<58&&sfx[w.sfx]) sfx[w.sfx]();
+        netShotHeard(msg.id,WEAPONS[msg.weapon||0],msg.x,msg.z);
         break;
       }
+      case "chat": showChat(msg.from,msg.text,msg.team); break;
       case "nadefx": addNade(msg.kind,msg.pos,msg.vel,msg.id); break;
       case "announce": announce(msg.title,msg.sub); break;
       case "feed": feedItem(msg.txt,msg.cls); break;
@@ -453,10 +453,10 @@ export function netTick(dt){
   if (NET.mode==="guest"){
     NET.inputT-=dt;
     if (NET.inputT<=0){
-      NET.inputT=1/15;
+      NET.inputT=isPvp()?1/30:1/15;
       netSyncLocalRecord();
       netSend({t:"input",x:r2(S.player.pos.x),y:r2(S.player.pos.y),
-        z:r2(S.player.pos.z),yaw:r2(S.player.yaw),pitch:r2(S.player.pitch),
+        z:r2(S.player.pos.z),yaw:r4(S.player.yaw),pitch:r4(S.player.pitch),
         vx:r2(S.player.vel.x),vz:r2(S.player.vel.z),weapon:S.G.weapon,
         hp:Math.round(S.player.hp),maxhp:Math.round(S.player.maxhp),
         armor:Math.round(S.player.armor),downed:NET.downed,dead:NET.dead,
@@ -542,7 +542,7 @@ export function netTick(dt){
   }
   NET.snapT-=dt;
   if (NET.snapT<=0&&NET.started&&Object.keys(NET.conns).length){
-    NET.snapT=1/12;
+    NET.snapT=isPvp()?1/20:1/12;
     netBroadcast(netBuildSnapshot());
   }
 }

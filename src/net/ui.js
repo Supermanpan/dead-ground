@@ -1,3 +1,4 @@
+import { placeSettings } from "../ui/menu.js";
 import { S } from "../core/state.js";
 import { $ } from "../core/utils";
 import { audio } from "../audio/engine.js";
@@ -169,7 +170,7 @@ export function initNetUi() {
     netLeaveSession(false);
     netCloseManual();
     NET.pauseOverlay=false;
-    $("paused").classList.add("hidden");
+    $("paused").classList.add("hidden"); placeSettings("tab-settings");
     S.inMenu=true;
     $("hud").classList.add("hidden");
     $("cross").classList.add("hidden");

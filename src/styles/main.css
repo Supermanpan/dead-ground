@@ -60,10 +60,12 @@
   #scope:before,#scope:after{content:"";position:absolute;background:rgba(10,10,10,.85)}
   #scope:before{left:50%;top:0;width:1.5px;height:100%}
   #scope:after{top:50%;left:0;height:1.5px;width:100%}
-  #dmgdir{position:absolute;left:50%;top:50%;width:180px;height:180px;transform:translate(-50%,-50%);
-    z-index:6;pointer-events:none;opacity:0}
-  #dmgdir div{position:absolute;left:50%;top:-6px;width:74px;height:26px;transform:translateX(-50%);
-    background:radial-gradient(ellipse at 50% 0%,rgba(255,45,35,.85),transparent 70%);border-radius:50%}
+  #dmgdir{position:absolute;left:50%;top:50%;width:min(46vmin,340px);aspect-ratio:1;transform:translate(-50%,-50%);
+    z-index:6;pointer-events:none}
+  #dmgdir i{position:absolute;inset:0;border-radius:50%;filter:drop-shadow(0 0 5px rgba(120,0,0,.9));
+    background:conic-gradient(from -30deg,transparent 0deg,#ff3a2a 14deg,#ff5a42 46deg,transparent 60deg);
+    -webkit-mask:radial-gradient(closest-side,transparent 86%,#000 87%,#000 98%,transparent);
+    mask:radial-gradient(closest-side,transparent 86%,#000 87%,#000 98%,transparent)}
   #hurtvig{position:absolute;inset:0;z-index:4;pointer-events:none;opacity:0;
     background:radial-gradient(ellipse at 50% 50%,transparent 42%,rgba(200,10,5,.55) 100%)}
   #wavebanner{position:absolute;top:20%;left:0;right:0;text-align:center;z-index:7;pointer-events:none;
@@ -485,7 +487,7 @@
 .solo{margin:4px 0}
 #start #coopbox{margin-top:12px}
 #start #startnote{font-size:13px;margin:6px 0 0}
-#start .senswrap{justify-content:center;margin:18px 0}
+#settingsbody .senswrap{justify-content:center;margin:18px 0}
 .setbtns{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
 .controls b.in{display:inline}
 /* ---------- free for all ---------- */
@@ -588,3 +590,21 @@ body.defuse #respawn{background:none;justify-content:flex-start;padding-top:96px
 .tskill .ic{font-size:20px}.tskill b{display:block;font-size:13px}.tskill small{display:block;font-size:11px;line-height:1.35;opacity:.7}
 .tempty{opacity:.6;font-size:13px}
 @media (max-width:700px){.tabcols,#tab-skills{grid-template-columns:1fr}}
+
+/* ---------- chat ---------- */
+#chat{position:absolute;left:14px;bottom:172px;width:min(420px,70vw);z-index:9;pointer-events:none;display:none;font-size:14px}
+body.coop #chat,body.ffa #chat{display:block}
+#chatlog p{margin:3px 0 0;padding:4px 9px;background:rgba(5,8,6,.66);color:#fff;overflow-wrap:anywhere;width:fit-content;max-width:100%;transition:opacity .6s}
+#chatlog b{color:#ffb04e}
+#chatlog p.old{opacity:0}
+#chatlog.open p.old{opacity:1}
+#chatbox{display:flex;align-items:center;margin-top:6px;background:rgba(5,8,6,.9);border:1px solid #ffb04e;pointer-events:auto}
+#chatbox.hidden{display:none}
+#chatto{padding:0 10px;color:#ffb04e;font-weight:800}
+#chatin{flex:1;min-width:0;background:none;border:none;outline:none;color:#fff;font:inherit;padding:9px 10px 9px 0}
+.opt{background:#14120f;border:1px solid #6a5a3c;color:#e8ecdf;padding:8px 14px;font:inherit;cursor:pointer}
+.opt[aria-pressed="true"]{border-color:#ffb04e;background:rgba(72,48,14,.9);color:#ffd08a}
+#paused{background:rgba(6,8,8,.88)}
+.pausekeys{margin-top:10px}
+.pausekeys summary{cursor:pointer;color:#ffb04e;font-weight:800;padding:8px}
+body.coop:not(.ffa) #chat{bottom:250px}

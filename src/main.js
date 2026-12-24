@@ -39,6 +39,7 @@ import { initDebugTestHooks } from "./debug/testHooks.js";
 import { initRenderCamera } from "./render/camera.js";
 import { initGameCoins } from "./game/coins.js";
 import { initUiShop } from "./ui/shop.js";
+import { initChat } from "./ui/chat.js";
 import { initGameLoop } from "./game/loop.js";
 
 // Order matters: it is the order the original single script ran in.
@@ -61,6 +62,7 @@ S.cityObjects = S.cityObjects.concat(scene.children.slice(beforeServices));
 initGameState();
 initGameUpgrades();
 initInputInput();
+initChat();
 initCombatWeapons();
 initEntitiesCompanions();
 initGameSpawning();

@@ -2,6 +2,7 @@ import { isPvp } from "../core/state.js";
 import { closeShop } from "../ui/shop.js";
 import * as THREE from "three";
 import { S } from "../core/state.js";
+import { Track } from "./motion";
 import { $, clamp, lerp, rand } from "../core/utils";
 import { sfx } from "../audio/gunSounds.js";
 import { glowSprite } from "../render/textures.js";
@@ -114,14 +115,12 @@ export function netUpdateAvatars(dt){
   Object.keys(NET.avatars).forEach(function(id){
     var av=NET.avatars[id], pl=NET.players[id];
     if (!pl) return;
-    var k=Math.min(1,dt*11);
     var ox=av.group.position.x, oz=av.group.position.z;
-    av.group.position.x+=(pl.x-av.group.position.x)*k;
-    av.group.position.y+=(pl.y-av.group.position.y)*Math.min(1,dt*14);
-    av.group.position.z+=(pl.z-av.group.position.z)*k;
-    var wantYaw=(pl.yaw||0)+Math.PI;
-    var dy=((wantYaw-av.group.rotation.y+Math.PI*3)%(Math.PI*2))-Math.PI;
-    av.group.rotation.y+=dy*k;
+    if (!av.track) av.track=new Track();
+    av.track.push(S.perfNow,{x:pl.x,y:pl.y,z:pl.z,yaw:pl.yaw||0,pitch:pl.pitch||0});
+    var pose=av.pose=av.track.at(S.perfNow);
+    av.group.position.set(pose.x,pose.y,pose.z);
+    av.group.rotation.y=pose.yaw+Math.PI;
     var spd=dt>0?Math.hypot(av.group.position.x-ox,av.group.position.z-oz)/dt:0;
     av.animT+=dt*(2+spd*2.1);
     var gait=clamp(spd/2.4,0,2.2), t=av.animT;
@@ -145,11 +144,11 @@ export function netUpdateAvatars(dt){
       av.legL.knee.rotation.x=Math.max(0,-Math.sin(t-0.6))*0.85*gait+0.05;
       av.legR.knee.rotation.x=Math.max(0,Math.sin(t-0.6))*0.85*gait+0.05;
       /* arms up holding the gun, aim pitch on the gun group */
-      av.armR.sh.rotation.x=-1.32+(pl.pitch||0)*0.7;
-      av.armL.sh.rotation.x=-1.18+(pl.pitch||0)*0.7;
+      av.armR.sh.rotation.x=-1.32+pose.pitch*0.7;
+      av.armL.sh.rotation.x=-1.18+pose.pitch*0.7;
       av.armR.el.rotation.x=-0.25; av.armL.el.rotation.x=-0.55;
     }
-    av.gunG.rotation.x=-(pl.pitch||0);
+    av.gunG.rotation.x=-pose.pitch;
     av.gunG.visible=!down;
     if (av.weapon!==pl.weapon){
       av.weapon=pl.weapon;

@@ -80,7 +80,6 @@ document.querySelectorAll(".sensnum").forEach(function(el){
 });
 syncSensUI();
 $("soundbtn1").addEventListener("click",openSoundLab);
-$("soundbtn2").addEventListener("click",openSoundLab);
 $("labclose").addEventListener("click",closeSoundLab);
 $("labmute").addEventListener("click",toggleMute);
 }

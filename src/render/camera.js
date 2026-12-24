@@ -64,6 +64,11 @@ export function updateCameraAndGun(dt){
   /* lean into a slide */
   S.player.slideRoll=lerp(S.player.slideRoll||0,S.G&&S.G.slideT>0&&!REDUCED?0.07:0,0.18);
   camera.rotation.z+=S.player.slideRoll;
+  /* watching a team-mate: their eyes, not yours */
+  if (S.spec){
+    camera.position.set(S.spec.x,S.spec.y,S.spec.z);
+    camera.rotation.set(S.spec.pitch,S.spec.yaw,0);
+  }
   /* viewmodel */
   var gm=gunModels[S.G.weapon];
   gunModels.forEach(function(m,i){ m.group.visible=i===S.G.weapon; });

@@ -14,6 +14,8 @@ import { exitLock } from "../input/input.js";
 import { showKillPop, updateHUD, updateWeaponUI } from "../ui/hud.js";
 import { feedItem } from "../game/meta.js";
 import { NET, netBroadcast, netSend, netSendTo } from "../net/common.js";
+import { camera } from "../render/renderer.js";
+import { clearDamageDir, showDamageFrom } from "../ui/damageDir.js";
 import { ffaSpawns, layoutFor, spawnHeight } from "./layouts";
 import { dfHud, dfLateJoin, dfOnKill, dfReset, dfSetup, dfSpawn, dfStartMatch, dfTick, dfGuestMessage, isDefuse, sameTeam, teamOf } from "./defuse.js";
 import { BLAST_RADIUS, MATCH_SECONDS, MAX_HP, REGEN_DELAY, REGEN_PER_SECOND, RESPAWN_SECONDS, SCORE_LIMIT,
@@ -58,7 +60,7 @@ export function ffaStart(){
 export function ffaStop(){
   if (S.ffa) dfReset();
   Object.keys(NET.avatars).forEach(function(id){ NET.avatars[id].group.visible=true; });
-  S.ffa=null; NET.dead=false;
+  S.ffa=null; S.spec=null; NET.dead=false; clearDamageDir();
   $("ffaover").classList.add("hidden");
   $("respawn").classList.add("hidden");
 }
@@ -202,7 +204,8 @@ function kill(killer,victim,weapon,head){
 function applyKill(m){
   if (m.killer===me()&&m.victim!==me()){ showKillPop("Killed "+nameOf(m.victim)+"  +1"); sfx.kill(); }
   if (m.victim!==me()) return;
-  NET.dead=true; S.mouseDown=false; S.mouseClicked=false; S.G.zoom=0; viewmodel.visible=false;
+  NET.dead=true; S.mouseDown=false; S.mouseClicked=false; S.G.zoom=0; S.G.ads=0;
+  camera.fov=S.baseFov; camera.updateProjectionMatrix(); S.player.vel.set(0,0,0); viewmodel.visible=false;
   S.player.hp=0; respawnT=isDefuse()?0:RESPAWN_SECONDS;
   $("respawn-by").textContent=m.late?"Round in progress":m.killer===me()?"You died":"Killed by "+nameOf(m.killer);
   $("respawn-in").textContent="";
@@ -211,12 +214,7 @@ function applyKill(m){
 }
 function applyHurt(m){
   S.player.hurtT=0.55; sfx.hurt();
-  var rel=Math.atan2(m.x-S.player.pos.x,m.z-S.player.pos.z)-(S.player.yaw+Math.PI);
-  var dd=$("dmgdir");
-  dd.style.transform="translate(-50%,-50%) rotate("+(-rel*180/Math.PI)+"deg)";
-  dd.style.opacity=1;
-  clearTimeout(dd._t);
-  dd._t=setTimeout(function(){ dd.style.opacity=0; },650);
+  showDamageFrom(m.x,m.z);
 }
 
 /* ---- guest side ---- */
@@ -287,6 +285,9 @@ export function showOver(table,title){
 /* ---- per frame ---- */
 export function ffaTick(dt){
   if (!active()) return;
+  /* nobody should ever be under the map, but if it happens, put them back on it */
+  if (!NET.dead&&S.player.pos.y<spawnHeight(S.mapId,S.player.pos.x,S.player.pos.z)-1)
+    S.player.pos.y=spawnHeight(S.mapId,S.player.pos.x,S.player.pos.z);
   if (respawnT>0){
     respawnT=Math.max(0,respawnT-dt);
     $("respawn-in").textContent="Back in "+Math.ceil(respawnT)+"…";
@@ -372,7 +373,8 @@ function drawMap(){
   });
   var d=isDefuse()&&S.ffa.df;
   if (d&&(d.bomb.planted||(teamOf(me())==="t"&&!d.bomb.carrier))) dot(d.bomb.x,d.bomb.z,"#ff1f10",4.5);
-  g.save(); g.translate(at(S.player.pos.x),at(S.player.pos.z)); g.rotate(-S.player.yaw);
+  var eye=S.spec||{x:S.player.pos.x,z:S.player.pos.z,yaw:S.player.yaw};
+  g.save(); g.translate(at(eye.x),at(eye.z)); g.rotate(-eye.yaw);
   g.fillStyle="#ffffff"; g.strokeStyle="#000";
   g.beginPath(); g.moveTo(0,-6); g.lineTo(4,5); g.lineTo(-4,5); g.closePath(); g.stroke(); g.fill();
   g.restore();

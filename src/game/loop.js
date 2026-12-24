@@ -23,6 +23,7 @@ import { NET } from "../net/common.js";
 import { netUpdateSquadHUD } from "../net/players.js";
 import { netUpdateGuestWorld } from "../net/sync.js";
 import { netTick } from "../net/messages.js";
+import { updateDamageDir } from "../ui/damageDir.js";
 import { menuZombies, spawnMenuZombies } from "./flow.js";
 import { updateCameraAndGun } from "../render/camera.js";
 
@@ -114,6 +115,7 @@ export function frame(now){
       netTick(dt);
       updateCameraAndGun(dt);
       updateDmgNumbers(dt);
+      updateDamageDir(dt);
       hudT+=dt;
       if (hudT>0.2){ hudT=0; updateHUD(); updateWeaponUI(); netUpdateSquadHUD(); renderTabScreen(); }
     } else if (S.G){

@@ -115,7 +115,8 @@ window.__deadGround.test={
   setClass:function(c){ meta.cls=c; saveMeta(); buildMetaUI(); },
   evolutions:checkEvolutions,
   addCoins:addCoins, shopBuy:buyShop, atDealer:function(on){ S.atDealer=on!==false; }, build:placeBarricade,
-  gainXP:gainXP, hurt:function(n){ hurtPlayer(n); },
+  gainXP:gainXP, hurt:function(n,x,z){ hurtPlayer(n,x,z); },
+  camera:function(){ return camera.position.toArray(); },
   renderer:renderer, scene:scene,
   keys:keys
 };

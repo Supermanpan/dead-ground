@@ -1,3 +1,5 @@
+import { placeSettings } from "../ui/menu.js";
+import { clearChat } from "../ui/chat.js";
 import { removeZombie } from "../entities/zombies.js";
 import { isPvp } from "../core/state.js";
 import { setArena } from "../modes/arena.js";
@@ -102,6 +104,7 @@ export function exitToMenu(){
   ["scope","bossbar","objective","downedbanner"].forEach(function(id){ $(id).style.display="none"; });
   ["prompt","zonetoast","hitmark","killpop"].forEach(function(id){ $(id).style.opacity=0; });
   viewmodel.visible=false;
+  placeSettings("tab-settings"); clearChat();
   $("start").classList.remove("hidden");
   buildMetaUI();
   if (!menuZombies.length) spawnMenuZombies();

@@ -109,6 +109,14 @@ describe('Duneside', { timeout: 60_000 }, () => {
     }
   });
 
+  it('has a floor everywhere you can stand', () => {
+    const holes = new Set<string>();
+    for (let x = 56; x < 972; x += 2) for (let y = 16; y < 1002; y += 2) {
+      if (isOpen(x, y) && ground(px(x), px(y), 99) < up(-176)) holes.add(`${Math.round(x / 10) * 10},${Math.round(y / 10) * 10}`);
+    }
+    expect([...holes].sort().join(" ")).toBe("");
+  });
+
   it('closes the tunnels and the bridge to shots from above', () => {
     const covered = (x: number, y: number, from: number, to: number) => obstacles.some((o) => o.y0 > up(from) && o.h < up(to) + 0.1 && over(o, px(x), px(y)));
     expect(covered(390, 410, -110, 262)).toBe(true); // lower tunnels

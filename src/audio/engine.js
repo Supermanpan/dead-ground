@@ -135,13 +135,17 @@ export function claimVoice(key, max, interval, dur){
   setTimeout(function(){ v.n = Math.max(0, v.n-1); }, dur);
   return true;
 }
+/* While this is set, new sounds leave through it instead of their usual bus (placed.js). */
+export var placeNode = null;
+var placeGain = 1;
+export function setPlaceNode(node, gain){ placeNode = node; placeGain = gain; }
 export function outNode(bus, send, send2){
   var g = AC.createGain();
-  g.connect(bus || fxBus);
+  g.connect(placeNode || bus || fxBus);
   /* Reverb returns feed the master directly (shared convolvers), so scale
      each send by its channel's mixer level: turning a channel to 0 also
      silences its reverb tail on new sounds instead of leaving it ringing. */
-  var mv = mixerVol(mixKeyForBus(bus || fxBus));
+  var mv = mixerVol(mixKeyForBus(bus || fxBus)) * (placeNode ? placeGain : 1);
   if (send && reverb){
     var s = AC.createGain(); s.gain.value = send * mv;
     g.connect(s); s.connect(reverb);
