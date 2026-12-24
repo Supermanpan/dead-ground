@@ -94,7 +94,8 @@ export function updateCameraAndGun(dt){
   animateParts(gm,pose,cycle,rp);
   if (gm.kinds) Object.keys(gm.kinds).forEach(function(k){ gm.kinds[k].visible=k===S.G.nadeSel; });
   /* sprinting carries the gun lower and turned aside */
-  viewmodel.position.y=-feel.drop*run; viewmodel.rotation.y=feel.turn*run; viewmodel.position.x=-feel.turn*run*0.12;
+  var low=shape(S.G.gunDown||0)*(1-S.G.ads);
+  viewmodel.position.y=-feel.drop*low; viewmodel.rotation.y=feel.turn*low; viewmodel.position.x=-feel.turn*low*0.12;
   if (gm.optic) gm.optic.visible=!!S.G.scopes[w.id];
   if (w.scope) $("cross").style.visibility=S.G.ads>0.5?"hidden":"visible";
   S.swayX=lerp(S.swayX,0,dt*7); S.swayY=lerp(S.swayY,0,dt*7);

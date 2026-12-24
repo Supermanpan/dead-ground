@@ -58,8 +58,21 @@ test('running into a crouch slides', async ({ page }) => {
   await deploy(page);
   await page.keyboard.down('w');
   await expect.poll(async () => (await hooks(page)).speed, slow).toBeGreaterThan(5.5);
+  await page.keyboard.down('Shift');
+  await expect.poll(async () => (await hooks(page)).sprinting, slow).toBe(true);
+  // the gun fires while the slide is still going
+  const fired = page.evaluate(() => new Promise<boolean>((done) => {
+    const d = (window as any).__deadGround;
+    const start = d.state().shots;
+    const watch = () => {
+      const s = d.state();
+      if (s.shots > start) done(s.slide > 0);
+      else { if (s.slide > 0) d.test.fire(); requestAnimationFrame(watch); }
+    };
+    watch();
+  }));
   await page.keyboard.down('c');
-  await expect.poll(async () => (await hooks(page)).slide, slow).toBeGreaterThan(0);
+  expect(await fired).toBe(true);
 });
 
 test('effects and dead zombies do not pile up on the graphics card', async ({ page }) => {
@@ -240,9 +253,10 @@ test('defusal: chat opens with the mouse locked, and the number keys follow the 
   expect((await hooks(page)).locked).toBe(true);
   await page.evaluate(() => { const d = (window as any).__deadGround; d.test.money(9000); });
   await page.keyboard.press('b');
-  for (const k of ['3', '1', '6', '7', '8']) { await page.keyboard.press(k); await page.waitForTimeout(400); } // AK, Nova, HE, flash, smoke
+  for (const k of ['51', '41', '63', '61', '62']) { await page.keyboard.press(k[0]!); await page.keyboard.press(k[1]!); await page.waitForTimeout(400); } // AK, Nova, HE, flash, smoke
   await page.keyboard.press('b');
   await expect.poll(async () => (await hooks(page)).ffa.df.guns[Object.keys((await hooks(page)).ffa.df.guns)[0]!], slow).toEqual({ primary: 0, extra: 1 });
+  await expect.poll(async () => (await hooks(page)).locked, slow).toBe(true);
   for (const [key, id] of [['1', 'rifle'], ['2', 'pistol'], ['3', 'knife'], ['5', 'shotgun'], ['4', 'nade']] as const) {
     await expect.poll(async () => { await page.keyboard.press(key === '4' ? '3' : key); return held(); }, slow).toBe(key === '4' ? 'knife' : id);
     if (key === '4') { await expect.poll(async () => (await hooks(page)).switchT, slow).toBeLessThanOrEqual(0); await page.keyboard.press('4'); await expect.poll(held, slow).toBe('nade'); }
@@ -287,4 +301,42 @@ test('defusal: the dead drop their guns and others pick them up', async ({ page 
   await expect.poll(async () => (await df()).guns[info.me].primary, slow).toBe(0);
   await expect.poll(async () => (await hooks(page)).weapon, slow).toBe('rifle');
   expect((await df()).drops).toEqual([]);
+});
+
+test('defusal buy menu: columns, armour, auto-buy, re-buy and a gun for a team-mate', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('.mode[data-mode="defuse"]').click();
+  await page.locator('#startbtn').click();
+  await expect.poll(async () => (await hooks(page)).locked, slow).toBe(true);
+  const df = async () => (await hooks(page)).ffa.df;
+  const mine = async (what: string) => Object.values((await df())[what])[0] as any;
+  await page.evaluate(() => (window as any).__deadGround.test.money(9000));
+  await page.keyboard.press('b');
+  await expect(page.locator('#buylist .buycol')).toHaveCount(6);
+  await expect.poll(async () => (await hooks(page)).locked, slow).toBe(false); // the mouse is free to click
+  await expect(page.locator('#paused')).toBeHidden();
+  await page.locator('[data-id="vest"]').click();
+  await expect.poll(() => mine('armor'), slow).toEqual({ points: 100, helmet: false });
+  await expect(page.locator('[data-id="helmet"] em')).toHaveText('$350');
+  await page.locator('[data-id="rifle"]').click({ modifiers: ['Control'] });
+  await expect.poll(async () => (await df()).drops.length, slow).toBe(1);
+  expect((await mine('guns')).primary).toBeNull();
+  expect(await mine('money')).toBe(9000 - 650 - 2700);
+  await page.keyboard.press('F3');
+  await expect.poll(async () => (await mine('armor')).helmet, slow).toBe(true);
+  await expect.poll(async () => (await mine('guns')).primary, slow).toBe(0);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#buymenu')).toBeHidden();
+
+  // die, and buy the same again next round
+  await page.evaluate(() => (window as any).__deadGround.test.roundTime(0.05));
+  await expect.poll(async () => (await df()).phase, slow).toBe('live');
+  const id = Object.keys((await df()).guns)[0]!;
+  await expect.poll(async () => { await page.evaluate((i) => (window as any).__deadGround.test.claim(i, 'sniper', 1), id); return (await mine('guns')).primary; }, slow).toBeNull();
+  await expect.poll(async () => { await page.evaluate(() => (window as any).__deadGround.test.roundTime(0.05)); return (await df()).round; }, slow).toBe(2);
+  await page.evaluate(() => (window as any).__deadGround.test.money(9000));
+  await expect.poll(async () => { if (!(await page.locator('#buymenu').isVisible())) await page.keyboard.press('b'); return page.locator('#buymenu').isVisible(); }, slow).toBe(true);
+  await page.keyboard.press('F4');
+  await expect.poll(async () => (await mine('guns')).primary, slow).toBe(0);
+  expect((await mine('armor')).helmet).toBe(true);
 });

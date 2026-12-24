@@ -22,29 +22,85 @@ export const WIN_MONEY = 3250;
 export const LOSS_MONEY = 1900;
 export const PLANT_MONEY = 300;
 
+export type BuyCategory = 'equipment' | 'pistols' | 'smgs' | 'midtier' | 'rifles' | 'grenades';
+export const BUY_CATEGORIES: ReadonlyArray<{ id: BuyCategory; name: string }> = [
+  { id: 'equipment', name: 'Equipment' },
+  { id: 'pistols', name: 'Pistols' },
+  { id: 'smgs', name: 'SMGs' },
+  { id: 'midtier', name: 'Mid-Tier' },
+  { id: 'rifles', name: 'Rifles' },
+  { id: 'grenades', name: 'Grenades' },
+];
+
 export interface BuyItem {
   id: string;
   name: string;
+  cat: BuyCategory;
   price: number;
-  /** Weapon slot for guns. */
+  /** Weapon index for guns. */
   gun?: number;
   nade?: 'he' | 'flash' | 'smoke' | 'molotov' | 'decoy';
   ctOnly?: boolean;
 }
 
 export const BUY_ITEMS: ReadonlyArray<BuyItem> = [
-  { id: 'shotgun', name: 'Nova', price: 1050, gun: 1 },
-  { id: 'smg', name: 'MP5', price: 1500, gun: 3 },
-  { id: 'rifle', name: 'AK-47', price: 2700, gun: 0 },
-  { id: 'sniper', name: 'AWP', price: 4750, gun: 4 },
-  { id: 'lmg', name: 'M249', price: 5200, gun: 5 },
-  { id: 'he', name: 'HE grenade', price: 300, nade: 'he' },
-  { id: 'flash', name: 'Flashbang', price: 200, nade: 'flash' },
-  { id: 'smoke', name: 'Smoke', price: 300, nade: 'smoke' },
-  { id: 'molotov', name: 'Molotov', price: 400, nade: 'molotov' },
-  { id: 'decoy', name: 'Decoy', price: 50, nade: 'decoy' },
-  { id: 'kit', name: 'Defuse kit', price: 400, ctOnly: true },
+  { id: 'vest', name: 'Kevlar Vest', cat: 'equipment', price: 650 },
+  { id: 'helmet', name: 'Kevlar + Helmet', cat: 'equipment', price: 1000 },
+  { id: 'kit', name: 'Defuse Kit', cat: 'equipment', price: 400, ctOnly: true },
+  { id: 'pistol', name: 'USP-S', cat: 'pistols', price: 200, gun: 2 },
+  { id: 'smg', name: 'MP5-SD', cat: 'smgs', price: 1500, gun: 3 },
+  { id: 'shotgun', name: 'Nova', cat: 'midtier', price: 1050, gun: 1 },
+  { id: 'lmg', name: 'M249', cat: 'midtier', price: 5200, gun: 5 },
+  { id: 'rifle', name: 'AK-47', cat: 'rifles', price: 2700, gun: 0 },
+  { id: 'sniper', name: 'AWP', cat: 'rifles', price: 4750, gun: 4 },
+  { id: 'flash', name: 'Flashbang', cat: 'grenades', price: 200, nade: 'flash' },
+  { id: 'smoke', name: 'Smoke', cat: 'grenades', price: 300, nade: 'smoke' },
+  { id: 'he', name: 'HE Grenade', cat: 'grenades', price: 300, nade: 'he' },
+  { id: 'molotov', name: 'Molotov', cat: 'grenades', price: 400, nade: 'molotov' },
+  { id: 'decoy', name: 'Decoy', cat: 'grenades', price: 50, nade: 'decoy' },
 ];
+
+export interface Armor {
+  points: number;
+  helmet: boolean;
+}
+export const noArmor = (): Armor => ({ points: 0, helmet: false });
+/** Whether there is nothing left to gain from buying this. */
+export const armorOwned = (id: string, a: Armor): boolean => a.points >= 100 && (id === 'vest' || a.helmet);
+/** Adding a helmet to a fresh vest costs only the difference. */
+export const armorPrice = (item: BuyItem, a: Armor): number =>
+  item.id === 'helmet' && a.points >= 100 && !a.helmet ? 350 : item.price;
+
+/** Share of the damage that still reaches you through armour, by weapon. */
+const PIERCE: Record<string, number> = {
+  rifle: 0.775, shotgun: 0.5, pistol: 0.505, smg: 0.625, sniper: 0.975, lmg: 0.8, knife: 0.85, he: 0.6,
+};
+export function throughArmor(damage: number, weapon: string, head: boolean, a: Armor): { health: number; armor: Armor } {
+  const pierce = PIERCE[weapon];
+  if (pierce === undefined || a.points <= 0 || (head && !a.helmet)) return { health: damage, armor: a };
+  const health = Math.round(damage * pierce);
+  const points = Math.max(0, Math.round(a.points - (damage - health) / 2));
+  return { health, armor: { points, helmet: a.helmet && points > 0 } };
+}
+
+/** One sensible basket for the money: a gun, then armour, then a kit and grenades. */
+export function autoBuy(money: number, side: Side, owned: (id: string) => boolean): string[] {
+  const out: string[] = [];
+  const price = (id: string) => BUY_ITEMS.find((i) => i.id === id)!.price;
+  const take = (id: string) => {
+    if (owned(id) || price(id) > money) return false;
+    money -= price(id);
+    out.push(id);
+    return true;
+  };
+  if (!['rifle', 'sniper', 'lmg', 'smg', 'shotgun'].some(owned)) {
+    if (!take('rifle')) for (const id of ['smg', 'shotgun']) if (money >= price(id) + 650 && take(id)) break;
+  }
+  if (!take('helmet') && !owned('helmet')) take('vest');
+  if (side === 'ct') take('kit');
+  for (const id of ['smoke', 'flash', 'he', 'molotov']) take(id);
+  return out;
+}
 
 /** The side with fewer players; the first player in goes to T so they get the bomb. */
 export function pickTeam(teams: ReadonlyArray<Side | undefined>): Side {

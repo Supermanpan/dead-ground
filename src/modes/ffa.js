@@ -17,7 +17,7 @@ import { NET, netBroadcast, netSend, netSendTo } from "../net/common.js";
 import { camera } from "../render/renderer.js";
 import { clearDamageDir, showDamageFrom } from "../ui/damageDir.js";
 import { ffaSpawns, layoutFor, spawnHeight } from "./layouts";
-import { dfHud, dfLateJoin, dfOnKill, dfReset, dfSetup, dfSpawn, dfStartMatch, dfTick, dfGuestMessage, isDefuse, sameTeam, teamOf } from "./defuse.js";
+import { dfArmor, dfHud, dfLateJoin, dfOnKill, dfReset, dfSetup, dfSpawn, dfStartMatch, dfTick, dfGuestMessage, isDefuse, sameTeam, teamOf } from "./defuse.js";
 import { BACKSTAB, BLAST_RADIUS, KNIFE_REACH, MATCH_SECONDS, MAX_HP, REGEN_DELAY, REGEN_PER_SECOND, RESPAWN_SECONDS, SCORE_LIMIT,
   SPAWN_SHIELD, blastDamage, pickSpawn, pvpDamage, standings } from "./ffaRules";
 
@@ -187,6 +187,7 @@ function applyHit(attacker,m){
 export function applyDamage(attacker,target,dmg,from,weapon,head){
   var t=stat(target);
   if (!(dmg>0)||t.dead) return;
+  if (isDefuse()) dmg=dfArmor(target,dmg,weapon,head);
   t.hp-=dmg; t.lastHurt=S.perfNow;
   var hurt={t:"ffaHurt",x:from.x,z:from.z};
   if (target===me()) applyHurt(hurt); else netSendTo(target,hurt);

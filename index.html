@@ -37,7 +37,6 @@
     <div id="df-money" class="hidden"></div>
     <div id="df-prompt" class="hidden" role="status"></div>
     <div id="df-bar" class="hidden"><i></i></div>
-    <div id="buymenu" class="hidden"><h3>Buy <small>press a number · B closes</small></h3><div id="buylist"></div></div>
     <div id="respawn" class="hidden" role="status"><b id="respawn-by"></b><span id="respawn-in"></span></div>
     <div id="bossbar"><div id="bossname">BOSS</div><div id="bosstrack"><div id="bossfill"></div></div></div>
     <div id="objective"></div>
@@ -373,6 +372,18 @@
       <p class="tag" id="shopnote" style="font-size:13px"></p>
       <div id="shopitems"></div>
     </div>
+  </div>
+
+  <div id="buymenu" class="hidden" role="dialog" aria-label="Buy menu">
+    <div class="buypanel">
+      <div class="buytop"><b id="buymoney">$800</b><span>Buy time left <b id="buytime">0:25</b></span></div>
+      <div id="buylist"></div>
+    </div>
+    <div id="buyface" aria-hidden="true"></div>
+    <div class="buyfoot"><span>Hold Ctrl (⌘ on Mac) and click a gun to buy it for a team-mate</span>
+      <button type="button" id="buyagain">[F4] Re-buy previous</button>
+      <button type="button" id="buyauto">[F3] Auto-buy</button>
+      <button type="button" id="buyback">[Esc] Back</button></div>
   </div>
 
   <div class="overlay hidden" id="paused">

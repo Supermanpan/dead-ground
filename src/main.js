@@ -39,6 +39,7 @@ import { initDebugTestHooks } from "./debug/testHooks.js";
 import { initRenderCamera } from "./render/camera.js";
 import { initGameCoins } from "./game/coins.js";
 import { initUiShop } from "./ui/shop.js";
+import { initDefuse } from "./modes/defuse.js";
 import { initChat } from "./ui/chat.js";
 import { initGameLoop } from "./game/loop.js";
 
@@ -63,6 +64,7 @@ initGameState();
 initGameUpgrades();
 initInputInput();
 initChat();
+initDefuse();
 initCombatWeapons();
 initEntitiesCompanions();
 initGameSpawning();

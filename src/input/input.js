@@ -49,7 +49,7 @@ export function playActive(){
 export function usesMouse(){ return !isTouch || realMouseSeen; }
 /* True while the player is in the fight, not in a menu, draft or panel. */
 export function aimActive(){
-  if (S.shopOpen || !playActive() || S.leveling || !usesMouse()) return false;
+  if (S.shopOpen || S.buyOpen || !playActive() || S.leveling || !usesMouse()) return false;
   if (NET.pauseOverlay) return false;
   if (!$("soundlab").classList.contains("hidden")) return false;
   return $("mixer").classList.contains("hidden");
@@ -127,7 +127,7 @@ export function cycleZoom(){
   S.touchAds=!S.touchAds;
 }
 export function togglePause(){
-  if (!S.G||S.G.over||S.inMenu||S.leveling||S.shopOpen) return;
+  if (!S.G||S.G.over||S.inMenu||S.leveling||S.shopOpen||S.buyOpen) return;
   if (NET.mode!=="solo"){
     $("pausecoopnote").classList.remove("hidden");
     $("leavesquadbtn").classList.remove("hidden");
@@ -186,7 +186,7 @@ document.addEventListener("pointerlockchange", function(){
   if (!locked) closeChat();
   if (locked) hidePause();
   /* Losing the lock mid-fight (Esc, alt-tab) pauses. */
-  else if (wasLocked && S.G && S.G.started && !S.G.over && !S.leveling && !S.inMenu && !S.shopOpen) showPause();
+  else if (wasLocked && S.G && S.G.started && !S.G.over && !S.leveling && !S.inMenu && !S.shopOpen && !S.buyOpen) showPause();
   updateCursorState();
 });
 window.addEventListener("pointermove", function(e){
@@ -262,7 +262,8 @@ window.addEventListener("keydown", function(e){
   if (k==="enter"&&S.leveling){ e.preventDefault(); $("confirmup").click(); }
   if (k==="m") toggleMute();
   if (!S.G||S.inMenu) return;
-  if ((k==="enter"||(k==="u"&&S.gameMode==="defuse"))&&!e.repeat&&!NET.pauseOverlay&&!S.leveling&&openChat(k==="u")){
+  if (S.buyOpen&&(k==="f3"||k==="f4"||k==="backspace")) e.preventDefault();   /* not the browser's find bar */
+  if ((k==="enter"||(k==="u"&&S.gameMode==="defuse"))&&!e.repeat&&!S.buyOpen&&!NET.pauseOverlay&&!S.leveling&&openChat(k==="u")){
     e.preventDefault(); return;
   }
   if (isDefuse()&&!e.repeat&&dfKey(k)) return;

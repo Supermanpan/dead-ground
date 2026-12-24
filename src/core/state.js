@@ -30,6 +30,7 @@ export const S = {
   slamRing: undefined,
   objectiveProp: undefined,
   shopOpen: false,
+  buyOpen: false,
 };
 
 /** Player-versus-player modes share health and hit rules and have no zombies. */

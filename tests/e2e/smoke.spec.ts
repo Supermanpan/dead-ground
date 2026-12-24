@@ -255,7 +255,8 @@ test('bomb defusal: buy, plant at a site and the bomb wins the round', async ({ 
   /* money is 800: a flashbang is affordable, the AK is not */
   await page.keyboard.press('b');
   await expect(page.locator('#buymenu')).toBeVisible();
-  await page.keyboard.press('7'); /* flashbang */
+  await page.keyboard.press('6'); /* grenades, then the first one: flashbang */
+  await page.keyboard.press('1');
   await expect.poll(async () => (await hooks(page)).nades.flash).toBe(1);
   await expect(page.locator('#buylist button[data-id="rifle"]')).toBeDisabled();
   await page.keyboard.press('b');

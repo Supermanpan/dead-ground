@@ -15,7 +15,7 @@ import { showKillPop, updateHUD, updateWeaponUI } from "../ui/hud.js";
 import { NET, netBroadcast, netBroadcastRoster, netSend, netSendStats, netSendTo } from "../net/common.js";
 import { netRenderLobby } from "../net/lobby.js";
 import { applyDamage, ids, me, nameOf, position, showOver, standingsRows, stat } from "./ffa.js";
-import { BOMB_SECONDS, BUY_ITEMS, BUY_SECONDS, DEFUSE_SECONDS, FREEZE_SECONDS, HALF_ROUNDS, KILL_MONEY,
+import { BOMB_SECONDS, BUY_ITEMS, BUY_SECONDS, DEFUSE_SECONDS, armorOwned, armorPrice, noArmor, throughArmor, FREEZE_SECONDS, HALF_ROUNDS, KILL_MONEY,
   KIT_DEFUSE_SECONDS, LOSS_MONEY, OVER_SECONDS, PLANT_MONEY, PLANT_SECONDS, ROUND_SECONDS, START_MONEY,
   WIN_MONEY, canJoin, matchResult, pay, pickTeam, roundWinner } from "./defuseRules";
 import { defuseLayout, spawnHeight } from "./layouts";
@@ -23,12 +23,12 @@ import { PISTOL, KNIFE, NADE, bestGun, full, nextSlot, noGuns, owns, slotWeapon,
 import { NADE_KINDS, NADE_NAMES, canCarry, nadeCount, startNades } from "../combat/nades";
 import { clearNades, cycleNade } from "../combat/grenades.js";
 import { switchWeapon } from "../combat/weapons.js";
+import { buyClock, buyMenuKey, buyMenuOpen, buyMenuRound, closeBuyMenu, initBuyMenu, noteBought, openBuyMenu, renderBuyMenu, wireBuyMenu } from "./buyMenu.js";
 import { drawDrops } from "./drops.js";
 import { groundHeightAt } from "../world/zones.js";
 
-var sentUse=false, buyOpen=false, bombMesh=null, beepT=0, lastPhase="", lastRound=0;
+var sentUse=false, bombMesh=null, beepT=0, lastPhase="", lastRound=0;
 var equipNext=null, useHeld=false, dropId=0;
-var BUY_KEYS=["1","2","3","4","5","6","7","8","9","0","-"];
 
 export var isDefuse=function(){ return S.gameMode==="defuse"; };
 var df=function(){ return S.ffa&&S.ffa.df; };
@@ -61,14 +61,14 @@ export function chooseTeam(side){
 
 /* ---- match and rounds (host) ---- */
 export function dfReset(){
-  sentUse=false; lastPhase=""; lastRound=0; closeBuy();
+  sentUse=false; lastPhase=""; lastRound=0; closeBuyMenu(false);
   S.holdStill=false; equipNext=null; useHeld=false; drawDrops([]);
   if (bombMesh) bombMesh.visible=false;
   ["df-prompt","df-bar","df-money"].forEach(function(i){ $(i).classList.add("hidden"); });
 }
 export function dfSetup(){
   dfReset();
-  S.ffa.df={round:0,phase:"freeze",t:FREEZE_SECONDS,score:{ct:0,t:0},teams:{},money:{},kit:{},use:{},guns:{},drops:[],
+  S.ffa.df={round:0,phase:"freeze",t:FREEZE_SECONDS,score:{ct:0,t:0},teams:{},money:{},kit:{},use:{},guns:{},armor:{},drops:[],
     had:{ct:0,t:0},bomb:{carrier:null,x:0,y:0,z:0,planted:false,site:null},prog:0,who:null,need:1};
 }
 export function dfStartMatch(){
@@ -88,7 +88,7 @@ function startRound(wipe){
   ids().forEach(function(id){
     var s=stat(id), side=d.teams[id]||(d.teams[id]="t");
     var fresh=wipe||s.dead||!s.spawned;
-    if (fresh){ d.kit[id]=false; d.guns[id]=noGuns(); }
+    if (fresh){ d.kit[id]=false; d.guns[id]=noGuns(); d.armor[id]=noArmor(); }
     if (d.money[id]===undefined) d.money[id]=START_MONEY;
     var map=defuseLayout(S.mapId);
     var cell=map.SPAWNS[side][count[side]++%map.SPAWNS[side].length];
@@ -111,7 +111,7 @@ export function dfLateJoin(id){
   var d=df(), pl=NET.players[id];
   if (!d||!pl) return;
   assignTeams();
-  d.teams[id]=pl.team; d.money[id]=START_MONEY; d.guns[id]=noGuns();
+  d.teams[id]=pl.team; d.money[id]=START_MONEY; d.guns[id]=noGuns(); d.armor[id]=noArmor();
   var s=stat(id); s.hp=0; s.dead=true; pl.dead=true;
   netSendTo(id,{t:"ffaKill",killer:id,victim:id,late:true});
   netBroadcastRoster();
@@ -119,11 +119,18 @@ export function dfLateJoin(id){
 export function dfOnKill(killer,victim){
   var d=df();
   if (killer!==victim&&!sameTeam(killer,victim)) d.money[killer]=pay(d.money[killer]||0,KILL_MONEY);
-  d.kit[victim]=false; d.use[victim]=false;
+  d.kit[victim]=false; d.use[victim]=false; d.armor[victim]=noArmor();
   if (d.bomb.carrier===victim) dropBomb(position(victim));
   var g=gunsOf(victim), at=position(victim);
   [g.primary,g.extra].forEach(function(gun,i){ if (gun!==null) dropGun(gun,at,i?0.5:-0.3,victim); });
   d.guns[victim]=noGuns();
+}
+function armorOf(id){ var d=df(); return d.armor[id]||(d.armor[id]=noArmor()); }
+/* Host: wears the target's armour down and returns the damage that gets through. */
+export function dfArmor(id,dmg,weapon,head){
+  var hit=throughArmor(dmg,weapon,!!head,armorOf(id));
+  df().armor[id]=hit.armor;
+  return hit.health;
 }
 /* ---- guns on the ground (host) ---- */
 function gunsOf(id){ var d=df(); return d.guns[id]||(d.guns[id]=noGuns()); }
@@ -146,7 +153,7 @@ function pickups(){
   d.drops=d.drops.filter(function(o){
     var id=ids().filter(function(p){
       var g=gunsOf(p);
-      return !stat(p).dead&&!full(g)&&!owns(g,o.gun)&&close(position(p),o,1.3)&&!(o.from===p&&S.perfNow-o.t<1.5);
+      return !stat(p).dead&&!full(g)&&!owns(g,o.gun)&&close(position(p),o,1.3)&&!(o.from===p&&(o.gift||S.perfNow-o.t<1.5));
     })[0];
     if (!id) return true;
     giveGun(id,o.gun);
@@ -269,31 +276,48 @@ export function dfHostMessage(id,msg){
   if (msg.t==="dfTeam"){ setTeam(id,msg.team); return; }
   if (!d) return;
   if (msg.t==="dfUse") d.use[id]=!!msg.on;
-  else if (msg.t==="dfBuy") sell(id,msg.item);
+  else if (msg.t==="dfBuy") sell(id,msg.item,!!msg.gift);
   else if (msg.t==="dfSwap") swapGun(id,msg.id|0);
 }
 export function dfGuestMessage(msg){
   if (msg.t==="dfBoom") boom(msg.x,msg.z,msg.y);
-  else if (msg.t==="dfBought") bought(msg.item);
+  else if (msg.t==="dfBought") bought(msg.item,msg.gift);
 }
-function sell(id,itemId){
-  var d=df(), item=BUY_ITEMS.filter(function(i){ return i.id===itemId; })[0];
-  if (!item||stat(id).dead) return;
+function itemById(id){ return BUY_ITEMS.filter(function(i){ return i.id===id; })[0]; }
+function priceFor(id,item){ return armorPrice(item,armorOf(id)); }
+function hasItem(id,item){
+  if (item.gun===PISTOL) return true;
+  if (item.gun!==undefined) return owns(gunsOf(id),item.gun);
+  if (item.id==="kit") return !!df().kit[id];
+  return !item.nade&&armorOwned(item.id,armorOf(id));
+}
+/* Host. A gift is a gun put on the ground for a team-mate instead of in your hands. */
+function sell(id,itemId,gift){
+  var d=df(), item=itemById(itemId);
+  if (!item||stat(id).dead||item.gun===PISTOL) return;
   if (!(d.phase==="freeze"||(d.phase==="live"&&ROUND_SECONDS-d.t<BUY_SECONDS))) return;
-  if (item.ctOnly&&(teamOf(id)!=="ct"||d.kit[id])) return;
-  if ((d.money[id]||0)<item.price||(item.gun!==undefined&&owns(gunsOf(id),item.gun))) return;
-  d.money[id]-=item.price;
+  if (item.ctOnly&&teamOf(id)!=="ct") return;
+  gift=gift&&item.gun!==undefined;
+  if (!gift&&hasItem(id,item)) return;
+  var price=priceFor(id,item);
+  if ((d.money[id]||0)<price) return;
+  d.money[id]-=price;
   if (item.id==="kit") d.kit[id]=true;
-  if (item.gun!==undefined) giveGun(id,item.gun);
-  if (id===me()) bought(item.id); else netSendTo(id,{t:"dfBought",item:item.id});
+  if (item.id==="vest") d.armor[id]={points:100,helmet:armorOf(id).helmet};
+  if (item.id==="helmet") d.armor[id]={points:100,helmet:true};
+  if (gift){ dropGun(item.gun,position(id),0.6,id); d.drops[d.drops.length-1].gift=true; }
+  else if (item.gun!==undefined) giveGun(id,item.gun);
+  if (id===me()) bought(item.id,gift); else netSendTo(id,{t:"dfBought",item:item.id,gift:gift});
 }
-function bought(itemId){
-  var item=BUY_ITEMS.filter(function(i){ return i.id===itemId; })[0], G=S.G;
+function bought(itemId,gift){
+  var item=itemById(itemId), G=S.G;
   if (!item||!G) return;
-  if (item.gun!==undefined){
+  if (!gift) noteBought(item.id);
+  if (gift) showKillPop(item.name+" dropped for a team-mate");
+  else if (item.gun!==undefined){
     equipNext=item.gun;
   } else if (item.nade){ G.nades[item.nade]++; G.nadeSel=item.nade; }
-  sfx.pickup(); updateHUD(); updateWeaponUI(); renderBuy();
+  sfx.pickup(); updateHUD(); updateWeaponUI(); renderBuyMenu();
 }
 
 /* ---- local player ---- */
@@ -317,39 +341,35 @@ function canBuy(){
   var d=df();
   return !!d&&!NET.dead&&(d.phase==="freeze"||(d.phase==="live"&&ROUND_SECONDS-d.t<BUY_SECONDS));
 }
-function buy(item){
-  if (!canBuy()) return;
+function buySeconds(){
   var d=df();
-  if (item.gun!==undefined&&owns(gunsOf(me()),item.gun)) return;
-  if (item.nade&&!canCarry(S.G.nades,item.nade)){ showKillPop("You cannot carry another"); return; }
-  if ((d.money[me()]||0)<item.price){ showKillPop("Not enough money"); return; }
-  if (authority()) sell(me(),item.id); else netSend({t:"dfBuy",item:item.id});
+  return d.phase==="freeze"?d.t+BUY_SECONDS:d.phase==="live"?BUY_SECONDS-(ROUND_SECONDS-d.t):0;
 }
-function items(){
-  return BUY_ITEMS.filter(function(i){ return !i.ctOnly||teamOf(me())==="ct"; });
+/* opts.gift buys a gun for a team-mate; opts.quiet leaves out the reasons for a no. */
+function buy(itemId,opts){
+  var item=itemById(itemId), d=df(), say=opts.quiet?function(){}:showKillPop;
+  if (!item||!canBuy()) return;
+  if (!(opts.gift&&item.gun!==undefined)&&hasItem(me(),item)) return;
+  if (item.nade&&!canCarry(S.G.nades,item.nade)){ say("You cannot carry another"); return; }
+  if ((d.money[me()]||0)<priceFor(me(),item)){ say("Not enough money"); return; }
+  if (authority()) sell(me(),item.id,!!opts.gift); else netSend({t:"dfBuy",item:item.id,gift:!!opts.gift});
 }
-function renderBuy(){
-  if (!buyOpen) return;
-  var box=$("buylist"), d=df(), money=d.money[me()]||0;
-  box.textContent="";
-  items().forEach(function(item,i){
-    var owned=item.gun!==undefined?owns(gunsOf(me()),item.gun):(item.id==="kit"&&d.kit[me()]);
-    var b=document.createElement("button");
-    b.type="button"; b.dataset.id=item.id; b.disabled=owned||money<item.price;
-    b.textContent=BUY_KEYS[i]+"  "+item.name+"  —  "+(owned?"owned":"$"+item.price);
-    b.addEventListener("click",function(){ buy(item); });
-    box.appendChild(b);
-  });
+export function initDefuse(){
+  initBuyMenu({seconds:buySeconds,buy:buy,side:function(){ return teamOf(me()); },
+    money:function(){ return df().money[me()]||0; },
+    owned:function(id){ return hasItem(me(),itemById(id)); },
+    price:function(item){ return priceFor(me(),item); }});
+  wireBuyMenu();
 }
-function openBuy(){
-  if (!canBuy()){ showKillPop("Buy time is over"); return; }
-  buyOpen=true; $("buymenu").classList.remove("hidden"); renderBuy();
-}
-function closeBuy(){ buyOpen=false; $("buymenu").classList.add("hidden"); }
-/* Returns true when the key was for the buy menu. */
+/* Returns true when the key was for the buy menu or a weapon slot. */
 export function dfKey(k){
-  if (k==="b"){ if (buyOpen) closeBuy(); else openBuy(); return true; }
-  if (buyOpen&&BUY_KEYS.indexOf(k)>=0){ var item=items()[BUY_KEYS.indexOf(k)]; if (item) buy(item); return true; }
+  if (k==="b"){
+    if (buyMenuOpen()) closeBuyMenu(true);
+    else if (canBuy()) openBuyMenu();
+    else showKillPop("Buy time is over");
+    return true;
+  }
+  if (buyMenuKey(k)) return true;
   if (k<"0"||k>"9"||k.length>1) return false;
   if (NET.dead) return true;
   var nades=nadeCount(S.G.nades), to=slotWeapon(gunsOf(me()),k,nades);
@@ -388,7 +408,7 @@ function syncGuns(){
     if (equipNext===null) sfx.pickup();
     equipNext=null;
   });
-  if (changed){ updateWeaponUI(); netSendStats(); renderBuy(); }
+  if (changed){ updateWeaponUI(); netSendStats(); renderBuyMenu(); }
 }
 /* The weapon list on the right of the screen: [key, text, in hand]. */
 export function dfSlots(){
@@ -448,7 +468,10 @@ export function dfTick(dt){
     lastPhase=d.phase;
     if (d.phase==="freeze") showKillPop("Buy time — press B");
   }
-  if (!canBuy()&&buyOpen) closeBuy();
+  if (!canBuy()) closeBuyMenu(!NET.dead);
+  buyMenuRound(d.round); buyClock();
+  var arm=NET.dead?0:armorOf(id).points;
+  if (arm!==S.player.armor){ S.player.armor=arm; updateHUD(); renderBuyMenu(); }
 
   var can="";
   if (!NET.dead&&d.phase==="live"&&b.carrier===id&&defuseLayout(S.mapId).siteAt(p.x,p.z)&&S.player.grounded) can="plant";
@@ -485,7 +508,7 @@ export function dfTick(dt){
   var money=$("df-money");
   money.classList.remove("hidden");
   money.textContent="$"+(d.money[id]||0);
-  if (buyOpen&&money._v!==money.textContent){ money._v=money.textContent; renderBuy(); }
+  if (money._v!==money.textContent){ money._v=money.textContent; renderBuyMenu(); }
 }
 export function dfHud(){
   var d=df(), t=Math.max(0,Math.ceil(d.t));

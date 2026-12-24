@@ -88,7 +88,8 @@ export function updatePlayer(dt){
   if (!crouch||NET.downed) S.G.slideT=0;
   var sliding=S.G.slideT>0;
   S.G.sprinting=!!(sprintWanted(fwd>0.1&&!busy&&!crouch)&&!crouch&&!busy&&fwd>0.1&&!NET.downed);
-  if (S.G.sprinting||sliding) S.G.sprintOut=0.18;
+  if (sliding) S.G.sprintOut=0;                 /* the gun is up all through a slide */
+  else if (S.G.sprinting) S.G.sprintOut=0.18;
   else S.G.sprintOut=Math.max(0,S.G.sprintOut-dt);
   var full=fullSpeed();
   var maxSpeed=full*(crouch?CROUCH_FACTOR:(S.G.sprinting?SPRINT_FACTOR:1));
@@ -168,6 +169,7 @@ export function updatePlayer(dt){
   S.G.ads=clamp(S.G.ads+(wantAds&&S.G.boltT<=0?dt*rateIn:-dt*rateIn*1.3),0,1);
   var feel=REDUCED?sprintFeel("off"):sprintFeel(S.sprintFeel);
   S.G.sprintK=easeSprint(S.G.sprintK||0,S.G.sprinting||sliding,dt,feel);
+  S.G.gunDown=easeSprint(S.G.gunDown||0,S.G.sprinting,dt*(sliding?2.5:1),feel);
   var zoomFov=w.scope?w.adsFov:(S.G.scopes[w.id]?40:S.baseFov*0.78);
   var targetFov=lerp(S.baseFov+feel.fov*shape(S.G.sprintK),zoomFov,S.G.ads*S.G.ads*(3-2*S.G.ads));
   if (Math.abs(camera.fov-targetFov)>0.05){
