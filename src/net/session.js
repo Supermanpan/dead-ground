@@ -7,7 +7,7 @@ import { scene } from "../render/renderer.js";
 import { escapeHtml } from "../input/input.js";
 import { buildMetaUI, feedItem } from "../game/meta.js";
 import { NET, netMaxPlayers, NET_SPAWNS, NET_VERSION, netBroadcast, netBroadcastRoster, netClearGuestCompanions, netLocalRecord, netPlayerCount, netSend, netSendStats, netSendTo, netSyncGuestCompanions, netSyncLocalRecord, netZombieTarget } from "./common.js";
-import { netCheckTeamWipe, netEnsureAvatars, netRespawnSelf, netUpdateSquadHUD } from "./players.js";
+import { netDropAvatar, netCheckTeamWipe, netEnsureAvatars, netRespawnSelf, netUpdateSquadHUD } from "./players.js";
 import { hasOwnRelay, hasRelayCandidate, joinReport } from "./diagnostics";
 import { netClearGuestWorld } from "./sync.js";
 import { netCopyWithFeedback, netFlashManual, netOpenManual, netPeerId, netReadName, netRenderLobby, netRequireName, netRoomCode, netShowView, netStatus } from "./lobby.js";
@@ -898,7 +898,7 @@ export function netLeaveSession(silent){
     if (id!==NET.myId) netClearGuestCompanions(NET.players[id]);
   });
   Object.keys(NET.avatars).forEach(function(id){
-    scene.remove(NET.avatars[id].group);
+    netDropAvatar(NET.avatars[id]);
   });
   NET.avatars={};
   netClearGuestWorld();

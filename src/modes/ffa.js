@@ -13,6 +13,7 @@ import { magSize } from "../game/upgrades.js";
 import { exitLock } from "../input/input.js";
 import { showKillPop, updateHUD, updateWeaponUI } from "../ui/hud.js";
 import { feedItem } from "../game/meta.js";
+import { netWarmCharacters } from "../net/players.js";
 import { closeBuyMenu } from "./buyMenu.js";
 import { chargeZeus, ffaEquip, ffaKitSpawned, ffaKitStart } from "./ffaBuy.js";
 import { noArmor, throughArmor } from "./defuseRules";
@@ -55,6 +56,7 @@ export function ffaStart(){
   var G=S.G;
   G.stats.headMul=2;
   G.scopes={};
+  if (NET.mode!=="solo") netWarmCharacters();       /* now, not in the middle of a round */
   if (!isDefuse()) ffaKitStart();
   loadout();
   if (isDefuse()) dfSetup(); else dfReset();

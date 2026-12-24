@@ -6,9 +6,10 @@ import { Track } from "./motion";
 import { $, clamp, lerp, rand } from "../core/utils";
 import { sfx } from "../audio/gunSounds.js";
 import { glowSprite } from "../render/textures.js";
-import { MAT, box, cyl, mesh, scene, sph } from "../render/renderer.js";
+import { scene } from "../render/renderer.js";
+import { CHARACTERS } from "../render/characters.js";
+import { aimPose, holdGun, makeBody, warmBodies } from "../render/bodies.js";
 import { groundHeightAt, markerSprite } from "../world/zones.js";
-import { limb } from "../entities/zombies.js";
 import { escapeHtml } from "../input/input.js";
 import { showKillPop, updateHUD } from "../ui/hud.js";
 import { feedItem } from "../game/meta.js";
@@ -44,71 +45,58 @@ export function netDrawNameplate(av,pl){
   g.fillRect(40,46,176*frac,9);
   av.plate.tex.needsUpdate=true;
 }
-export function netBuildAvatar(pl){
+/* Which of the six someone is: by team in Bomb Defusal, by seat everywhere else. The same on every screen. */
+export function netCharacter(id){
+  if (!isDefuse()||!S.ffa) return ALL[((NET.players[id]||{}).slot||0)%ALL.length];
+  var team=teamOf(id), mates=Object.keys(NET.players).filter(function(x){ return teamOf(x)===team; }).sort();
+  return CHARACTERS[team==="ct"?"ct":"t"][Math.max(0,mates.indexOf(id))%3].id;
+}
+var ALL=[0,1,2].reduce(function(l,i){ return l.concat(CHARACTERS.ct[i].id,CHARACTERS.t[i].id); },[]);
+export function netWarmCharacters(){ warmBodies(ALL); }
+export function netBuildAvatar(pl,character){
   var col=new THREE.Color(pl.color);
-  var suit=new THREE.MeshStandardMaterial({color:0x2c332a,roughness:0.85});
   var accent=new THREE.MeshStandardMaterial({color:col,roughness:0.5,
     emissive:col,emissiveIntensity:0.35});
-  var skinM=new THREE.MeshStandardMaterial({color:0xc9a17a,roughness:0.7});
-  var g=new THREE.Group(); scene.add(g);
-  var hips=new THREE.Group(); hips.position.y=0.98; g.add(hips);
-  var torso=mesh(cyl(0.24,0.18,0.56,12),suit,0,0.3,0,hips); torso.scale.z=0.72;
-  var vest=mesh(box(0.44,0.42,0.3),accent,0,0.32,0,hips);
-  mesh(box(0.34,0.44,0.16),suit,0,0.32,-0.24,hips); /* backpack */
-  var headG=new THREE.Group(); headG.position.y=0.72; hips.add(headG);
-  mesh(sph(0.14,14),skinM,0,0.08,0,headG);
-  var helm=mesh(sph(0.165,14),accent,0,0.14,-0.01,headG);
-  helm.scale.set(1,0.78,1);
-  mesh(box(0.3,0.05,0.1),suit,0,0.1,0.15,headG);
-  function mkArm(side){
-    var sh=new THREE.Group(); sh.position.set(side*0.3,0.52,0); hips.add(sh);
-    var upper=limb(0.065,0.052,0.32,suit); sh.add(upper);
-    var el=new THREE.Group(); el.position.y=-0.32; upper.add(el);
-    var fore=limb(0.05,0.042,0.3,skinM); el.add(fore);
-    return {sh:sh,el:el};
-  }
-  function mkLeg(side){
-    var hip=new THREE.Group(); hip.position.set(side*0.13,-0.04,0); hips.add(hip);
-    var thigh=limb(0.09,0.065,0.46,suit); hip.add(thigh);
-    var knee=new THREE.Group(); knee.position.y=-0.46; thigh.add(knee);
-    var shin=limb(0.06,0.045,0.44,suit); knee.add(shin);
-    mesh(box(0.1,0.07,0.26),MAT.blackMetal,0,-0.47,0.06,shin);
-    return {hip:hip,knee:knee};
-  }
-  var armL=mkArm(-1), armR=mkArm(1), legL=mkLeg(-1), legR=mkLeg(1);
-  /* gun held forward, length varies by weapon */
-  var gunG=new THREE.Group(); gunG.position.set(0.16,0.42,0.18); hips.add(gunG);
-  var gunBody=mesh(box(0.07,0.11,0.62),MAT.blackMetal,0,0,0.24,gunG);
-  var gunBarrel=mesh(cyl(0.02,0.02,0.34,8),MAT.steel,0,0.02,0.68,gunG);
-  gunBarrel.rotation.x=Math.PI/2;
-  mesh(box(0.05,0.16,0.07),MAT.blackMetal,0,-0.12,0.3,gunG);
+  var av=makeBody(character,accent), g=av.group, gunG=av.gunG; scene.add(g);
   var flash=glowSprite("rgba(255,190,90,1)",0.85,0);
   flash.position.set(0,0.02,0.9); gunG.add(flash);
   var ring=new THREE.Mesh(new THREE.TorusGeometry(0.62,0.035,8,28),
     new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:0.85,
       blending:THREE.AdditiveBlending,depthWrite:false}));
   ring.rotation.x=Math.PI/2; ring.position.y=0.05; g.add(ring);
-  g.traverse(function(o){ if (o.isMesh) o.castShadow=false; });
-  torso.castShadow=true; vest.castShadow=true;
-  var av={accent:accent,team:null,group:g,hips:hips,headG:headG,armL:armL,armR:armR,legL:legL,
-    legR:legR,gunG:gunG,gunBody:gunBody,flash:flash,ring:ring,
-    plate:netNameplate(pl),animT:rand(0,9),tx:pl.x||0,ty:pl.y||0,tz:pl.z||0,
-    tyaw:pl.yaw||0,weapon:-1};
+  Object.assign(av,{accent:accent,team:null,flash:flash,ring:ring,
+    plate:netNameplate(pl),animT:rand(0,9),weapon:-1});
   g.add(av.plate.sprite);
   g.position.set(pl.x||0,pl.y||0,pl.z||0);
   return av;
 }
+/* The bodies are shared between players, so only what belongs to this one is freed. */
+export function netDropAvatar(av){
+  scene.remove(av.group);
+  av.plate.tex.dispose(); av.plate.sprite.material.dispose(); av.accent.dispose();
+  av.ring.geometry.dispose(); av.ring.material.dispose();
+}
 export function netEnsureAvatars(){
   Object.keys(NET.players).forEach(function(id){
     if (id===NET.myId) return;
-    if (!NET.avatars[id]) NET.avatars[id]=netBuildAvatar(NET.players[id]);
+    var who=netCharacter(id), old=NET.avatars[id];
+    if (old&&old.character===who) return;
+    var av=NET.avatars[id]=netBuildAvatar(NET.players[id],who);
+    if (old){                                  /* changed sides: new clothes, same place */
+      av.track=old.track; av.pose=old.pose; av.group.position.copy(old.group.position); av.group.visible=old.group.visible;
+      netDropAvatar(old);
+    }
   });
   Object.keys(NET.avatars).forEach(function(id){
     if (!NET.players[id]||id===NET.myId){
-      scene.remove(NET.avatars[id].group);
+      netDropAvatar(NET.avatars[id]);
       delete NET.avatars[id];
     }
   });
+}
+function bend(joint,x,z,dt){
+  var k=Math.min(1,dt*8), r=joint.rotation;
+  r.set(lerp(r.x,x,k),lerp(r.y,0,k),lerp(r.z,z,k));
 }
 export function netUpdateAvatars(dt){
   netEnsureAvatars();
@@ -124,36 +112,34 @@ export function netUpdateAvatars(dt){
     var spd=dt>0?Math.hypot(av.group.position.x-ox,av.group.position.z-oz)/dt:0;
     av.animT+=dt*(2+spd*2.1);
     var gait=clamp(spd/2.4,0,2.2), t=av.animT;
-    var down=pl.downed||pl.dead;
-    av.hips.rotation.x=lerp(av.hips.rotation.x,down?-1.35:0.05,dt*8);
+    var down=!!(pl.downed||pl.dead);
+    if (av.weapon!==pl.weapon){
+      av.weapon=pl.weapon; holdGun(av,pl.weapon);
+      av.flash.position.set(0,0.02,(av.tip||0.5)+0.05);
+    }
+    var low=pl.crouch&&pl.grounded&&!down;
+    av.hips.rotation.x=lerp(av.hips.rotation.x,down?-1.45:0.05,Math.min(1,dt*8));
     av.hips.position.y=lerp(av.hips.position.y,
-      down?0.32:(pl.crouch?0.62:0.98+Math.abs(Math.sin(t))*0.04*gait),dt*10);
+      down?0.24:(pl.crouch?0.62:0.98+Math.abs(Math.sin(t))*0.04*gait),Math.min(1,dt*10));
+    av.gunG.visible=!down;
     if (down){
-      av.armL.sh.rotation.x=lerp(av.armL.sh.rotation.x,-2.6,dt*6);
-      av.armR.sh.rotation.x=lerp(av.armR.sh.rotation.x,-0.4,dt*6);
-      av.legL.hip.rotation.x=lerp(av.legL.hip.rotation.x,0.15,dt*6);
-      av.legR.hip.rotation.x=lerp(av.legR.hip.rotation.x,-0.1,dt*6);
-    } else if (!pl.grounded){
-      av.legL.hip.rotation.x=lerp(av.legL.hip.rotation.x,-0.55,dt*8);
-      av.legR.hip.rotation.x=lerp(av.legR.hip.rotation.x,0.35,dt*8);
-      av.legL.knee.rotation.x=0.8; av.legR.knee.rotation.x=0.4;
-      av.armL.sh.rotation.x=-1.15; av.armR.sh.rotation.x=-1.3;
+      bend(av.armL.sh,-0.5,-0.9,dt); bend(av.armL.el,-0.4,0,dt);
+      bend(av.armR.sh,-0.1,0.7,dt); bend(av.armR.el,-0.9,0,dt);
+      bend(av.legL.hip,0.12,-0.2,dt); bend(av.legR.hip,-0.35,0.16,dt);
+      bend(av.legL.knee,0.1,0,dt); bend(av.legR.knee,0.7,0,dt);
     } else {
       var swing=Math.sin(t)*0.62*gait;
-      av.legL.hip.rotation.x=swing; av.legR.hip.rotation.x=-swing;
-      av.legL.knee.rotation.x=Math.max(0,-Math.sin(t-0.6))*0.85*gait+0.05;
-      av.legR.knee.rotation.x=Math.max(0,Math.sin(t-0.6))*0.85*gait+0.05;
-      /* arms up holding the gun, aim pitch on the gun group */
-      av.armR.sh.rotation.x=-1.32+pose.pitch*0.7;
-      av.armL.sh.rotation.x=-1.18+pose.pitch*0.7;
-      av.armR.el.rotation.x=-0.25; av.armL.el.rotation.x=-0.55;
-    }
-    av.gunG.rotation.x=-pose.pitch;
-    av.gunG.visible=!down;
-    if (av.weapon!==pl.weapon){
-      av.weapon=pl.weapon;
-      var lens=[1,0.92,0.45,0.8,1.35,1.15,0.85,0.7,0.3,0.15];
-      av.gunBody.scale.z=lens[pl.weapon]||1;
+      if (!pl.grounded){ bend(av.legL.hip,-0.55,0,dt); bend(av.legR.hip,0.35,0,dt); bend(av.legL.knee,0.8,0,dt); bend(av.legR.knee,0.4,0,dt); }
+      else if (low){                         /* one foot forward, the other knee low */
+        bend(av.legL.hip,-1.25+swing*0.4,-0.1,dt); bend(av.legL.knee,1.74,0,dt);
+        bend(av.legR.hip,-0.35-swing*0.4,0.1,dt); bend(av.legR.knee,1.6,0,dt);
+      } else {
+        av.legL.hip.rotation.set(swing-0.075,0,-0.03); av.legR.hip.rotation.set(-swing-0.075,0,0.03);
+        av.legL.knee.rotation.x=Math.max(0,-Math.sin(t-0.6))*0.85*gait+0.05;
+        av.legR.knee.rotation.x=Math.max(0,Math.sin(t-0.6))*0.85*gait+0.05;
+      }
+      aimPose(av,pose.pitch);
+      av.headG.rotation.x=-pose.pitch*0.6;
     }
     av.flash.material.opacity=Math.max(0,av.flash.material.opacity-dt*16);
     av.ring.material.opacity=pl.downed?(0.55+Math.sin(S.perfNow*7)*0.4):0.5;

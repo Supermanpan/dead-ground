@@ -2,7 +2,8 @@
 import { S } from "../core/state.js";
 import { $ } from "../core/utils";
 import { WEAPONS } from "../game/state.js";
-import { netBuildAvatar } from "../net/players.js";
+import { NET } from "../net/common.js";
+import { netBuildAvatar, netCharacter } from "../net/players.js";
 import { gunSilhouette, nadeSilhouette, portrait } from "../render/snapshots.js";
 import { clearKeys, exitLock, requestLock } from "../input/input.js";
 import { showKillPop } from "../ui/hud.js";
@@ -153,10 +154,10 @@ export function renderBuyMenu(){
 }
 /* Your player, in your colours, holding what you hold. */
 function drawFace(){
-  var gun=WEAPONS[S.G.weapon].gear?2:S.G.weapon, color=shop.color(), key=color+gun;
+  var gun=WEAPONS[S.G.weapon].gear?2:S.G.weapon, color=shop.color(), who=netCharacter(NET.myId||"p0"), key=who+color+gun;
   if (face===key) return;
   face=key;
-  $("buyface").replaceChildren(portrait(netBuildAvatar({color:color,name:"",hp:100}),gun,460,860));
+  $("buyface").replaceChildren(portrait(netBuildAvatar({color:color,name:"",hp:100},who),gun,460,860));
 }
 export function initBuyMenu(){
   $("buyauto").addEventListener("click",function(){ shop.auto(); });

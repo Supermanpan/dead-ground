@@ -137,6 +137,7 @@ window.__deadGround.net={
       }),
       puppets:Object.keys(NET.puppets).length,
       avatars:Object.keys(NET.avatars).length,
+      characters:Object.keys(NET.avatars).map(function(id){ return NET.avatars[id].character; }),
       via:NET.via, welcomed:NET.welcomed,
       transports:JSON.parse(JSON.stringify(NET.transports)),
       invites:NET.invites.map(function(i){

@@ -454,3 +454,28 @@ test('zombie buy menu sells every gun for coins, and the keys follow the order b
   await press('3', 'zeus');
   expect(errors).toEqual([]);
 });
+
+test('players are the CT and T characters, by team, holding the gun they carry', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto('/');
+  await page.locator('.mode[data-mode="defuse"]').click();
+  await page.locator('#coopname').fill('Host');
+  await page.evaluate(() => {
+    const net = (window as any).__deadGround.net;
+    net.blockTransports({ peerjs: true, mqtt: true });
+    net.host();
+    for (const n of ['Ann', 'Bob', 'Cy']) net.mockGuest(n);
+    net.startCoop();
+  });
+  const CT = ['operator', 'breacher', 'marksman'];
+  const net = () => page.evaluate(() => (window as any).__deadGround.net.state());
+  await expect.poll(async () => (await net()).characters.length, slow).toBe(3);
+  const mine = (await net()).myId;
+  const teams = (await hooks(page)).ffa.df.teams;
+  const expected = Object.keys(teams).filter((id) => id !== mine && teams[id] === 'ct').length;
+  await expect.poll(async () => (await net()).characters.filter((c: string) => CT.includes(c)).length, slow).toBe(expected);
+  const { characters } = await net();
+  expect(new Set(characters).size).toBe(3); // nobody on screen looks the same
+  expect(errors).toEqual([]);
+});
