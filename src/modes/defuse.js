@@ -1,3 +1,4 @@
+import { groundHeightAt } from "../world/zones.js";
 /* Bomb defusal. The host owns teams, rounds, money and the bomb; ffa.js still owns
    health and hits. Everyone else is told the whole round state ten times a second. */
 import * as THREE from "three";
@@ -255,7 +256,7 @@ function bought(itemId){
 export function dfSpawn(m){
   var G=S.G;
   NET.dead=false; NET.downed=false; viewmodel.visible=true;
-  S.player.pos.set(m.x,0,m.z); S.player.vel.set(0,0,0); S.player.vy=0;
+  S.player.pos.set(m.x,groundHeightAt(m.x,m.z,99),m.z); S.player.vel.set(0,0,0); S.player.vy=0;
   S.player.yaw=m.yaw; S.player.pitch=0; S.player.grounded=true; S.player.eyeH=1.62;
   S.player.hp=S.player.maxhp=100; S.player.armor=0; S.player.hurtT=0;
   if (m.fresh){          /* died last round: back to the pistol */
@@ -324,7 +325,7 @@ function drawBomb(dt){
     bombMesh.userData.lamp=lamp; scene.add(bombMesh);
   }
   bombMesh.visible=b.planted||(!b.carrier&&d.phase!=="over"&&d.had.t>0);
-  bombMesh.position.set(b.x,0.12,b.z);
+  bombMesh.position.set(b.x,groundHeightAt(b.x,b.z,99)+0.12,b.z);
   if (!b.planted){ bombMesh.userData.lamp.visible=true; return; }
   beepT-=dt;
   if (beepT<=0){ beepT=clamp(d.t/30,0.14,1); sfx.hit(); }

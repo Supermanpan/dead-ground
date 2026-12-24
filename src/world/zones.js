@@ -24,9 +24,8 @@ export function groundHeightAt(x,z,curY){
   }
   for (var j=0;j<RAMPS.length;j++){
     var r=RAMPS[j];
-    var zed=r.axis==="z";
-    if (zed?(z>=r.z0&&z<=r.z1&&Math.abs(x-r.x)<=r.hw):(x>=r.x0&&x<=r.x1&&Math.abs(z-r.z)<=r.hd)){
-      var y=lerp(r.y0,r.y1,zed?(z-r.z0)/(r.z1-r.z0):(x-r.x0)/(r.x1-r.x0));
+    if (x>=r.x0&&x<=r.x1&&Math.abs(z-r.z)<=r.hd){
+      var y=lerp(r.y0,r.y1,(x-r.x0)/(r.x1-r.x0));
       if (y<=curY+0.65&&y>best) best=y;
     }
   }

@@ -109,7 +109,7 @@ function buildTown(key,L,theme){
   wallRects().forEach(function(r,i){
     var w=r[2]*CELL, d=r[3]*CELL;
     var x=(r[0]-SIZE/2)*CELL+w/2, z=(r[1]-SIZE/2)*CELL+d/2;
-    var h=5.2+((i*7)%5)*0.55;
+    var h=5.2+((i*7)%5)*0.55+(L.floorAt?2.4:0);
     collide(x,z,w,d,h);
     if (skin){
       stone(w,h,d,skin.walls[i%skin.walls.length],x,h/2,z);
@@ -199,8 +199,8 @@ function buildTown(key,L,theme){
 
   /* arches over the chokepoints: [col,row,cells wide,runs east-west] */
   theme.arches.forEach(function(a){
-    var x=cellX(a[0]), z=cellZ(a[1]), w=a[3]?a[2]*CELL:1.2, d=a[3]?1.2:a[2]*CELL;
-    box(w,1.1,d,theme.trim,x,3.9,z); box(w+0.2,0.2,d+0.2,theme.roof,x,4.55,z);
+    var x=cellX(a[0]), z=cellZ(a[1]), w=a[3]?a[2]*CELL:1.2, d=a[3]?1.2:a[2]*CELL, up=L.floorAt?L.floorAt(x,z):0;
+    box(w,1.1,d,theme.trim,x,3.9+up,z); box(w+0.2,0.2,d+0.2,theme.roof,x,4.55+up,z);
   });
 
   /* washing lines over the lanes */
@@ -225,7 +225,7 @@ function buildTown(key,L,theme){
   ["A","B"].forEach(function(name){
     var s=SITES[name], x0=cellX(s[0])-CELL/2, x1=cellX(s[2])+CELL/2, z0=cellZ(s[1])-CELL/2, z1=cellZ(s[3])+CELL/2;
     var cx=(x0+x1)/2, cz=(z0+z1)/2;
-    var lift=L.RAISED&&name==="A"?L.HEIGHT:0;
+    var lift=L.floorAt?L.floorAt(cx,cz):0;
     [[cx,z0,x1-x0,0.18],[cx,z1,x1-x0,0.18],[x0,cz,0.18,z1-z0],[x1,cz,0.18,z1-z0]].forEach(function(e){
       box(e[2],0.03,e[3],0xd8462c,e[0],lift+0.02,e[1],marks,0.6);
     });
@@ -240,36 +240,29 @@ function buildTown(key,L,theme){
 
   /* traced maps: free-standing walls, cover, the raised site and its ramps */
   function sculpt(){
-    var H=L.HEIGHT;
-    var edge=function(v){ return (v-SIZE/2)*CELL; };
-    var span=function(c){ return {x0:edge(c[0]),x1:edge(c[2]+1),z0:edge(c[1]),z1:edge(c[3]+1)}; };
-    var raisedAt=function(x,z){ return L.RAISED.some(function(c){ var s=span(c); return x>s.x0&&x<s.x1&&z>s.z0&&z<s.z1; }); };
-    L.RAISED.forEach(function(c){
-      var s=span(c), w=s.x1-s.x0, d=s.z1-s.z0, x=s.x0+w/2, z=s.z0+d/2;
-      (skin?stone(w,H,d,skin.low,x,H/2,z):box(w,H,d,0xc4a574,x,H/2,z)).castShadow=false;   /* flat tops striped with self-shadow */
-      collide(x,z,w,d,H);
-      platforms.push({x:x,z:z,hw:w/2,hd:d/2,y:H});
-    });
-    L.RAMPS.forEach(function(r){
-      var s=span(r.cells), w=s.x1-s.x0, d=s.z1-s.z0, alongX=r.axis==="x";
-      var run=alongX?w:d, len=Math.hypot(run,H), tilt=Math.atan2(r.to-r.from,run);
-      var m=add(new THREE.BoxGeometry(alongX?len:w,0.14,alongX?d:len),skin?skin.sand:flat(theme.trim),s.x0+w/2,H/2-0.06,s.z0+d/2);
-      if (alongX) m.rotation.z=tilt; else m.rotation.x=-tilt;
-      m.castShadow=false;
-      ramps.push(alongX?{x0:s.x0,x1:s.x1,z:s.z0+d/2,hd:d/2,y0:r.from,y1:r.to}
-        :{axis:"z",x:s.x0+w/2,hw:w/2,z0:s.z0,z1:s.z1,y0:r.from,y1:r.to});
+    L.terrain().forEach(function(t){
+      var w=t.x1-t.x0, d=t.z1-t.z0, x=t.x0+w/2, z=t.z0+d/2;
+      stone(w,t.h,d,skin.low,x,t.h/2,z,2.4).castShadow=false;   /* flat tops striped with self-shadow */
+      var top=stone(w,0.04,d,skin.sand,x,t.h,z,0); top.castShadow=false;
+      var uv=top.geometry.attributes.uv;       /* same grain of sand as the low ground */
+      for (var i=8;i<12;i++) uv.setXY(i,uv.getX(i)*w/(SIZE*CELL),uv.getY(i)*d/(SIZE*CELL));
+      collide(x,z,w,d,t.h);
+      platforms.push({x:x,z:z,hw:w/2,hd:d/2,y:t.h});
     });
     L.THIN.forEach(function(t){
       var x=L.at((t[0]+t[2])/2), z=L.at((t[1]+t[3])/2);
       var w=Math.max(0.3,(t[2]-t[0])*L.UNIT), d=Math.max(0.3,(t[3]-t[1])*L.UNIT);
-      var door=t[4]===3;
-      if (skin) stone(w,t[4],d,door?skin.door:skin.low,x,t[4]/2,z,door?0:2.4);
-      else box(w,t[4],d,door?0x6e4a28:0xb89668,x,t[4]/2,z);
-      collide(x,z,w,d,t[4]);
+      var door=t[4]===3, along=d>w;
+      /* stand it on the higher side, so a ledge wall still shows above its ledge */
+      var low=Math.min(L.floorAt(x,z),L.floorAt(x+(along?0.8:0),z+(along?0:0.8)),L.floorAt(x-(along?0.8:0),z-(along?0:0.8)));
+      var high=Math.max(L.floorAt(x,z),L.floorAt(x+(along?0.8:0),z+(along?0:0.8)),L.floorAt(x-(along?0.8:0),z-(along?0:0.8)));
+      var tall=high-low+t[4];
+      stone(w,tall,d,door?skin.door:skin.low,x,low+tall/2,z,door?0:2.4);
+      collide(x,z,w,d,low+tall,low);
     });
     L.COVER.forEach(function(c,i){
       var x=L.at(c[0]+c[2]/2), z=L.at(c[1]+c[3]/2), w=c[2]*L.UNIT, d=c[3]*L.UNIT, h=c[4];
-      var base=raisedAt(x,z)?H:0;
+      var base=L.floorAt(x,z);
       if (skin){
         /* a long stretch of cover reads as a row of crates */
         var alongX=w>=d, long=Math.max(w,d), count=Math.max(1,Math.round(long/Math.min(w,d))), each=long/count;

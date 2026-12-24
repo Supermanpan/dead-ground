@@ -111,14 +111,94 @@ export const THIN: ReadonlyArray<readonly [number, number, number, number, numbe
   [637, 528, 650, 528, 3], [678, 528, 690, 528, 3], [637, 628, 650, 628, 3], [678, 628, 690, 628, 3],
 ];
 
-/** The raised A site: [col0, row0, col1, row1]. */
-export const RAISED: ReadonlyArray<Rect> = [[43, 6, 52, 11], [50, 2, 57, 6]];
-export const HEIGHT = 1.2;
-/** Ways up: from CT side heading east, and from long heading north. */
-export const RAMPS: ReadonlyArray<{ cells: Rect; axis: 'x' | 'z'; from: number; to: number }> = [
-  { cells: [39, 7, 42, 11], axis: 'x', from: 0, to: HEIGHT },
-  { cells: [54, 7, 57, 13], axis: 'z', from: HEIGHT, to: 0 },
+/* ---- heights ----
+   Mid, CT and B are the low ground (0 m). The T side and long are one storey step up,
+   A, short and catwalk two. Stairs are cut into steps small enough to walk up. */
+const T = 1.2;
+const A = 2.4;
+export const STEP = 0.3;
+
+/** Flat areas. The first one that holds a cell wins, so the pit comes before long. */
+export const FLOORS: ReadonlyArray<readonly [Rect, number]> = [
+  [[53, 37, 57, 43], 0], // pit
+  [[39, 6, 52, 11], A], [[50, 2, 57, 6], A], // A site
+  [[39, 12, 42, 16], A], [[39, 17, 41, 22], A], [[32, 23, 41, 26], A], // short and catwalk
+  [[53, 13, 63, 37], T], [[50, 17, 52, 28], T], [[42, 29, 52, 37], T], // long
+  [[0, 28, 16, 37], T], // upper tunnels
+  [[0, 38, 24, 63], T], [[32, 38, 63, 63], T], [[25, 44, 31, 63], T], // T side
+  [[4, 0, 10, 11], T], // back of B
+  [[16, 7, 17, 8], T], // B window ledge
 ];
+
+/** `from` is the height at the west or north edge, `to` at the east or south edge. */
+export const STAIRS: ReadonlyArray<{ cells: Rect; axis: 'x' | 'z'; from: number; to: number }> = [
+  { cells: [36, 12, 38, 16], axis: 'x', from: 0, to: A }, // CT up to A
+  { cells: [43, 12, 52, 16], axis: 'x', from: A, to: T }, // A down to long
+  { cells: [54, 7, 57, 12], axis: 'z', from: A, to: T }, // long up to A
+  { cells: [32, 27, 33, 40], axis: 'z', from: A, to: T }, // up to catwalk
+  { cells: [25, 38, 31, 43], axis: 'z', from: 0, to: T }, // mid
+  { cells: [53, 33, 57, 36], axis: 'z', from: T, to: 0 }, // into the pit
+  { cells: [6, 17, 10, 27], axis: 'z', from: 0, to: T }, // upper tunnels to B
+  { cells: [17, 23, 21, 31], axis: 'x', from: T, to: 0 }, // lower tunnels
+  { cells: [4, 12, 10, 14], axis: 'z', from: T, to: 0 }, // back of B
+  { cells: [18, 7, 19, 8], axis: 'x', from: T, to: 0 }, // up to B window
+];
+
+const holds = ([c0, r0, c1, r1]: Rect, col: number, row: number) => col >= c0 && col <= c1 && row >= r0 && row <= r1;
+const edge = (i: number) => (i - SIZE / 2) * CELL;
+const stepsIn = (s: { from: number; to: number }) => Math.ceil(Math.abs(s.to - s.from) / STEP - 1e-9);
+
+/** Height of the floor under a point. */
+export function floorAt(x: number, z: number): number {
+  const col = Math.floor(x / CELL + SIZE / 2);
+  const row = Math.floor(z / CELL + SIZE / 2);
+  const stair = STAIRS.find((s) => holds(s.cells, col, row));
+  if (stair) {
+    const [c0, r0, c1, r1] = stair.cells;
+    const t = stair.axis === 'x' ? (x - edge(c0)) / (edge(c1 + 1) - edge(c0)) : (z - edge(r0)) / (edge(r1 + 1) - edge(r0));
+    const n = stepsIn(stair);
+    const i = Math.min(n - 1, Math.floor(t * n));
+    return stair.from + ((stair.to - stair.from) * (i + 0.5)) / n;
+  }
+  return FLOORS.find(([cells]) => holds(cells, col, row))?.[1] ?? 0;
+}
+
+/** Every raised block to build: flat floors merged into big slabs, then the single steps. */
+export function terrain(): Array<{ x0: number; x1: number; z0: number; z1: number; h: number }> {
+  const out: Array<{ x0: number; x1: number; z0: number; z1: number; h: number }> = [];
+  const flat = (c: number, r: number) =>
+    c < SIZE && r < SIZE && isOpen(c, r) && !STAIRS.some((s) => holds(s.cells, c, r))
+      ? (FLOORS.find(([cells]) => holds(cells, c, r))?.[1] ?? 0)
+      : 0;
+  const used = new Set<number>();
+  for (let r = 0; r < SIZE; r++) {
+    for (let c = 0; c < SIZE; c++) {
+      const h = flat(c, r);
+      const free = (x: number, y: number) => flat(x, y) === h && !used.has(y * SIZE + x);
+      if (!h || !free(c, r)) continue;
+      let w = 1;
+      while (free(c + w, r)) w++;
+      let d = 1;
+      while (Array.from({ length: w }, (_, i) => free(c + i, r + d)).every(Boolean)) d++;
+      for (let y = r; y < r + d; y++) for (let x = c; x < c + w; x++) used.add(y * SIZE + x);
+      out.push({ x0: edge(c), x1: edge(c + w), z0: edge(r), z1: edge(r + d), h });
+    }
+  }
+  for (const s of STAIRS) {
+    const [c0, r0, c1, r1] = s.cells;
+    const n = stepsIn(s);
+    for (let i = 0; i < n; i++) {
+      const h = s.from + ((s.to - s.from) * (i + 0.5)) / n;
+      const box = { x0: edge(c0), x1: edge(c1 + 1), z0: edge(r0), z1: edge(r1 + 1), h };
+      const from = s.axis === 'x' ? box.x0 : box.z0;
+      const len = ((s.axis === 'x' ? box.x1 : box.z1) - from) / n;
+      if (s.axis === 'x') Object.assign(box, { x0: from + i * len, x1: from + (i + 1) * len });
+      else Object.assign(box, { z0: from + i * len, z1: from + (i + 1) * len });
+      out.push(box);
+    }
+  }
+  return out;
+}
 
 export const PROPS: ReadonlyArray<readonly [PropKind, number, number]> = [];
 export const SITES: Record<'A' | 'B', Rect> = { A: [49, 7, 52, 11], B: [11, 5, 15, 10] };

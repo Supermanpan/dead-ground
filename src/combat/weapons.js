@@ -180,7 +180,7 @@ export function shootRay(origin,dir,w){
   var summary={hits:0,head:false,kill:false,dmg:0,point:null};
   /* world blockers */
   var blockT=140;
-  if (dir.y<-0.001) blockT=Math.min(blockT,Math.max(0.5,-(origin.y-S.player.pos.y)/dir.y));
+  if (dir.y<-0.001) blockT=Math.min(blockT,Math.max(0.5,-origin.y/dir.y));
   for (var i=0;i<obstacles.length;i++){
     if (obstacles[i].barrel) continue;
     var t=rayBox(origin,dir,obstacles[i]);

@@ -208,7 +208,7 @@ export function netReviveSelf(byName){
 export function netRespawnSelf(x,z){
   NET.downed=false; NET.dead=false; NET.bleedT=0;
   S.player.hp=S.player.maxhp;
-  if (x!==undefined){ S.player.pos.set(x,groundHeightAt(x,z,0),z);
+  if (x!==undefined){ S.player.pos.set(x,groundHeightAt(x,z,99),z);
     S.player.vel.set(0,0,0); }
   $("downedbanner").style.display="none";
   showKillPop("Back in the fight");

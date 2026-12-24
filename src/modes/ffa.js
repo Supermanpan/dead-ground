@@ -1,3 +1,4 @@
+import { groundHeightAt } from "../world/zones.js";
 /* The free-for-all match. The host (or a lone explorer) owns health, scores, spawns and
    the clock; everyone moves and aims for themselves and reports their own hits. */
 import * as THREE from "three";
@@ -91,7 +92,7 @@ export function ffaSpawn(id){
 function applySpawn(m){
   NET.dead=false; NET.downed=false;
   viewmodel.visible=true;
-  S.player.pos.set(m.x,0,m.z); S.player.vel.set(0,0,0); S.player.vy=0;
+  S.player.pos.set(m.x,groundHeightAt(m.x,m.z,99),m.z); S.player.vel.set(0,0,0); S.player.vy=0;
   S.player.yaw=m.yaw; S.player.pitch=0; S.player.grounded=true;
   S.player.hp=S.player.maxhp=MAX_HP; S.player.armor=0; S.player.hurtT=0;
   loadout();
