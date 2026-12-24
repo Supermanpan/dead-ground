@@ -78,6 +78,7 @@ function picture(item,parent){
   var frame=el("span","buyart"+(MARKS[item.nade]?" marked":""),undefined,parent), img=el("img","",undefined,frame);
   img.alt=""; img.draggable=false;
   img.src=item.nade?nadeSilhouette(item.nade):gunSilhouette(item.gun);
+  if (item.id==="dualies"){ frame.classList.add("pair"); frame.appendChild(img.cloneNode()); }
   /* three of the grenades are the same can, so each gets its own sign */
   if (MARKS[item.nade]) frame.insertAdjacentHTML("beforeend",'<svg viewBox="0 0 24 24" aria-hidden="true">'+MARKS[item.nade]+"</svg>");
 }

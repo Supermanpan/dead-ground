@@ -1,3 +1,5 @@
+import { gunIndex, matchGun } from '../game/arsenal';
+
 /** Bomb defusal rules. Pure data and numbers, run by whoever hosts the match. */
 export type Side = 'ct' | 't';
 export type Phase = 'freeze' | 'live' | 'planted' | 'over';
@@ -43,16 +45,38 @@ export interface BuyItem {
   ctOnly?: boolean;
 }
 
+const own = (id: string, cat: BuyCategory, price: number): BuyItem => ({ id, name: matchGun(id)!.name, cat, price, gun: gunIndex(id) });
 export const BUY_ITEMS: ReadonlyArray<BuyItem> = [
   { id: 'vest', name: 'Kevlar Vest', cat: 'equipment', price: 650 },
   { id: 'helmet', name: 'Kevlar + Helmet', cat: 'equipment', price: 1000 },
+  own('zeus', 'equipment', 200),
   { id: 'kit', name: 'Defuse Kit', cat: 'equipment', price: 400, ctOnly: true },
-  { id: 'pistol', name: 'USP-S', cat: 'pistols', price: 200, gun: 2 },
+  { id: 'pistol', name: 'USP-S', cat: 'equipment', price: 200, gun: 2 },
+  own('p250', 'pistols', 300),
+  own('dualies', 'pistols', 300),
+  own('fiveseven', 'pistols', 500),
+  own('cz75', 'pistols', 500),
+  own('r8', 'pistols', 600),
+  own('deagle', 'pistols', 700),
+  own('ump45', 'smgs', 1200),
+  own('mp9', 'smgs', 1250),
+  own('bizon', 'smgs', 1400),
+  own('mp7', 'smgs', 1500),
   { id: 'smg', name: 'MP5-SD', cat: 'smgs', price: 1500, gun: 3 },
+  own('p90', 'smgs', 2350),
   { id: 'shotgun', name: 'Nova', cat: 'midtier', price: 1050, gun: 1 },
+  own('mag7', 'midtier', 1300),
+  own('xm1014', 'midtier', 2000),
+  own('ssg08', 'midtier', 1700),
+  own('negev', 'midtier', 1700),
   { id: 'lmg', name: 'M249', cat: 'midtier', price: 5200, gun: 5 },
   { id: 'rifle', name: 'AK-47', cat: 'rifles', price: 2700, gun: 0 },
+  own('famas', 'rifles', 2050),
+  own('m4a1s', 'rifles', 2900),
+  own('m4a4', 'rifles', 3100),
+  own('aug', 'rifles', 3300),
   { id: 'sniper', name: 'AWP', cat: 'rifles', price: 4750, gun: 4 },
+  own('scar20', 'rifles', 5000),
   { id: 'flash', name: 'Flashbang', cat: 'grenades', price: 200, nade: 'flash' },
   { id: 'smoke', name: 'Smoke', cat: 'grenades', price: 300, nade: 'smoke' },
   { id: 'he', name: 'HE Grenade', cat: 'grenades', price: 300, nade: 'he' },
@@ -76,7 +100,7 @@ const PIERCE: Record<string, number> = {
   rifle: 0.775, shotgun: 0.5, pistol: 0.505, smg: 0.625, sniper: 0.975, lmg: 0.8, knife: 0.85, he: 0.6,
 };
 export function throughArmor(damage: number, weapon: string, head: boolean, a: Armor): { health: number; armor: Armor } {
-  const pierce = PIERCE[weapon];
+  const pierce = PIERCE[weapon] ?? matchGun(weapon)?.pierce;
   if (pierce === undefined || a.points <= 0 || (head && !a.helmet)) return { health: damage, armor: a };
   const health = Math.round(damage * pierce);
   const points = Math.max(0, Math.round(a.points - (damage - health) / 2));
@@ -93,7 +117,7 @@ export function autoBuy(money: number, side: Side, owned: (id: string) => boolea
     out.push(id);
     return true;
   };
-  if (!['rifle', 'sniper', 'lmg', 'smg', 'shotgun'].some(owned)) {
+  if (!BUY_ITEMS.some((i) => ['smgs', 'midtier', 'rifles'].includes(i.cat) && owned(i.id))) {
     if (!take('rifle')) for (const id of ['smg', 'shotgun']) if (money >= price(id) + 650 && take(id)) break;
   }
   if (!take('helmet') && !owned('helmet')) take('vest');

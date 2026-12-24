@@ -1,3 +1,4 @@
+import { matchWeapons } from "./arsenal";
 import { mapId } from "../modes/layouts";
 import { difficulty } from "./difficulty";
 import { removeZombie } from "../entities/zombies.js";
@@ -134,7 +135,7 @@ WEAPONS = [
   {id:"nade", name:"Grenade", slot:"Grenade", dmg:0, rate:1.4, auto:false, pellets:1,
    mag:Infinity, reserve:Infinity, reload:0, spread:0, moveSpread:0, airSpread:0, kick:0,
    falloff:3, sfx:"swap", scope:false, adsFov:74, melee:true, nade:true, gear:true}
-];
+].concat(matchWeapons());
 S.G = null;
 S.gameMode="zombies"; S.menuMode="zombies"; S.ffa=null;
 S.menuMap="classic";

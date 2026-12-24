@@ -53,7 +53,7 @@ export function hurtPlayer(dmg,fromX,fromZ){
 export function fullSpeed(){
   var w=WEAPONS[S.G.weapon], st=S.G.stats;
   var speed=runSpeed(w.id)*st.speedMul*(S.G.adrenalineT>0?1.22:1)*(S.G.overdriveT>0?1.18:1);
-  if (S.G.ads>0.5) speed*=w.id==="sniper"?0.55:0.75;
+  if (S.G.ads>0.5) speed*=w.scope?0.55:0.75;
   return speed;
 }
 export function updatePlayer(dt){

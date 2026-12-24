@@ -1,6 +1,8 @@
 import * as THREE from "three";
 import { canvasTex, glowSprite, speckle } from "./textures.js";
 import { camera, renderer, scene } from "./renderer.js";
+import { gunIndex } from "../game/arsenal";
+import { buildMatchGuns } from "./matchGuns.js";
 import { rand } from "../core/utils";
 
 var steel, magMat, polymer, rubber, woodMat, woodDarkMat, awpGreen, boxGreen, olive, brass, shellRed, bladeMat, lensMat, bore;
@@ -42,7 +44,7 @@ function studioEnvironment(){
   return tex;
 }
 
-export var viewmodel, gunMetal, gunMetal2, gloveMat, sleeveMat, gunModels, akimboModel, knuckleMat, handR, handL, muzzleFlash, flashSprite, flashCore, flashLight;
+export var viewmodel, gunMetal, gunMetal2, gloveMat, sleeveMat, gunModels, akimboModel, dualModel, knuckleMat, handR, handL, muzzleFlash, flashSprite, flashCore, flashLight;
 
 export function vmMesh(geo,mat,x,y,z,parent){
   var m=new THREE.Mesh(geo,mat); m.position.set(x,y,z);
@@ -392,7 +394,12 @@ bore = new THREE.MeshBasicMaterial({color:0x030303});
 gloveMat = std({color:0x26281f,roughness:0.82,envMapIntensity:0.4});
 knuckleMat = std({color:0x15160f,roughness:0.6,envMapIntensity:0.4});
 sleeveMat = std({map:fabric("#4a5138"),roughness:0.95,envMapIntensity:0.25});
-gunModels = [buildRifle(),buildShotgun(),buildPistol(),buildSMG(),buildSniper(),buildLMG(),buildLauncher(),buildKatana(),buildKnife(),buildNade()];
+gunModels = [buildRifle(),buildShotgun(),buildPistol(),buildSMG(),buildSniper(),buildLMG(),buildLauncher(),buildKatana(),buildKnife(),buildNade()].concat(buildMatchGuns({
+  profile:profile,tube:tube,block:block,ring:ring,part:part,shellPart:shellPart,triggerGuard:triggerGuard,model:model,newGun:newGun,vmMesh:vmMesh,
+  mats:{gunMetal:gunMetal,gunMetal2:gunMetal2,steel:steel,magMat:magMat,polymer:polymer,rubber:rubber,woodMat:woodMat,woodDarkMat:woodDarkMat,
+    awpGreen:awpGreen,olive:olive,brass:brass,lensMat:lensMat,bore:bore,
+    tan:std({color:0x9a7f56,roughness:0.6,metalness:0.1,envMapIntensity:0.6}),yellow:std({color:0xd9b21f,roughness:0.5}),
+    amber:std({color:0x5d4a34,roughness:0.25,metalness:0.1})}}));
 /* the bought scope, bolted on top of each gun that can take one: [index, height, z] */
 [[0,0.06,-0.06],[1,0.058,-0.06],[2,0.066,-0.07],[3,0.052,-0.06],[5,0.084,-0.08],[6,0.066,0.01]].forEach(function(o){
   var g=gunModels[o[0]].group, from=g.children.length, y=o[1]+0.026, z=o[2];
@@ -406,6 +413,9 @@ gunModels = [buildRifle(),buildShotgun(),buildPistol(),buildSMG(),buildSniper(),
 /* akimbo: second USP in the left hand */
 akimboModel = buildPistol();
 akimboModel.group.visible=false;
+/* the left-hand Beretta */
+dualModel = {group:gunModels[gunIndex("dualies")].group.clone(true)};
+viewmodel.add(dualModel.group); dualModel.group.visible=false;
 handR = makeHand(0.215,-0.26,-0.32,0);
 handL = makeHand(0.2,-0.235,-0.62,0.15);
 muzzleFlash = new THREE.Group(); viewmodel.add(muzzleFlash);

@@ -3,7 +3,7 @@ import * as THREE from "three";
 import { S } from "../core/state.js";
 import { $, REDUCED, clamp, lerp, rand } from "../core/utils";
 import { camera } from "./renderer.js";
-import { akimboModel, flashCore, flashLight, flashSprite, gunModels, handL, handR, viewmodel } from "./guns.js";
+import { akimboModel, dualModel, flashCore, flashLight, flashSprite, gunModels, handL, handR, viewmodel } from "./guns.js";
 import { reloadPose, window4 } from "./reloadAnim";
 import { shape, sprintFeel } from "./sprintFeel";
 import { WEAPONS } from "../game/state.js";
@@ -85,7 +85,7 @@ export function updateCameraAndGun(dt){
   /* reload, and the bolt or pump working between shots */
   var w=WEAPONS[S.G.weapon];
   var rp=S.G.reloadT>0&&S.G.reloadDur?1-S.G.reloadT/S.G.reloadDur:0;
-  var pose=reloadPose(w.id,rp);
+  var pose=reloadPose(w.like==="shotgun"&&!w.shellReload?"rifle":w.like||w.id,rp);
   var cycle=0;
   if (!rp&&S.G.cycleT>0){
     var cp=1-S.G.cycleT/S.G.cycleDur;
@@ -115,7 +115,13 @@ export function updateCameraAndGun(dt){
     akimboModel.group.rotation.set(S.G.recoil*0.09,-S.swayX*1.6,0);
   }
   updateLaserSight(gm);
-  var hp=HAND_POS[S.G.weapon];
+  dualModel.group.visible=!!w.dual&&viewmodel.visible;
+  if (w.dual){      /* the other pistol mirrors the first; aiming only brings them closer */
+    gm.group.position.x=0.13-0.05*adsT; gm.group.position.y=-0.17+S.swayY+bobY*0.7-switchDip+pose.pos[1];
+    dualModel.group.position.set(-gm.group.position.x,gm.group.position.y,gm.group.position.z);
+    dualModel.group.rotation.set(gm.group.rotation.x,-gm.group.rotation.y,-gm.group.rotation.z);
+  }
+  var hp=HAND_POS[S.G.weapon]||HAND_POS[["rifle","shotgun","pistol","smg","sniper","lmg"].indexOf(w.like)];
   handR.position.lerpVectors(hp.r,
     new THREE.Vector3(hp.r.x-gm.hip.x+gm.ads.x,hp.r.y-gm.hip.y+gm.ads.y,hp.r.z),adsT);
   handL.position.lerpVectors(hp.l,
@@ -127,11 +133,13 @@ export function updateCameraAndGun(dt){
   /* the left hand leaves the fore-end to work the magazine or action */
   if (gm.anim){
     if (pose.toMag>0) handL.position.lerp(handTarget(gm,gm.anim.mag),pose.toMag);
-    var toAct=w.id==="shotgun"?cycle:pose.toAction;
+    var toAct=w.id==="shotgun"||w.pump?Math.max(cycle,pose.toAction):pose.toAction;
     if (toAct>0) handL.position.lerp(handTarget(gm,gm.anim.action),toAct);
   }
   handR.visible=handL.visible=viewmodel.visible&&adsT<0.6;   /* arms stay out of the sight picture */
-  if (w.gear) handL.visible=false;
+  if (w.gear||w.recharge) handL.visible=false;
+  if (w.dual){ handR.position.copy(gm.group.position); handL.position.copy(dualModel.group.position);
+    [handR,handL].forEach(function(h){ h.position.y-=0.08; h.position.z+=0.05; }); }
   /* muzzle flash decay */
   flashSprite.material.opacity=Math.max(0,flashSprite.material.opacity-dt*22);
   flashCore.material.opacity=Math.max(0,flashCore.material.opacity-dt*26);

@@ -1,3 +1,5 @@
+import { matchGun } from './arsenal';
+
 /** Ground and air movement, in metres and seconds. */
 const UNIT = 0.0254; // one game unit is one inch
 
@@ -32,7 +34,7 @@ const RUN_SPEED: Record<string, number> = {
 };
 
 export const runSpeed = (weaponId: string): number =>
-  MOVE.maxGroundSpeed * UNIT * ((RUN_SPEED[weaponId] ?? 250) / 250);
+  MOVE.maxGroundSpeed * UNIT * ((RUN_SPEED[weaponId] ?? matchGun(weaponId)?.speed ?? 250) / 250);
 
 export interface Velocity {
   x: number;

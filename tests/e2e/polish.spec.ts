@@ -255,7 +255,7 @@ test('defusal: chat opens with the mouse locked, and the number keys follow the 
   await page.keyboard.press('b');
   for (const k of ['51', '41', '63', '61', '62']) { await page.keyboard.press(k[0]!); await page.keyboard.press(k[1]!); await page.waitForTimeout(400); } // AK, Nova, HE, flash, smoke
   await page.keyboard.press('b');
-  await expect.poll(async () => (await hooks(page)).ffa.df.guns[Object.keys((await hooks(page)).ffa.df.guns)[0]!], slow).toEqual({ primary: 0, extra: 1 });
+  await expect.poll(async () => (await hooks(page)).ffa.df.guns[Object.keys((await hooks(page)).ffa.df.guns)[0]!], slow).toMatchObject({ primary: 0, extra: 1 });
   await expect.poll(async () => (await hooks(page)).locked, slow).toBe(true);
   for (const [key, id] of [['1', 'rifle'], ['2', 'pistol'], ['3', 'knife'], ['5', 'shotgun'], ['4', 'nade']] as const) {
     await expect.poll(async () => { await page.keyboard.press(key === '4' ? '3' : key); return held(); }, slow).toBe(key === '4' ? 'knife' : id);
@@ -339,4 +339,45 @@ test('defusal buy menu: columns, armour, auto-buy, re-buy and a gun for a team-m
   await page.keyboard.press('F4');
   await expect.poll(async () => (await mine('guns')).primary, slow).toBe(0);
   expect((await mine('armor')).helmet).toBe(true);
+});
+
+test('every gun on sale can be fired, and shows its name', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto('/');
+  await page.locator('.mode[data-mode="ffa"]').click();
+  await page.locator('#startbtn').click();
+  await expect.poll(async () => (await hooks(page)).locked, slow).toBe(true);
+  const names = new Set<string | null>();
+  for (let i = 10; i < 31; i++) {
+    await page.evaluate((n) => { const t = (window as any).__deadGround.test; t.unlock(n); t.switchTo(n); }, i);
+    await expect.poll(async () => (await hooks(page)).weaponIdx, slow).toBe(i);
+    const before = (await hooks(page)).ammo[i];
+    await expect.poll(async () => { await page.evaluate(() => (window as any).__deadGround.test.fire()); return (await hooks(page)).ammo[i]; }, slow).toBeLessThan(before);
+    names.add(await page.locator('#weaponname').textContent());
+  }
+  expect(names.size).toBe(21);
+  expect(errors).toEqual([]);
+});
+
+test('defusal: a bought pistol takes slot 2, and the Zeus shares slot 3', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('.mode[data-mode="defuse"]').click();
+  await page.locator('#startbtn').click();
+  await expect.poll(async () => (await hooks(page)).locked, slow).toBe(true);
+  await page.evaluate(() => (window as any).__deadGround.test.money(9000));
+  await page.keyboard.press('b');
+  await expect(page.locator('#buylist .buycard')).toHaveCount(34); // everything but the defuse kit
+  await page.locator('[data-id="deagle"]').click();
+  await page.locator('[data-id="zeus"]').click();
+  await page.locator('[data-id="scar20"]').click();
+  await page.keyboard.press('b');
+  await expect.poll(async () => (await hooks(page)).locked, slow).toBe(true);
+  await expect(page.locator('#slots')).toContainText('SCAR-20');
+  const press = async (key: string, want: string) =>
+    expect.poll(async () => { const s = await hooks(page); if (s.weapon !== want && s.switchT <= 0) await page.keyboard.press(key); return s.weapon; }, slow).toBe(want);
+  await press('2', 'deagle');
+  await press('1', 'scar20');
+  await press('3', 'knife');
+  await press('3', 'zeus');
 });

@@ -16,7 +16,7 @@ import { glowSprite } from "../render/textures.js";
 import { camera, obstacles, scene } from "../render/renderer.js";
 import { barrels } from "../world/props.js";
 import { addDecal, bloodPS, fireArc, fireTracer, sparkPS, spawnParticles } from "../render/particles.js";
-import { flashCore, flashLight, flashSprite, gunModels, muzzleFlash } from "../render/guns.js";
+import { flashCore, flashLight, flashSprite, dualModel, gunModels, muzzleFlash } from "../render/guns.js";
 import { WEAPONS } from "../game/state.js";
 import { magSize } from "../game/upgrades.js";
 import { coinValue, gunDamageMul, gunReloadMul } from "../game/economy";
@@ -43,7 +43,7 @@ export function switchWeapon(i){
   sfx.swap(); updateWeaponUI();
 }
 export function startReload(){
-  if (!S.G||S.G.reloadT>0||S.G.switchT>0||S.G.over||WEAPONS[S.G.weapon].melee) return;
+  if (!S.G||S.G.reloadT>0||S.G.switchT>0||S.G.over||WEAPONS[S.G.weapon].melee||WEAPONS[S.G.weapon].recharge) return;
   var i=S.G.weapon;
   if (S.G.ammo[i]>=magSize(i)) return;
   if (S.G.reserve[i]<=0){ sfx.dry(); showReloadMsg("NO AMMO"); return; }
@@ -52,7 +52,7 @@ export function startReload(){
   /* the shotgun takes a moment to start, then loads one shell at a time */
   S.G.reloadT=(w.shellReload?w.reload+0.35:w.reload)*mul;
   S.G.reloadDur=S.G.reloadT;
-  if (!w.shellReload) sfx.reload(w.id,S.G.reloadT);
+  if (!w.shellReload) sfx.reload(w.like||w.id,S.G.reloadT);
   updateWeaponUI();
 }
 export function showReloadMsg(txt){
@@ -107,8 +107,9 @@ export function tryFire(dt){
     S.G.shots++;
     fireWeapon(w);
     /* work the pump or the bolt */
-    if (w.id==="shotgun"||w.id==="sniper") S.G.cycleT=S.G.cycleDur=w.id==="sniper"?1.15:Math.min(0.4,1/rate);
-    if (w.id==="sniper") S.G.boltT=1.15;   /* unscope to work the bolt, then scope back */
+    var bolt=w.id==="sniper"?1.15:w.bolt;
+    if (w.id==="shotgun"||w.pump||bolt) S.G.cycleT=S.G.cycleDur=bolt||Math.min(0.45,1/rate);
+    if (bolt) S.G.boltT=bolt;   /* unscope to work the bolt, then scope back */
     if (S.G.ammo[S.G.weapon]===0&&S.G.reserve[S.G.weapon]>0) setTimeout(startReload,180);
     updateWeaponUI();
   }
@@ -127,18 +128,20 @@ export function fireWeapon(w){
   S.G.recoil=Math.min(1,S.G.recoil+w.kick*9);
   /* muzzle flash */
   var gm=gunModels[S.G.weapon];
+  S.G.leftShot=!!w.dual&&!S.G.leftShot;          /* a pair fires in turn */
+  var from=S.G.leftShot?dualModel.group:gm.group;
   _muzzleWorld.copy(gm.muzzle);
-  gm.group.localToWorld(_muzzleWorld);
-  muzzleFlash.position.copy(gm.group.position).add(gm.muzzle);
+  from.localToWorld(_muzzleWorld);
+  muzzleFlash.position.copy(from.position).add(gm.muzzle);
   muzzleFlash.position.z-=0.04;
   flashSprite.material.opacity=w.melee?0:0.95;
   flashSprite.material.rotation=rand(0,6.3);
-  flashSprite.scale.setScalar(rand(0.34,0.5)*(w.id==="shotgun"?1.6:1));
+  flashSprite.scale.setScalar(rand(0.34,0.5)*(w.pellets>1?1.6:1));
   flashCore.material.opacity=w.melee?0:1;
   flashLight.position.copy(_muzzleWorld);
-  flashLight.intensity=w.melee?0:(w.id==="shotgun"?46:30);
+  flashLight.intensity=w.melee?0:(w.pellets>1?46:30);
   spawnParticles(sparkPS,_muzzleWorld.x,_muzzleWorld.y,_muzzleWorld.z,
-    w.id==="shotgun"?10:5,0xffb45e,2.2,0.16,-1);
+    w.pellets>1?10:5,0xffb45e,2.2,0.16,-1);
 
   if (w.melee&&isPvp()){ S.G.meleeT=0.32; knifeStab(w); return; }
   if (w.melee){

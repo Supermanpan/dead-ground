@@ -1,3 +1,5 @@
+import { MATCH_GUNS } from '../game/arsenal';
+
 /** Call of Duty-style gunfeel: tight when aiming, loose from the hip, recoil you pull down. Radians. */
 export interface Offset {
   /** Positive turns left, matching player yaw. */
@@ -28,6 +30,10 @@ const FEEL: Record<string, Feel> = {
   knife: { hip: 0, ads: 0, up: 0, side: 0, adsSpeed: 6 },
   nade: { hip: 0, ads: 0, up: 0, side: 0, adsSpeed: 6 },
 };
+for (const g of MATCH_GUNS) {
+  const [hip, ads, up, side, adsSpeed] = g.feel;
+  FEEL[g.id] = { hip, ads, up, side, adsSpeed };
+}
 const feel = (id: string): Feel => FEEL[id] ?? FEEL.rifle!;
 
 export const adsSpeed = (id: string): number => feel(id).adsSpeed;
@@ -56,7 +62,7 @@ export function aimSpread(id: string, s: Stance): number {
   const ads = Math.max(0, Math.min(1, s.ads));
   const speed = Math.max(0, Math.min(1.5, s.speed));
   const hip = f.hip * (1 + 0.45 * speed) + s.bloom;
-  const aimed = f.ads + (id === 'shotgun' ? 0 : 0.003 * speed);
+  const aimed = f.ads + (f.ads > 0.03 ? 0 : 0.003 * speed);
   let spread = hip + (aimed - hip) * ads;
   if (s.crouch) spread *= 0.75;
   if (s.air) spread += 0.045;

@@ -51,6 +51,41 @@ export var cs2Shot={
     N({dur:0.15,peak:0.58,buf:"pink",type:"lowpass",freq:2200*v,freqEnd:180,send:0.14});
     O({dur:0.13,peak:0.46,type:"sine",freq:140*v,freqEnd:42});
     mechClick(0.045,0.1,2200); mechClick(0.07,0.08,4200);
+  },
+  pop:function(){             /* a pistol with nothing on the muzzle */
+    var v=rand(0.95,1.05);
+    N({dur:0.007,peak:0.5,type:"highpass",freq:3400*v});
+    N({dur:0.03,peak:0.5,type:"highpass",freq:1700*v,send:0.1});
+    N({dur:0.11,peak:0.46,buf:"pink",type:"lowpass",freq:3200*v,freqEnd:260,send:0.12});
+    O({dur:0.09,peak:0.3,type:"sine",freq:200*v,freqEnd:64});
+    mechClick(0.03,0.1,3700); mechClick(0.065,0.07,2700);
+  },
+  chatter:function(){         /* a submachine gun, not suppressed */
+    var v=rand(0.94,1.06);
+    N({dur:0.022,peak:0.42,type:"highpass",freq:1900*v});
+    N({dur:0.09,peak:0.42,buf:"pink",type:"lowpass",freq:2700*v,freqEnd:260,send:0.1});
+    N({dur:0.04,peak:0.2,type:"bandpass",freq:1100*v,q:1.3});
+    O({dur:0.07,peak:0.26,type:"sine",freq:170*v,freqEnd:58});
+    mechClick(0.024,0.08,3000); mechClick(0.05,0.05,2300);
+  },
+  heavy:function(){           /* big-bore pistol */
+    var v=rand(0.96,1.04);
+    N({dur:0.009,peak:0.7,type:"highpass",freq:2800*v});
+    N({dur:0.05,peak:0.7,type:"highpass",freq:1150*v,send:0.18});
+    N({dur:0.26,peak:0.7,buf:"pink",type:"lowpass",freq:2600*v,freqEnd:130,send:0.25});
+    O({dur:0.24,peak:0.52,type:"sine",freq:138*v,freqEnd:38});
+    mechClick(0.07,0.12,2500); mechClick(0.12,0.09,1800);
+  },
+  boom:function(){            /* a shotgun that cycles itself */
+    N({dur:0.045,peak:0.62,type:"highpass",freq:1050,send:0.12});
+    N({dur:0.28,peak:0.66,buf:"pink",type:"lowpass",freq:2100,freqEnd:120,send:0.22});
+    O({dur:0.24,peak:0.5,type:"sine",freq:112,freqEnd:36});
+    mechClick(0.08,0.13,2000); mechClick(0.13,0.1,1500);
+  },
+  zap:function(){             /* taser */
+    N({dur:0.03,peak:0.5,type:"highpass",freq:2400});
+    for (var i=0;i<9;i++) N({delay:0.02+i*0.045,dur:0.02,peak:0.26*(1-i/12),type:"bandpass",freq:rand(2600,5200),q:2});
+    O({dur:0.42,peak:0.12,type:"sawtooth",freq:118,freqEnd:92,filterFreq:1800});
   }
 };
 

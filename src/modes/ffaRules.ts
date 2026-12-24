@@ -1,3 +1,5 @@
+import { matchGun } from '../game/arsenal';
+
 /** Free-for-all rules. Pure numbers, run by whoever hosts the match. */
 export const SCORE_LIMIT = 25;
 export const MATCH_SECONDS = 600;
@@ -28,7 +30,7 @@ const DAMAGE: Record<string, Damage> = {
 };
 
 export function pvpDamage(id: string, distance: number, heads: number, bodies: number): number {
-  const d = DAMAGE[id];
+  const d = DAMAGE[id] ?? matchGun(id)?.hurt;
   if (!d) return 0;
   const t = Math.max(0, Math.min(1, (distance - d.from) / (d.to - d.from)));
   const per = d.near + (d.far - d.near) * t;

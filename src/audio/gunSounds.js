@@ -2,7 +2,8 @@ import { cs2Shot, reloadSound, shellSound } from "./cs2Sounds.js";
 import akSampleUrl from "../assets/audio/ak-shot.mp3?url";
 import { S } from "../core/state.js";
 import { $, clamp, rand } from "../core/utils";
-import { AC, ambBus, applyMute, audio, claimVoice, duckFx, fxBus, groanBus, gunBus, gunMix, hitBus, masterGain, mechClick, noiseBurst, oscHit, placeNode, uiBus } from "./engine.js";
+import { MATCH_GUNS } from "../game/arsenal";
+import { AC, ambBus, applyMute, audio, claimVoice, duckFx, fxBus, groanBus, gunBus, gunMix, hitBus, masterGain, mechClick, noiseBurst, oscHit, placeNode, tuned, uiBus } from "./engine.js";
 
 export var GUN_BASE, GUN_PROFILES, AK_SAMPLE_IDX, gunSoundSel, _savedSel, _savedSens, akBuf, akDecodeStarted, akVoices, akBytesPromise, lastPreviewAt, sfx;
 
@@ -561,4 +562,11 @@ sfx = {
     oscHit({dur:0.16, peak:0.12, type:"sine", freq:82, freqEnd:42, bus:ambBus});
   }
 };
+MATCH_GUNS.forEach(function(g){
+  sfx[g.id]=function(){
+    if (!claimVoice(g.id,6,0,260)) return;
+    duckFx(0.07);
+    tuned(g.sound.pitch,g.sound.vol,cs2Shot[g.sound.base]);
+  };
+});
 }

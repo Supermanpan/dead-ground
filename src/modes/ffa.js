@@ -49,7 +49,7 @@ export function ffaStart(){
   S.ffa={stats:{},time:MATCH_SECONDS,over:false};
   pending={}; sendT=0; hudT=0; respawnT=0;
   var G=S.G;
-  G.unlocked=WEAPONS.map(function(w){ return !w.melee&&!w.grenade; });
+  G.unlocked=WEAPONS.map(function(w){ return !w.melee&&!w.grenade&&!w.match; });
   G.stats.headMul=2;
   G.scopes={};
   loadout();

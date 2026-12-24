@@ -163,7 +163,16 @@ export function shapeEnv(g, t0, peak, dur, attack){
 }
 /* Filtered noise burst starting at a random offset in the buffer, so no
    two shots share the same waveform. */
+/* While set, every noise and tone is shifted by it: one recipe can voice several guns. */
+var tone=null;
+export function tuned(pitch, vol, play){ tone={pitch:pitch,vol:vol}; try{ play(); } finally { tone=null; } }
+function tune(o){
+  if (!tone) return o;
+  return Object.assign({},o,{peak:o.peak*tone.vol,freq:(o.freq||1200)*tone.pitch,
+    freqEnd:o.freqEnd&&o.freqEnd*tone.pitch,dur:o.dur/Math.sqrt(tone.pitch)});
+}
 export function noiseBurst(o){
+  o=tune(o);
   var t0 = AC.currentTime + (o.delay || 0);
   var src = AC.createBufferSource();
   src.buffer = (o.buf === "pink" && pinkBuf) ? pinkBuf : noiseBuf; src.loop = true;
@@ -181,6 +190,7 @@ export function noiseBurst(o){
   src.stop(t0 + o.dur + 0.03);
 }
 export function oscHit(o){
+  o=tune(o);
   var t0 = AC.currentTime + (o.delay || 0);
   var osc = AC.createOscillator();
   osc.type = o.type || "sine";
