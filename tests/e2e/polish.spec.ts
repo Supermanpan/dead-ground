@@ -98,6 +98,14 @@ test('free for all can be played on Duneside', async ({ page }) => {
   await page.locator('#maprow button[data-map="duneside"]').click();
   await page.locator('#startbtn').click();
   await expect.poll(async () => (await hooks(page)).locked, slow).toBe(true);
+  // lower mid climbs to top mid on foot
+  const at = (v: number) => (v - 512) * 4.4 * 0.0254;
+  await page.evaluate(([x, z]) => (window as any).__deadGround.test.teleport(x, z, 2.6, Math.PI), [at(465), at(470)]);
+  await expect.poll(async () => (await hooks(page)).player.y, slow).toBeGreaterThan(1.7);
+  const low = (await hooks(page)).player.y;
+  await page.keyboard.down('w');
+  await expect.poll(async () => (await hooks(page)).player.y, slow).toBeGreaterThan(low + 0.5);
+  await page.keyboard.up('w');
 });
 
 test('a host can change mode and map in the lobby, and the guest follows', async ({ page }) => {
@@ -120,4 +128,6 @@ test('a host can change mode and map in the lobby, and the guest follows', async
     return (window as any).guest.sent.filter((m: { t: string }) => m.t === 'start').pop();
   });
   expect([started.mode, started.map]).toEqual(['defuse', 'duneside']);
+  // both spawns are off the floor of the world: T on its hill, CT in its hollow
+  await expect.poll(async () => (await hooks(page)).player.y, slow).toBeGreaterThan(1);
 });

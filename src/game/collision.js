@@ -4,6 +4,30 @@ import { ARENA } from "../world/environment.js";
 
 
 /* ============================== collision ============================== */
+/* Offset of a point from a box, in the box's own directions when it is turned (o.yaw). */
+function localTo(o,dx,dz){
+  var c=Math.cos(o.yaw), s=Math.sin(o.yaw);
+  return {x:dx*c-dz*s, z:dx*s+dz*c};
+}
+/* Is this spot over the box's footprint? */
+export function overBox(o,x,z){
+  var dx=x-o.x, dz=z-o.z;
+  if (o.yaw){ var l=localTo(o,dx,dz); dx=l.x; dz=l.z; }
+  return Math.abs(dx)<=o.hw&&Math.abs(dz)<=o.hd;
+}
+/* Same push as the straight case, done in the box's directions and turned back. */
+function pushTurned(pos,radius,o){
+  var l=localTo(o,pos.x-o.x,pos.z-o.z);
+  if (Math.abs(l.x)>o.hw+radius||Math.abs(l.z)>o.hd+radius) return;
+  var cx=clamp(l.x,-o.hw,o.hw), cz=clamp(l.z,-o.hd,o.hd);
+  var ddx=l.x-cx, ddz=l.z-cz, d2=ddx*ddx+ddz*ddz;
+  if (d2>=radius*radius) return;
+  if (d2>0.0001){ var d=Math.sqrt(d2); l.x=cx+ddx/d*radius; l.z=cz+ddz/d*radius; }
+  else if (o.hw-Math.abs(l.x)<o.hd-Math.abs(l.z)) l.x=(l.x>=0?1:-1)*(o.hw+radius);
+  else l.z=(l.z>=0?1:-1)*(o.hd+radius);
+  var c=Math.cos(o.yaw), s=Math.sin(o.yaw);
+  pos.x=o.x+l.x*c+l.z*s; pos.z=o.z-l.x*s+l.z*c;
+}
 export function collideCircle(pos,radius,footY){
   footY=(footY===undefined?(pos.y||0):footY);
   pos.x=clamp(pos.x,-ARENA+radius,ARENA-radius);
@@ -12,6 +36,7 @@ export function collideCircle(pos,radius,footY){
     var o=obstacles[i];
     if (o.h<=footY+0.55) continue;          /* low enough to step/jump over */
     if ((o.y0||0)>footY+1.7) continue;      /* overhead: deck slab, lintel, roof */
+    if (o.yaw){ pushTurned(pos,radius,o); continue; }
     var dx=pos.x-o.x, dz=pos.z-o.z;
     if (Math.abs(dx)>o.hw+radius||Math.abs(dz)>o.hd+radius) continue;
     var cx=clamp(pos.x,o.x-o.hw,o.x+o.hw), cz=clamp(pos.z,o.z-o.hd,o.z+o.hd);
@@ -29,6 +54,10 @@ export function collideCircle(pos,radius,footY){
   }
 }
 export function rayBox(o,d,b){
+  if (b.yaw){
+    var lo2=localTo(b,o.x-b.x,o.z-b.z), ld=localTo(b,d.x,d.z);
+    return rayBox({x:lo2.x,y:o.y,z:lo2.z},{x:ld.x,y:d.y,z:ld.z},{x:0,z:0,hw:b.hw,hd:b.hd,h:b.h,y0:b.y0});
+  }
   var tmin=0,tmax=Infinity;
   var axes=[["x",b.x-b.hw,b.x+b.hw],["z",b.z-b.hd,b.z+b.hd],["y",b.y0||0,b.h]];
   for (var i=0;i<3;i++){

@@ -9,6 +9,7 @@ import { makeBarrel, makeBarrier, makeCar, makeCrate, makeDumpster } from "./pro
 import { sparkPS, spawnParticles } from "../render/particles.js";
 import { isTouch, playActive } from "../input/input.js";
 import { showKillPop, updateHUD, updateWeaponUI } from "../ui/hud.js";
+import { overBox } from "../game/collision.js";
 import { gainXP } from "../game/leveling.js";
 import { NET, netSend } from "../net/common.js";
 import { netBroadcastInteractState } from "../net/sync.js";
@@ -20,12 +21,13 @@ export function groundHeightAt(x,z,curY){
   var best=0;
   for (var i=0;i<PLATFORMS.length;i++){
     var pf=PLATFORMS[i];
-    if (Math.abs(x-pf.x)<=pf.hw&&Math.abs(z-pf.z)<=pf.hd&&pf.y<=curY+0.65&&pf.y>best) best=pf.y;
+    if (pf.y<=curY+0.65&&pf.y>best&&overBox(pf,x,z)) best=pf.y;
   }
   for (var j=0;j<RAMPS.length;j++){
     var r=RAMPS[j];
-    if (x>=r.x0&&x<=r.x1&&Math.abs(z-r.z)<=r.hd){
-      var y=lerp(r.y0,r.y1,(x-r.x0)/(r.x1-r.x0));
+    var zed=r.axis==="z";
+    if (zed?(z>=r.z0&&z<=r.z1&&Math.abs(x-r.x)<=r.hw):(x>=r.x0&&x<=r.x1&&Math.abs(z-r.z)<=r.hd)){
+      var y=lerp(r.y0,r.y1,zed?(z-r.z0)/(r.z1-r.z0):(x-r.x0)/(r.x1-r.x0));
       if (y<=curY+0.65&&y>best) best=y;
     }
   }

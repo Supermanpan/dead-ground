@@ -6,7 +6,8 @@ import { amb, hemi, moon, obstacles, renderer, scene } from "../render/renderer.
 import { PLATFORMS, RAMPS } from "../world/zones.js";
 import { ashPS } from "../render/particles.js";
 import { buildDust } from "./dustMap.js";
-import { buildDuneside, buildInferno, buildSandgate } from "./infernoMap.js";
+import { buildInferno, buildSandgate } from "./infernoMap.js";
+import { buildDuneside } from "./dunesideMap.js";
 import { mapId } from "./layouts";
 
 var city=null, current=null;

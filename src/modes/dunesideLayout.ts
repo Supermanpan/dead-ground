@@ -1,251 +1,357 @@
 /**
- * "Duneside": the classic two-site desert bomb map, plan traced from a radar picture of the
- * one the owner asked for. Art, textures and names are our own. Plain data: column 0 is west,
- * row 0 is north. Plan measurements are in units of the 960 x 960 tracing sheet.
+ * Duneside: the Dust 2 floor plan at full size.
+ *
+ * Plan positions are in radar pixels (1024 across, y down) and heights in inches above
+ * top mid, because that is how the original was measured. `px` and `up` turn them into
+ * metres. The world's lowest point has to be 0, so everything is lifted by the pit's depth.
  */
-import type { PropKind, Rect } from './infernoLayout';
-import { PROP_SIZE } from './infernoLayout';
+export const SIZE = 1024;
+/** Metres per radar pixel: 4.4 game units of one inch. */
+export const CELL = 4.4 * 0.0254;
+export const LIFT = 180;
 
-export { PROP_SIZE };
-export const CELL = 1.5;
-export const SIZE = 64;
-/** metres per tracing-sheet unit */
-export const UNIT = (SIZE * CELL) / 960;
-export const at = (v: number): number => v * UNIT - (SIZE * CELL) / 2;
+export const px = (v: number): number => (v - SIZE / 2) * CELL;
+export const up = (h: number): number => (h + LIFT) * 0.0254;
+export const cellX = (col: number): number => px(col + 0.5);
+export const cellZ = cellX;
 
-/** '.' is open ground, '#' is building. */
-const ROWS: readonly string[] = [
-  '################################################################',
-  '#####....#######################################################',
-  '#####....########################################.........######',
-  '#####....########################################.........######',
-  '#####....########################################.........######',
-  '#####..........##################################.........######',
-  '#####...........#######################...................######',
-  '#####...............###################...................######',
-  '#####...............###################...................######',
-  '#####.........................######..#...................######',
-  '#####..........................#####......................######',
-  '####...........................#####......................######',
-  '####...........................####.......................######',
-  '####........................................................####',
-  '####.........................................................###',
-  '####.........................................................###',
-  '####............#............................................###',
-  '####............###########.........###...######.............###',
-  '####............###########....########...###########........###',
-  '####...........############....#######....###########........###',
-  '####..........#############....#######....##########.......#####',
-  '######..###...#############....########...##########.......#####',
-  '######..###..##############....########...##########......######',
-  '######..####################...##...###...##########......######',
-  '######..##########........................###########.....######',
-  '######..##########........................###########.....######',
-  '####........######........................###########.....######',
-  '####........#####....#######......###################.....######',
-  '####.................#######.....###################......######',
-  '####.................#######.....#########................######',
-  '####................#######......#########................######',
-  '####...#........#.#########......#########..................####',
-  '##########...##############......#########...................###',
-  '##########...##############......#########...................###',
-  '##########...###############.....#########...................###',
-  '##########...##############......##########...##.............###',
-  '########.......###########.......#########....###............###',
-  '######...........#########.......#########....##.............###',
-  '######...........########.........########....##.............###',
-  '######...........########.....................##.............###',
-  '######...........########.....................##.............###',
-  '######...........########.................#...##.............###',
-  '######...........########.....#######.........##..........######',
-  '######............##########..#######.........#######.....######',
-  '######............##########..#######.........##################',
-  '######...........###########..#######.........##################',
-  '######.........#############..#######.........##################',
-  '######.........#############..#######.........##################',
-  '######.........####...######..#######.........##################',
-  '######................######..#######.........##################',
-  '######................######..######..........##################',
-  '######................######..######.....#....##################',
-  '######................######.............#######################',
-  '#####.................######.............#######################',
-  '####..................######.............#######################',
-  '###.......................................######################',
-  '###.......................................######################',
-  '###.......................................######################',
-  '###.......................................######################',
-  '###.......................................######################',
-  '###...................................##########################',
-  '##############################........##########################',
-  '###############################.......##########################',
-  '################################################################',
+type Point = readonly [number, number];
+type Rect = readonly [number, number, number, number];
+
+/** Edge of everything you can walk on. */
+export const OUTER: ReadonlyArray<Point> = [
+  [77, 15], [77, 181], [66, 181], [66, 208], [60, 210], [60, 264], [66, 266], [66, 329], [95, 329], [95, 413], [64, 413], [64, 503],
+  [139, 503], [139, 518], [168, 518], [168, 573], [124, 573], [124, 595], [93, 595], [95, 757], [88, 757], [88, 846], [54, 881], [54, 974],
+  [150, 974], [150, 980], [487, 980], [487, 1003], [606, 1003], [606, 966], [667, 966], [667, 877], [650, 877], [650, 822], [683, 822],
+  [683, 830], [740, 830], [737, 763], [737, 675], [726, 667], [738, 664], [738, 568], [728, 563], [734, 558], [764, 558], [777, 574],
+  [777, 594], [774, 596], [774, 691], [846, 691], [846, 699], [924, 699], [924, 670], [969, 670], [969, 500], [925, 495], [928, 357],
+  [942, 331], [954, 330], [954, 318], [972, 318], [968, 215], [932, 215], [932, 102], [925, 102], [925, 35], [791, 35], [791, 101],
+  [617, 101], [617, 151], [572, 151], [572, 191], [552, 210], [490, 210], [490, 149], [322, 149], [322, 115], [260, 115], [255, 99],
+  [219, 78], [137, 78], [137, 15],
 ];
 
-/** Cover traced off the plan: [x, y, width, depth] on the sheet, then height in metres. */
-export const COVER: ReadonlyArray<readonly [number, number, number, number, number]> = [
-  [99,22,26,27,1.1], [743,34,1,62,1.1], [865,34,1,62,1.1], [82,75,14,13,1.1], [809,80,7,8,1.1],
-  [74,87,1,65,1.1], [793,90,6,38,1.1], [145,93,9,8,1.1], [181,95,18,17,1.1], [581,97,31,18,1.1],
-  [650,97,14,15,1.1], [665,97,10,16,1.1], [675,97,8,16,1.1], [292,110,9,27,1.1], [137,118,7,8,1.1],
-  [131,124,8,7,1.1], [634,131,9,9,1.1], [251,139,1,58,1.1], [173,140,15,15,1.1], [640,140,8,9,1.1],
-  [740,141,17,31,1.1], [401,143,56,26,2.2], [779,147,12,15,1.1], [80,157,17,9,1.1], [74,166,32,6,1.1],
-  [132,167,29,5,1.1], [800,170,3,14,1.1], [132,173,22,22,1.1], [645,180,15,9,1.1], [520,184,30,30,1.1],
-  [644,193,16,8,1.1], [662,194,16,7,1.1], [480,198,23,22,1.1], [58,199,1,47,1.1], [277,230,26,23,1.1],
-  [873,234,26,46,2.2], [496,252,15,15,1.1], [618,256,15,15,1.1], [169,275,40,32,2.2], [131,292,17,15,1.1],
-  [177,316,20,19,1.1], [118,326,1,61,1.1], [91,347,1,41,1.1], [269,363,16,16,1.1], [286,363,16,16,1.1],
-  [618,385,15,16,1.1], [62,389,30,27,1.1], [344,394,15,15,1.1], [135,408,16,17,1.1], [244,415,26,22,1.1],
-  [236,416,8,16,1.1], [62,417,1,53,1.1], [679,429,54,28,2.2], [893,469,14,7,1.1], [186,484,1,54,1.1],
-  [698,512,8,8,1.1], [391,535,21,16,1.1], [665,538,24,25,1.1], [132,564,8,10,1.1], [474,564,14,8,1.1],
-  [201,574,50,5,1.1], [380,637,7,10,1.1], [91,663,1,47,1.1], [554,675,8,7,1.1], [654,677,27,45,2.2],
-  [554,686,16,31,1.1], [419,697,15,34,1.1], [216,699,12,14,1.1], [283,722,11,10,1.1], [315,722,8,10,1.1],
-  [154,739,16,16,1.1], [681,763,12,14,1.1], [304,775,16,42,1.1], [600,816,8,7,1.1], [323,824,13,13,1.1],
-  [94,871,38,16,1.1], [462,938,49,1,1.1],
+/** Buildings standing inside that edge. */
+export const BLOCKS: ReadonlyArray<ReadonlyArray<Point>> = [
+  // between mid and outside long
+  [[490, 670], [575, 670], [588, 683], [588, 789], [582, 790], [581, 827], [568, 840], [550, 840], [546, 833], [493, 833], [480, 820], [480, 778], [476, 775], [476, 684]],
+  // between tunnels and mid
+  [[444, 427], [445, 477], [437, 478], [437, 536], [444, 538], [444, 568], [416, 569], [415, 615], [391, 618], [405, 692], [444, 693], [444, 876],
+    [347, 877], [346, 769], [301, 769], [298, 790], [259, 790], [245, 776], [245, 741], [258, 728], [281, 726], [281, 696], [269, 621], [268, 594],
+    [247, 593], [244, 573], [201, 573], [201, 518], [212, 517], [212, 503], [291, 503], [311, 497], [324, 485], [331, 472], [333, 438], [438, 438], [438, 427]],
+  // between catwalk and long
+  [[841, 279], [842, 325], [837, 329], [837, 384], [842, 387], [842, 457], [725, 457], [672, 469], [672, 554], [688, 560], [687, 568], [678, 568],
+    [678, 664], [688, 665], [685, 673], [669, 673], [669, 623], [547, 623], [534, 610], [534, 447], [547, 434], [625, 434], [629, 430], [678, 430],
+    [678, 272], [762, 271], [764, 279]],
+  // between CT and catwalk
+  [[625, 272], [625, 298], [616, 301], [616, 384], [580, 384], [578, 370], [531, 370], [529, 385], [490, 384], [490, 346], [504, 344], [504, 326],
+    [490, 325], [491, 286], [561, 286], [584, 272]],
+  // between B and the tunnels
+  [[129, 329], [168, 329], [169, 371], [198, 372], [210, 349], [252, 304], [252, 266], [266, 264], [278, 265], [280, 271], [326, 271], [328, 264],
+    [425, 264], [426, 360], [444, 362], [444, 395], [437, 395], [435, 383], [282, 383], [282, 433], [298, 438], [298, 441], [187, 441], [184, 413], [129, 413]],
+  // the wall between B and CT mid
+  [[260, 139], [266, 139], [266, 212], [260, 212]],
 ];
 
-/** Free-standing walls: [x0, y0, x1, y1] on the sheet, then height. */
-export const THIN: ReadonlyArray<readonly [number, number, number, number, number]> = [
-  [475, 363, 475, 524, 2.6], [792, 522, 792, 620, 1.1], [866, 522, 866, 620, 1.1],
-  [147, 716, 228, 716, 2.6], [149, 716, 149, 822, 2.6], [90, 576, 146, 576, 2.6], [202, 576, 250, 576, 2.6],
-  [796, 107, 796, 195, 2.4], [421, 821, 527, 821, 1.1],
-  // half-open doors at mid and long
-  [420, 345, 431, 345, 3], [453, 345, 465, 345, 3],
-  [637, 528, 650, 528, 3], [678, 528, 690, 528, 3], [637, 628, 650, 628, 3], [678, 628, 690, 628, 3],
-];
-
-/* ---- heights ----
-   Mid, CT and B are the low ground (0 m). The T side and long are one storey step up,
-   A, short and catwalk two. Stairs are cut into steps small enough to walk up. */
-const T = 1.2;
-const A = 2.4;
-export const STEP = 0.3;
-
-/** Flat areas. The first one that holds a cell wins, so the pit comes before long. */
-export const FLOORS: ReadonlyArray<readonly [Rect, number]> = [
-  [[53, 37, 57, 43], 0], // pit
-  [[39, 6, 52, 11], A], [[50, 2, 57, 6], A], // A site
-  [[39, 12, 42, 16], A], [[39, 17, 41, 22], A], [[32, 23, 41, 26], A], // short and catwalk
-  [[53, 13, 63, 37], T], [[50, 17, 52, 28], T], [[42, 29, 52, 37], T], // long
-  [[0, 28, 16, 37], T], // upper tunnels
-  [[0, 38, 24, 63], T], [[32, 38, 63, 63], T], [[25, 44, 31, 63], T], // T side
-  [[4, 0, 10, 11], T], // back of B
-  [[16, 7, 17, 8], T], // B window ledge
-];
-
-/** `from` is the height at the west or north edge, `to` at the east or south edge. */
-export const STAIRS: ReadonlyArray<{ cells: Rect; axis: 'x' | 'z'; from: number; to: number }> = [
-  { cells: [36, 12, 38, 16], axis: 'x', from: 0, to: A }, // CT up to A
-  { cells: [43, 12, 52, 16], axis: 'x', from: A, to: T }, // A down to long
-  { cells: [54, 7, 57, 12], axis: 'z', from: A, to: T }, // long up to A
-  { cells: [32, 27, 33, 40], axis: 'z', from: A, to: T }, // up to catwalk
-  { cells: [25, 38, 31, 43], axis: 'z', from: 0, to: T }, // mid
-  { cells: [53, 33, 57, 36], axis: 'z', from: T, to: 0 }, // into the pit
-  { cells: [6, 17, 10, 27], axis: 'z', from: 0, to: T }, // upper tunnels to B
-  { cells: [17, 23, 21, 31], axis: 'x', from: T, to: 0 }, // lower tunnels
-  { cells: [4, 12, 10, 14], axis: 'z', from: T, to: 0 }, // back of B
-  { cells: [18, 7, 19, 8], axis: 'x', from: T, to: 0 }, // up to B window
-];
-
-const holds = ([c0, r0, c1, r1]: Rect, col: number, row: number) => col >= c0 && col <= c1 && row >= r0 && row <= r1;
-const edge = (i: number) => (i - SIZE / 2) * CELL;
-const stepsIn = (s: { from: number; to: number }) => Math.ceil(Math.abs(s.to - s.from) / STEP - 1e-9);
-
-/** Height of the floor under a point. */
-export function floorAt(x: number, z: number): number {
-  const col = Math.floor(x / CELL + SIZE / 2);
-  const row = Math.floor(z / CELL + SIZE / 2);
-  const stair = STAIRS.find((s) => holds(s.cells, col, row));
-  if (stair) {
-    const [c0, r0, c1, r1] = stair.cells;
-    const t = stair.axis === 'x' ? (x - edge(c0)) / (edge(c1 + 1) - edge(c0)) : (z - edge(r0)) / (edge(r1 + 1) - edge(r0));
-    const n = stepsIn(stair);
-    const i = Math.min(n - 1, Math.floor(t * n));
-    return stair.from + ((stair.to - stair.from) * (i + 0.5)) / n;
+function inside(poly: ReadonlyArray<Point>, x: number, y: number): boolean {
+  let hit = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [ax, ay] = poly[i]!;
+    const [bx, by] = poly[j]!;
+    if (ay > y !== by > y && x < ((bx - ax) * (y - ay)) / (by - ay) + ax) hit = !hit;
   }
-  return FLOORS.find(([cells]) => holds(cells, col, row))?.[1] ?? 0;
+  return hit;
+}
+/** Is this radar position inside the map and outside every building? */
+export const isOpen = (x: number, y: number): boolean => inside(OUTER, x, y) && !BLOCKS.some((b) => inside(b, x, y));
+
+/** Paving: sand, dark cobbles, or the shaded floor of a tunnel. */
+type Paving = 'sand' | 'cobble' | 'dark';
+
+/** Flat ground: [area, height, paving]. Where areas overlap the higher one shows. */
+export const FLATS: ReadonlyArray<readonly [Rect, number, Paving]> = [
+  // T side
+  [[54, 870, 440, 1004], 117, 'sand'], [[54, 840, 88, 872], 117, 'sand'], [[560, 874, 668, 1004], 0, 'sand'],
+  [[88, 642, 283, 792], 10, 'sand'], [[160, 765, 348, 797], 132, 'sand'], [[92, 570, 270, 614], 35, 'sand'],
+  // tunnels
+  [[165, 500, 204, 575], 35, 'dark'], [[60, 410, 272, 505], 35, 'dark'], [[272, 441, 288, 472], 35, 'dark'], [[93, 333, 131, 414], 34, 'dark'],
+  [[280, 381, 446, 505], -110, 'dark'],
+  // B
+  [[58, 180, 262, 374], 5, 'sand'], [[163, 76, 262, 182], 5, 'sand'], [[75, 13, 165, 180], 34, 'sand'], [[258, 200, 306, 272], 4, 'sand'],
+  // mid and CT
+  [[424, 360, 508, 446], -122, 'cobble'], [[424, 260, 508, 362], -122, 'cobble'], [[394, 147, 684, 290], -118, 'cobble'],
+  // the open ground level with top mid: mid, catwalk, outside long, long doors
+  [[389, 560, 742, 876], 0, 'sand'], [[506, 366, 682, 625], 0, 'sand'],
+  [[670, 455, 972, 560], 0, 'sand'], [[770, 555, 846, 693], 0, 'sand'], [[838, 215, 974, 456], 0, 'cobble'], [[789, 188, 846, 281], 3, 'cobble'],
+  // pit
+  [[844, 676, 926, 701], -174, 'cobble'], [[924, 580, 971, 672], 58, 'sand'],
+  // A
+  [[678, 99, 852, 190], 98, 'sand'], [[615, 99, 680, 152], 98, 'sand'], [[795, 186, 852, 212], 98, 'sand'], [[789, 33, 927, 80], 128, 'sand'],
+  [[614, 270, 682, 330], 98, 'sand'],
+];
+
+/** Slopes: [area, axis, height at the low-coordinate edge, height at the other, look]. */
+export const SLOPES: ReadonlyArray<readonly [Rect, 'x' | 'z', number, number, Paving | 'stairs']> = [
+  [[438, 874, 560, 1004], 'x', 117, 0, 'sand'], // T spawn down to long
+  [[160, 796, 348, 878], 'z', 132, 117, 'sand'], // T platform
+  [[86, 768, 160, 872], 'z', 10, 117, 'sand'], // T ramp
+  [[157, 614, 213, 644], 'z', 35, 10, 'sand'], // up to the tunnel mouth
+  [[93, 303, 131, 335], 'z', 5, 34, 'sand'], // tunnel exit down into B
+  [[112, 165, 140, 200], 'z', 34, 5, 'sand'], // B platform
+  [[434, 445, 508, 561], 'z', -122, 0, 'cobble'], // mid
+  [[304, 147, 396, 272], 'x', 4, -118, 'cobble'], // CT mid up to B doors
+  [[266, 142, 316, 214], 'z', 74, 4, 'sand'], // up to the window
+  [[682, 188, 791, 281], 'x', -112, 3, 'cobble'], // under A
+  [[850, 80, 934, 115], 'z', 128, 104, 'cobble'], [[850, 115, 934, 224], 'z', 104, 0, 'cobble'], // A ramp
+  [[789, 78, 850, 106], 'z', 128, 98, 'sand'], // behind the site
+  [[614, 328, 657, 366], 'z', 98, 0, 'stairs'], // short stairs
+  [[844, 558, 926, 677], 'z', 0, -174, 'cobble'], // pit
+  [[924, 556, 971, 582], 'z', 0, 58, 'stairs'], // side
+];
+
+/** The curved tunnel stairs: steps fan out around a corner, from the first angle to the last. */
+export const FAN = { x: 285, y: 438, from: -14, to: 76, high: 34, low: -110, steps: 13, length: 72 } as const;
+
+/** Upright boxes: [area, top, bottom, look]. */
+type Look = 'low' | 'trim' | 'dark' | 'wall';
+export const SLABS: ReadonlyArray<readonly [Rect, number, number, Look]> = [
+  // Short crosses over the road from CT spawn to A
+  [[614, 150, 682, 272], 98, 57, 'low'], [[678, 183, 683, 272], 130, 57, 'low'],
+  // the building over CT spawn
+  [[497, 146, 617, 290], 262, 57, 'wall'],
+  // tunnel roofs, with a broken opening over the main hall
+  [[92, 327, 132, 414], 262, 220, 'dark'], [[163, 502, 206, 577], 262, 220, 'dark'],
+  [[60, 409, 106, 507], 345, 330, 'dark'], [[176, 409, 336, 507], 345, 330, 'dark'], [[106, 409, 176, 428], 345, 330, 'dark'],
+  [[106, 446, 176, 451], 340, 328, 'trim'], [[106, 468, 176, 473], 340, 328, 'trim'], [[106, 488, 176, 507], 345, 330, 'dark'],
+  [[280, 380, 446, 438], 262, 132, 'dark'], [[438, 394, 446, 428], 132, 55, 'trim'],
+  [[93, 409, 131, 415], 345, 215, 'dark'], [[165, 500, 206, 506], 345, 215, 'dark'], [[294, 434, 336, 440], 345, 130, 'dark'],
+  // lintels
+  [[442, 360, 494, 368], 112, 70, 'trim'], [[250, 208, 270, 268], 262, 178, 'wall'],
+  [[676, 660, 740, 669], 262, 165, 'wall'], [[676, 556, 740, 567], 262, 165, 'wall'],
+  // sills and parapets
+  [[256, 115, 270, 141], 128, 0, 'low'], [[266, 113, 324, 143], 78, 0, 'low'],
+  [[503, 386, 511, 560], 27, -180, 'low'], [[444, 871, 484, 878], 148, 0, 'low'], [[484, 871, 522, 878], 108, 0, 'low'], [[522, 871, 562, 878], 66, 0, 'low'],
+  [[154, 762, 163, 880], 167, 0, 'low'], [[154, 762, 245, 770], 167, 0, 'low'],
+  [[92, 607, 157, 617], 68, 0, 'low'], [[213, 607, 270, 617], 68, 0, 'low'],
+  [[163, 80, 171, 182], 70, 0, 'low'], [[77, 176, 112, 184], 70, 0, 'low'], [[140, 176, 171, 184], 70, 0, 'low'],
+  [[680, 183, 800, 190], 132, 60, 'low'], [[795, 183, 801, 212], 132, 60, 'low'], [[795, 206, 853, 212], 132, 60, 'low'], [[846, 97, 853, 212], 132, 0, 'low'],
+  [[843, 557, 849, 663], 28, -180, 'low'], [[843, 663, 849, 700], 262, -180, 'wall'],
+  [[921, 560, 928, 663], 84, -180, 'low'], [[921, 663, 928, 700], 262, -180, 'wall'],
+  // pillars in the tunnel hall
+  [[163, 440, 169, 446], 332, 0, 'trim'], [[163, 497, 169, 503], 332, 0, 'trim'],
+];
+
+/** Loose cover: [kind, x, y, width, depth, degrees clockwise, bottom, top]. */
+type Kind = 'crate' | 'blue' | 'barrel' | 'car' | 'truck' | 'door';
+export const COVER: ReadonlyArray<readonly [Kind, number, number, number, number, number, number, number]> = [
+  // B
+  ['crate', 124, 31, 17, 17, 0, 34, 98], ['crate', 115, 47, 17, 9, -5, 34, 74], ['crate', 95, 87, 13, 13, 0, 34, 80], ['crate', 94, 171, 18, 9, 0, 34, 66],
+  ['barrel', 159, 103, 9, 9, 0, 34, 76], ['barrel', 144, 136, 9, 9, 0, 34, 76], ['barrel', 150, 129, 9, 9, 0, 34, 76],
+  ['crate', 152, 195, 23, 23, 0, 5, 102], ['crate', 203, 110, 16, 16, 25, 5, 64], ['crate', 191, 157, 15, 15, 0, 5, 69], ['crate', 191, 157, 13, 13, 9, 69, 131],
+  ['crate', 148, 319, 17, 15, 0, 5, 108], ['car', 202, 309, 19, 44, 62, 5, 58], ['crate', 199, 347, 16, 16, 45, 5, 62],
+  ['barrel', 253, 196, 8, 8, 0, 5, 47], ['barrel', 253, 204, 8, 8, 0, 5, 47],
+  ['crate', 236, 141, 17, 17, 0, 5, 50], ['crate', 250, 146, 13, 13, 0, 5, 92], ['crate', 278, 130, 13, 20, 0, 78, 126],
+  // CT
+  ['crate', 314, 260, 17, 17, 0, -30, 56], ['crate', 300, 260, 10, 14, 0, 0, 40], ['crate', 316, 130, 9, 24, 0, 78, 142],
+  ['truck', 457, 166, 22, 58, -84, -120, -10], ['crate', 521, 222, 20, 20, 6, -120, -56], ['crate', 570, 211, 23, 23, 45, -120, -56], ['crate', 537, 277, 15, 15, 0, -120, -60],
+  // A
+  ['blue', 798, 160, 15, 15, 12, 98, 152], ['blue', 797, 175, 14, 14, 0, 98, 152], ['blue', 837, 165, 14, 14, 0, 98, 152],
+  ['crate', 701, 112, 14, 14, 0, 98, 150], ['crate', 718, 112, 14, 14, 0, 98, 136],
+  ['barrel', 686, 153, 9, 9, 0, 98, 140], ['barrel', 681, 144, 9, 9, 0, 98, 140], ['barrel', 728, 179, 8, 8, 0, 98, 140], ['barrel', 737, 179, 8, 8, 0, 98, 140],
+  ['barrel', 757, 109, 9, 9, 0, 98, 140], ['barrel', 752, 118, 9, 9, 0, 98, 140], ['barrel', 634, 111, 9, 9, 0, 98, 140], ['barrel', 644, 109, 9, 9, 0, 98, 140], ['barrel', 626, 111, 9, 9, 0, 98, 140],
+  ['barrel', 857, 90, 9, 9, 0, 118, 164], ['barrel', 867, 89, 9, 9, 0, 118, 164],
+  ['crate', 693, 203, 16, 20, 0, -118, -38], ['crate', 712, 197, 18, 14, 0, -110, 14], ['crate', 697, 197, 14, 12, 0, -38, 14],
+  ['crate', 667, 281, 16, 16, 0, 98, 136], ['crate', 667, 411, 16, 13, 0, 0, 40], ['crate', 667, 424, 16, 12, 0, 0, 40],
+  // long
+  ['car', 945, 273, 19, 46, -14, 0, 56], ['blue', 745, 473, 42, 28, 0, 0, 98], ['crate', 775, 467, 15, 17, 0, 0, 46], ['barrel', 748, 550, 9, 9, 0, 0, 42],
+  ['crate', 722, 583, 22, 16, 0, 0, 52], ['crate', 719, 590, 10, 20, -30, 0, 60], ['crate', 726, 579, 13, 13, 0, 52, 96], ['crate', 959, 504, 14, 6, 0, 0, 30],
+  // outside long
+  ['truck', 712, 746, 20, 48, -17, 0, 96], ['crate', 599, 740, 16, 15, 14, 0, 60], ['crate', 598, 757, 14, 14, 0, 0, 42], ['barrel', 595, 723, 9, 9, 0, 0, 42],
+  ['crate', 732, 820, 10, 12, 0, 0, 40], ['barrel', 644, 870, 9, 9, 0, 0, 42],
+  // mid
+  ['crate', 492, 411, 22, 22, 0, -122, -25], ['crate', 494, 430, 18, 15, 0, -122, -70], ['barrel', 509, 606, 9, 9, 0, 0, 42], ['barrel', 518, 606, 9, 9, 0, 0, 42],
+  ['crate', 430, 579, 18, 17, 0, 0, 52], ['crate', 409, 685, 7, 11, -10, 0, 40], ['crate', 455, 757, 12, 26, 12, 0, 60], ['crate', 451, 775, 9, 9, 0, 0, 36],
+  // tunnels
+  ['crate', 295, 396, 16, 16, 0, -110, -58], ['crate', 313, 396, 16, 16, 0, -110, -70], ['crate', 375, 428, 16, 16, 0, -110, -56],
+  ['crate', 82, 429, 31, 28, 0, 34, 104], ['crate', 153, 444, 14, 17, 35, 34, 76], ['crate', 268, 451, 15, 16, 8, 35, 82], ['crate', 257, 453, 8, 17, 0, 35, 66],
+  ['crate', 145, 603, 9, 9, 10, 35, 78],
+  // T side
+  ['crate', 249, 723, 16, 14, -40, 10, 60], ['crate', 238, 736, 12, 16, 12, 10, 60], ['crate', 237, 754, 12, 14, 0, 10, 48],
+  ['crate', 173, 797, 17, 17, 0, 132, 176], ['crate', 189, 778, 16, 16, 8, 132, 184], ['barrel', 204, 774, 8, 8, 0, 132, 172], ['barrel', 211, 778, 8, 8, 0, 132, 172],
+  ['truck', 333, 851, 19, 46, 0, 118, 212], ['crate', 308, 776, 12, 12, 0, 132, 172], ['barrel', 340, 776, 9, 9, 0, 132, 172], ['crate', 352, 886, 14, 13, 0, 117, 160],
+  ['car', 121, 937, 19, 42, 90, 117, 172],
+  // doors, all ajar
+  ['door', 455, 369, 23, 2.5, 30, -122, 42], ['door', 480, 362, 22, 2.5, 26, -122, 42],
+  ['door', 258, 223, 23, 2.5, -68, 4, 150], ['door', 267, 246, 20, 2.5, -63, 4, 150],
+  ['door', 697, 661, 17, 2.5, -30, 0, 150], ['door', 718, 670, 17, 2.5, -30, 0, 150], ['door', 697, 560, 17, 2.5, -30, 0, 150], ['door', 717, 567, 17, 2.5, -30, 0, 150],
+];
+
+/** Taller buildings standing on the rooftops, for the skyline: [area, metres above the roof]. */
+export const SKYLINE: ReadonlyArray<readonly [Rect, number]> = [
+  [[548, 460, 655, 605], 3.4], [[500, 690, 565, 815], 2.8], [[692, 290, 830, 445], 4], [[300, 285, 412, 372], 2.8], [[305, 520, 422, 560], 3.6],
+  [[360, 705, 432, 860], 2.4], [[500, 300, 600, 360], 3], [[345, 40, 478, 138], 4.4], [[640, 15, 780, 90], 3.6], [[945, 15, 1015, 200], 3], [[985, 330, 1030, 480], 4],
+  [[0, 540, 82, 740], 3.4], [[-10, 150, 48, 400], 3.8], [[100, 992, 470, 1040], 2.6], [[690, 845, 880, 1000], 4.2], [[545, 55, 606, 135], 2.8], [[-10, 860, 42, 1000], 3],
+];
+export const ROOF = 262;
+/** Rooms taller than the rooftops: their walls reach this high. */
+export const HALL: Rect = [58, 408, 337, 508];
+export const HALL_TOP = 345;
+
+const holds = ([x0, y0, x1, y1]: Rect, x: number, y: number) => x >= x0 && x <= x1 && y >= y0 && y <= y1;
+/** Under a tunnel roof, for shading. */
+export const inTunnel = (x: number, y: number): boolean =>
+  holds(HALL, x, y) || holds([280, 378, 440, 440], x, y) || holds([92, 336, 132, 414], x, y) || holds([163, 502, 206, 570], x, y);
+
+/** Ground height in metres at a world position, below any bridge or roof. */
+export function floorAt(wx: number, wz: number): number {
+  const x = wx / CELL + SIZE / 2;
+  const y = wz / CELL + SIZE / 2;
+  let h = -LIFT;
+  for (const [area, height] of FLATS) if (holds(area, x, y)) h = Math.max(h, height);
+  for (const [area, axis, a, b] of SLOPES) {
+    if (!holds(area, x, y)) continue;
+    const t = axis === 'x' ? (x - area[0]) / (area[2] - area[0]) : (y - area[1]) / (area[3] - area[1]);
+    h = Math.max(h, a + (b - a) * t);
+  }
+  const angle = (Math.atan2(x - FAN.x, y - FAN.y) * 180) / Math.PI;
+  if (Math.hypot(x - FAN.x, y - FAN.y) < FAN.length && y > FAN.y && angle < FAN.to) {
+    const step = Math.max(0, Math.floor(((angle - FAN.from) / (FAN.to - FAN.from)) * FAN.steps));
+    h = Math.max(h, FAN.high + ((FAN.low - FAN.high) * step) / FAN.steps);
+  }
+  return up(h);
 }
 
-/** Every raised block to build: flat floors merged into big slabs, then the single steps. */
-export function terrain(): Array<{ x0: number; x1: number; z0: number; z1: number; h: number }> {
-  const out: Array<{ x0: number; x1: number; z0: number; z1: number; h: number }> = [];
-  const flat = (c: number, r: number) =>
-    c < SIZE && r < SIZE && isOpen(c, r) && !STAIRS.some((s) => holds(s.cells, c, r))
-      ? (FLOORS.find(([cells]) => holds(cells, c, r))?.[1] ?? 0)
-      : 0;
-  const used = new Set<number>();
-  for (let r = 0; r < SIZE; r++) {
-    for (let c = 0; c < SIZE; c++) {
-      const h = flat(c, r);
-      const free = (x: number, y: number) => flat(x, y) === h && !used.has(y * SIZE + x);
-      if (!h || !free(c, r)) continue;
-      let w = 1;
-      while (free(c + w, r)) w++;
-      let d = 1;
-      while (Array.from({ length: w }, (_, i) => free(c + i, r + d)).every(Boolean)) d++;
-      for (let y = r; y < r + d; y++) for (let x = c; x < c + w; x++) used.add(y * SIZE + x);
-      out.push({ x0: edge(c), x1: edge(c + w), z0: edge(r), z1: edge(r + d), h });
-    }
-  }
-  for (const s of STAIRS) {
-    const [c0, r0, c1, r1] = s.cells;
-    const n = stepsIn(s);
-    for (let i = 0; i < n; i++) {
-      const h = s.from + ((s.to - s.from) * (i + 0.5)) / n;
-      const box = { x0: edge(c0), x1: edge(c1 + 1), z0: edge(r0), z1: edge(r1 + 1), h };
-      const from = s.axis === 'x' ? box.x0 : box.z0;
-      const len = ((s.axis === 'x' ? box.x1 : box.z1) - from) / n;
-      if (s.axis === 'x') Object.assign(box, { x0: from + i * len, x1: from + (i + 1) * len });
-      else Object.assign(box, { z0: from + i * len, z1: from + (i + 1) * len });
-      out.push(box);
-    }
-  }
-  return out;
-}
-
-export const PROPS: ReadonlyArray<readonly [PropKind, number, number]> = [];
-export const SITES: Record<'A' | 'B', Rect> = { A: [49, 7, 52, 11], B: [11, 5, 15, 10] };
-
-export const SPAWNS: Record<'t' | 'ct', ReadonlyArray<readonly [number, number]>> = {
-  t: [[21, 57], [23, 57], [25, 57], [27, 57], [29, 57]],
-  ct: [[36, 11], [37, 12], [38, 13], [37, 14], [36, 15]],
-};
-export const YAW = { t: 0, ct: Math.PI / 2 };
-
-const FFA_CELLS: ReadonlyArray<readonly [number, number]> = [
-  [8, 4], [7, 19], [22, 13], [32, 15], [42, 15], [55, 4], [57, 23], [51, 35],
-  [53, 43], [44, 50], [37, 59], [18, 60], [10, 46], [10, 34], [26, 26], [29, 44],
-];
-
-export const cellX = (col: number): number => (col - SIZE / 2) * CELL + CELL / 2;
-export const cellZ = (row: number): number => (row - SIZE / 2) * CELL + CELL / 2;
-export const FFA_SPAWNS = FFA_CELLS.map(([c, r]) => ({ x: cellX(c), z: cellZ(r) }));
-export const spawnCells = FFA_CELLS;
-
-export const isOpen = (col: number, row: number): boolean => ROWS[row]?.[col] === '.';
-
-/** Buildings merged into as few boxes as possible: [col, row, width, depth] in cells. */
-export function wallRects(): Array<[number, number, number, number]> {
-  const used = new Set<number>();
-  const solid = (c: number, r: number) => c < SIZE && r < SIZE && !isOpen(c, r) && !used.has(r * SIZE + c);
-  const rects: Array<[number, number, number, number]> = [];
-  for (let r = 0; r < SIZE; r++) {
-    for (let c = 0; c < SIZE; c++) {
-      if (!solid(c, r)) continue;
-      let w = 1;
-      while (solid(c + w, r)) w++;
-      let d = 1;
-      while (Array.from({ length: w }, (_, i) => solid(c + i, r + d)).every(Boolean)) d++;
-      for (let y = r; y < r + d; y++) for (let x = c; x < c + w; x++) used.add(y * SIZE + x);
-      rects.push([c, r, w, d]);
-    }
-  }
-  return rects;
-}
-
+export const SITES: Record<'A' | 'B', Rect> = { A: [779, 138, 847, 207], B: [171, 82, 257, 174] };
 export function siteAt(x: number, z: number): 'A' | 'B' | null {
-  for (const name of ['A', 'B'] as const) {
-    const [c0, r0, c1, r1] = SITES[name];
-    if (x >= cellX(c0) - CELL / 2 && x <= cellX(c1) + CELL / 2 && z >= cellZ(r0) - CELL / 2 && z <= cellZ(r1) + CELL / 2) {
-      return name;
+  const c = x / CELL + SIZE / 2;
+  const r = z / CELL + SIZE / 2;
+  if (holds(SITES.A, c, r)) return c < 798 && r > 187 ? null : 'A'; // that corner is the road below
+  return holds(SITES.B, c, r) ? 'B' : null;
+}
+
+/** Radar positions, one list per side. */
+export const SPAWNS: Record<'t' | 'ct', ReadonlyArray<Point>> = {
+  t: [[385, 915], [405, 928], [425, 912], [365, 930], [345, 915]],
+  ct: [[598, 236], [622, 215], [606, 252], [640, 236], [630, 192]],
+};
+export const YAW = { t: -Math.PI / 2, ct: Math.PI / 2 } as const;
+
+export const FFA_CELLS: ReadonlyArray<Point> = [
+  [105, 60], [90, 240], [230, 285], [390, 190], [462, 320], [600, 245], [660, 125], [890, 60], [905, 250], [810, 520], [945, 640], [885, 685],
+  [810, 650], [690, 790], [640, 940], [280, 930], [200, 830], [185, 690], [105, 470], [360, 405], [465, 720], [600, 410], [470, 600],
+];
+export const FFA_SPAWNS: ReadonlyArray<{ x: number; z: number }> = FFA_CELLS.map(([c, r]) => ({ x: cellX(c), z: cellZ(r) }));
+
+/** An upright box that may be turned. `yaw` follows three.js: anticlockwise seen from above. */
+export interface Block {
+  x: number;
+  z: number;
+  hw: number;
+  hd: number;
+  h: number;
+  y0: number;
+  yaw?: number;
+}
+/** A top you can stand on, `y` high. */
+export type Platform = Pick<Block, 'x' | 'z' | 'hw' | 'hd' | 'yaw'> & { y: number };
+export interface Ramp {
+  axis: 'x' | 'z';
+  x: number;
+  z: number;
+  hw: number;
+  hd: number;
+  x0: number;
+  x1: number;
+  z0: number;
+  z1: number;
+  y0: number;
+  y1: number;
+}
+
+const block = ([x0, y0, x1, y1]: Rect, top: number, bottom: number): Block => ({
+  x: px((x0 + x1) / 2), z: px((y0 + y1) / 2), hw: ((x1 - x0) * CELL) / 2, hd: ((y1 - y0) * CELL) / 2, h: up(top), y0: Math.max(0, up(bottom)),
+});
+
+/** The steps of the curved stairs. Each reaches back under the one above it. */
+export function fanSteps(): Block[] {
+  const { from, to, high, low, steps, length } = FAN;
+  return Array.from({ length: steps }, (_, i) => {
+    const a = ((from + ((to - from) * (i + 1)) / steps) * Math.PI) / 180;
+    const back = 9;
+    // out along the leading edge, then half a step back towards the higher ones
+    const x = FAN.x + (Math.sin(a) * length) / 2 - (Math.cos(a) * back) / 2;
+    const y = FAN.y + (Math.cos(a) * length) / 2 + (Math.sin(a) * back) / 2;
+    return { x: px(x), z: px(y), hw: (back * CELL) / 2, hd: (length * CELL) / 2, h: up(high + ((low - high) * i) / steps), y0: 0, yaw: a };
+  });
+}
+
+/** Everything that stops players, bullets and grenades, and everything you can stand on. */
+export function solids(): { obstacles: Block[]; platforms: Platform[]; ramps: Ramp[] } {
+  const obstacles: Block[] = [];
+  const platforms: Platform[] = [];
+  const ramps: Ramp[] = [];
+  const stand = (b: Block) => {
+    obstacles.push(b);
+    platforms.push({ x: b.x, z: b.z, hw: b.hw, hd: b.hd, yaw: b.yaw, y: b.h });
+  };
+  for (const [area, h] of FLATS) stand(block(area, h, -LIFT));
+  for (const b of fanSteps()) stand(b);
+  for (const [area, axis, a, b] of SLOPES) {
+    const [x0, y0, x1, y1] = area;
+    const { x, z, hw, hd } = block(area, 0, 0);
+    ramps.push({ axis, x, z, hw, hd, x0: x - hw, x1: x + hw, z0: z - hd, z1: z + hd, y0: up(a), y1: up(b) });
+    // slices kept just under the surface, so shots and grenades hit the hill
+    const n = Math.ceil(Math.abs(b - a) / 8);
+    for (let i = 0; i < n; i++) {
+      const top = Math.min(a + ((b - a) * i) / n, a + ((b - a) * (i + 1)) / n);
+      const cut = (lo: number, hi: number, k: number) => lo + ((hi - lo) * k) / n;
+      obstacles.push(block(axis === 'x' ? [cut(x0, x1, i), y0, cut(x0, x1, i + 1), y1] : [x0, cut(y0, y1, i), x1, cut(y0, y1, i + 1)], top, -LIFT));
     }
   }
-  return null;
+  for (const [area, top, bottom] of SLABS) {
+    const b = block(area, top, bottom);
+    if (top < 200) stand(b);
+    else obstacles.push(b);
+  }
+  for (const [, x, y, w, d, deg, bottom, top] of COVER) {
+    const b = block([x - w / 2, y - d / 2, x + w / 2, y + d / 2], top, bottom);
+    if (deg) b.yaw = (-deg * Math.PI) / 180;
+    stand(b);
+  }
+  for (const e of walls()) {
+    const thick = 0.5;
+    const len = Math.hypot(e.x1 - e.x0, e.z1 - e.z0);
+    obstacles.push({
+      x: (e.x0 + e.x1) / 2 + (e.nx * thick) / 2, z: (e.z0 + e.z1) / 2 + (e.nz * thick) / 2,
+      hw: len / 2, hd: thick / 2, h: e.top, y0: 0, yaw: Math.atan2(e.z0 - e.z1, e.x1 - e.x0),
+    });
+  }
+  return { obstacles, platforms, ramps };
+}
+
+export interface Wall {
+  x0: number;
+  z0: number;
+  x1: number;
+  z1: number;
+  /** Unit vector into the building. */
+  nx: number;
+  nz: number;
+  top: number;
+  mx: number;
+  my: number;
+}
+/** One face per edge of the plan. */
+export function walls(): Wall[] {
+  return [OUTER, ...BLOCKS].flatMap((loop) =>
+    loop.map(([ax, ay], i) => {
+      const [bx, by] = loop[(i + 1) % loop.length]!;
+      const len = Math.hypot(bx - ax, by - ay);
+      let nx = (by - ay) / len;
+      let nz = -(bx - ax) / len;
+      const mx = (ax + bx) / 2;
+      const my = (ay + by) / 2;
+      if (isOpen(mx + nx * 1.2, my + nz * 1.2)) { nx = -nx; nz = -nz; }
+      return { x0: px(ax), z0: px(ay), x1: px(bx), z1: px(by), nx, nz, mx, my, top: up(holds(HALL, mx, my) ? HALL_TOP : ROOF) };
+    }),
+  );
 }

@@ -15,7 +15,7 @@ import { sfx } from "../audio/gunSounds.js";
 import { nadeSfx } from "../audio/cs2Sounds.js";
 import { damageZombie } from "./weapons.js";
 import { NADE_KINDS, NADE_NAMES, nextNade } from "./nades";
-import { rayBox } from "../game/collision.js";
+import { overBox, rayBox } from "../game/collision.js";
 import { hurtPlayer } from "../entities/player.js";
 import { playActive } from "../input/input.js";
 import { updateHUD, showKillPop } from "../ui/hud.js";
@@ -72,7 +72,7 @@ export function addNade(kind,pos,vel,owner){
     v:new THREE.Vector3(vel[0],vel[1],vel[2]),t:0,owner:owner,bounces:0});
 }
 function inBox(p,b){
-  return Math.abs(p.x-b.x)<b.hw&&Math.abs(p.z-b.z)<b.hd&&p.y>(b.y0||0)&&p.y<b.h;
+  return p.y>(b.y0||0)&&p.y<b.h&&overBox(b,p.x,p.z);
 }
 function blockedAt(p){
   for (var i=0;i<obstacles.length;i++) if (!obstacles[i].barrel&&inBox(p,obstacles[i])) return true;

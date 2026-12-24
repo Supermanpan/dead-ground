@@ -1,4 +1,3 @@
-import { groundHeightAt } from "../world/zones.js";
 /* Bomb defusal. The host owns teams, rounds, money and the bomb; ffa.js still owns
    health and hits. Everyone else is told the whole round state ten times a second. */
 import * as THREE from "three";
@@ -21,7 +20,8 @@ import { applyDamage, ids, me, nameOf, position, showOver, standingsRows, stat }
 import { BOMB_SECONDS, BUY_ITEMS, BUY_SECONDS, DEFUSE_SECONDS, FREEZE_SECONDS, HALF_ROUNDS, KILL_MONEY,
   KIT_DEFUSE_SECONDS, LOSS_MONEY, OVER_SECONDS, PLANT_MONEY, PLANT_SECONDS, ROUND_SECONDS, START_MONEY,
   WIN_MONEY, canJoin, matchResult, pay, pickTeam, roundWinner } from "./defuseRules";
-import { defuseLayout } from "./layouts";
+import { defuseLayout, spawnHeight } from "./layouts";
+import { groundHeightAt } from "../world/zones.js";
 
 var sentUse=false, buyOpen=false, bombMesh=null, beepT=0, lastPhase="", lastRound=0;
 
@@ -64,7 +64,7 @@ export function dfReset(){
 export function dfSetup(){
   dfReset();
   S.ffa.df={round:0,phase:"freeze",t:FREEZE_SECONDS,score:{ct:0,t:0},teams:{},money:{},kit:{},use:{},
-    had:{ct:0,t:0},bomb:{carrier:null,x:0,z:0,planted:false,site:null},prog:0,who:null,need:1};
+    had:{ct:0,t:0},bomb:{carrier:null,x:0,y:0,z:0,planted:false,site:null},prog:0,who:null,need:1};
 }
 export function dfStartMatch(){
   if (!authority()) return;
@@ -93,13 +93,13 @@ function startRound(wipe){
     if (id===me()) dfSpawn(msg);
     else {
       var pl=NET.players[id];
-      if (pl){ pl.x=x; pl.z=z; pl.y=0; pl.dead=false; pl.hp=100; netSendTo(id,msg); }
+      if (pl){ pl.x=x; pl.z=z; pl.y=spawnHeight(S.mapId,x,z); pl.dead=false; pl.hp=100; netSendTo(id,msg); }
     }
   });
   d.had={ct:count.ct,t:count.t};
   var carriers=alive("t");
   d.bomb={carrier:carriers.length?carriers[Math.floor(Math.random()*carriers.length)]:null,
-    x:0,z:0,planted:false,site:null};
+    x:0,y:0,z:0,planted:false,site:null};
 }
 /* Someone who connects mid-round watches until the next one. */
 export function dfLateJoin(id){
@@ -120,7 +120,7 @@ export function dfOnKill(killer,victim){
 function dropBomb(at){
   var b=df().bomb;
   b.carrier=null;
-  if (at){ b.x=at.x; b.z=at.z; }
+  if (at){ b.x=at.x; b.z=at.z; b.y=groundHeightAt(at.x,at.z,at.y||0); }
 }
 function endRound(side,why){
   var d=df();
@@ -133,8 +133,8 @@ function endRound(side,why){
 }
 function explode(){
   var b=df().bomb;
-  netBroadcast({t:"dfBoom",x:b.x,z:b.z});
-  boom(b.x,b.z);
+  netBroadcast({t:"dfBoom",x:b.x,y:b.y,z:b.z});
+  boom(b.x,b.z,b.y);
   ids().forEach(function(id){
     var p=position(id);
     if (!p||stat(id).dead) return;
@@ -171,7 +171,7 @@ function hostTick(dt){
   var d=df(), b=d.bomb;
   if (b.carrier&&ids().indexOf(b.carrier)<0) dropBomb(null);    /* carrier left */
   var cp=b.carrier&&position(b.carrier);
-  if (cp){ b.x=cp.x; b.z=cp.z; }
+  if (cp){ b.x=cp.x; b.y=cp.y||0; b.z=cp.z; }
   if (d.phase==="freeze"){
     d.t-=dt;
     if (d.t<=0){ d.phase="live"; d.t=ROUND_SECONDS; }
@@ -186,7 +186,7 @@ function hostTick(dt){
   if (d.phase==="live"){
     if (!b.carrier&&!b.planted){
       var taker=alive("t").filter(function(id){
-        var p=position(id); return p&&Math.hypot(p.x-b.x,p.z-b.z)<1.5; })[0];
+        var p=position(id); return p&&Math.hypot(p.x-b.x,p.z-b.z)<1.5&&Math.abs((p.y||0)-b.y)<2; })[0];
       if (taker){ b.carrier=taker; }
     }
     var c=b.carrier, p=c&&position(c), site=p&&defuseLayout(S.mapId).siteAt(p.x,p.z);
@@ -194,7 +194,7 @@ function hostTick(dt){
       if (d.who!==c){ d.who=c; d.prog=0; }
       d.need=PLANT_SECONDS; d.prog+=dt;
       if (d.prog>=PLANT_SECONDS){
-        b.planted=true; b.site=site; b.x=p.x; b.z=p.z; b.carrier=null;
+        b.planted=true; b.site=site; b.x=p.x; b.y=p.y||0; b.z=p.z; b.carrier=null;
         d.phase="planted"; d.t=BOMB_SECONDS; d.prog=0; d.who=null;
         d.money[c]=pay(d.money[c]||0,PLANT_MONEY);
         announce("Bomb planted","Site "+site+" — "+BOMB_SECONDS+" seconds");
@@ -202,7 +202,7 @@ function hostTick(dt){
     } else { d.who=null; d.prog=0; }
   } else {
     var defuser=alive("ct").filter(function(id){
-      var q=position(id); return d.use[id]&&q&&Math.hypot(q.x-b.x,q.z-b.z)<2.3; });
+      var q=position(id); return d.use[id]&&q&&Math.hypot(q.x-b.x,q.z-b.z)<2.3&&Math.abs((q.y||0)-b.y)<2; });
     var who=defuser.indexOf(d.who)>=0?d.who:defuser[0];
     if (who){
       if (d.who!==who){ d.who=who; d.prog=0; }
@@ -228,7 +228,7 @@ export function dfHostMessage(id,msg){
   else if (msg.t==="dfBuy") sell(id,msg.item);
 }
 export function dfGuestMessage(msg){
-  if (msg.t==="dfBoom") boom(msg.x,msg.z);
+  if (msg.t==="dfBoom") boom(msg.x,msg.z,msg.y);
   else if (msg.t==="dfBought") bought(msg.item);
 }
 function sell(id,itemId){
@@ -256,7 +256,7 @@ function bought(itemId){
 export function dfSpawn(m){
   var G=S.G;
   NET.dead=false; NET.downed=false; viewmodel.visible=true;
-  S.player.pos.set(m.x,groundHeightAt(m.x,m.z,99),m.z); S.player.vel.set(0,0,0); S.player.vy=0;
+  S.player.pos.set(m.x,spawnHeight(S.mapId,m.x,m.z),m.z); S.player.vel.set(0,0,0); S.player.vy=0;
   S.player.yaw=m.yaw; S.player.pitch=0; S.player.grounded=true; S.player.eyeH=1.62;
   S.player.hp=S.player.maxhp=100; S.player.armor=0; S.player.hurtT=0;
   if (m.fresh){          /* died last round: back to the pistol */
@@ -310,9 +310,9 @@ export function dfKey(k){
   return false;
 }
 
-function boom(x,z){
+function boom(x,z,y){
   sfx.boom();
-  var glow=glowSprite("rgba(255,170,70,1)",26,1); glow.position.set(x,2,z); scene.add(glow);
+  var glow=glowSprite("rgba(255,170,70,1)",26,1); glow.position.set(x,(y||0)+2,z); scene.add(glow);
   S.tempGlows.push({sprite:glow,t:0,life:1.2});
 }
 function drawBomb(dt){
@@ -325,7 +325,7 @@ function drawBomb(dt){
     bombMesh.userData.lamp=lamp; scene.add(bombMesh);
   }
   bombMesh.visible=b.planted||(!b.carrier&&d.phase!=="over"&&d.had.t>0);
-  bombMesh.position.set(b.x,groundHeightAt(b.x,b.z,99)+0.12,b.z);
+  bombMesh.position.set(b.x,groundHeightAt(b.x,b.z,b.y||0)+0.12,b.z);
   if (!b.planted){ bombMesh.userData.lamp.visible=true; return; }
   beepT-=dt;
   if (beepT<=0){ beepT=clamp(d.t/30,0.14,1); sfx.hit(); }
@@ -358,7 +358,7 @@ export function dfTick(dt){
 
   var can="";
   if (!NET.dead&&d.phase==="live"&&b.carrier===id&&defuseLayout(S.mapId).siteAt(p.x,p.z)&&S.player.grounded) can="plant";
-  if (!NET.dead&&d.phase==="planted"&&teamOf(id)==="ct"&&Math.hypot(p.x-b.x,p.z-b.z)<2.2) can="defuse";
+  if (!NET.dead&&d.phase==="planted"&&teamOf(id)==="ct"&&Math.hypot(p.x-b.x,p.z-b.z)<2.2&&Math.abs(p.y-b.y)<2) can="defuse";
   var want=!!(can&&keys["e"]);
   if (want!==sentUse){
     sentUse=want;

@@ -47,27 +47,42 @@ function planks(){
   }));
 }
 
-export function retroSkin(size){
-  var sand=canvasTex(128,128,function(g,w,h){
+/* rendered wall: flat colour, stains and a few patches where the brick shows through */
+function render(base,brick){
+  return pixelated(canvasTex(128,128,function(g,w,h){
+    g.fillStyle=base; g.fillRect(0,0,w,h);
+    grain(g,w,h,["rgba(110,84,52,.16)","rgba(255,246,222,.2)"],1500,2);
+    for (var i=0;i<3;i++){
+      var x=Math.random()*(w-34), y=Math.random()*(h-22);
+      for (var r=0;r<3;r++) for (var c=0;c<3;c++){
+        if ((r+c+i)%4===3) continue;
+        g.fillStyle=brick; g.fillRect(x+c*11+(r%2)*5,y+r*6,10,5);
+      }
+    }
+  }));
+}
+function cobbles(){
+  return pixelated(canvasTex(128,128,function(g,w,h){
+    g.fillStyle="#6d6250"; g.fillRect(0,0,w,h);
+    for (var y=0;y<h;y+=16) for (var x=-16;x<w;x+=21){
+      g.fillStyle="hsl(36,14%,"+(47+Math.random()*9)+"%)";
+      g.fillRect(x+(y/16%2)*10+1,y+1,19,14);
+    }
+    grain(g,w,h,["rgba(60,48,32,.25)","rgba(214,196,158,.2)"],900,2);
+  }));
+}
+/* the same material in shade, for the inside of a tunnel */
+function shaded(mat){ var m=mat.clone(); m.color.setHex(0xb9ab98); return m; }
+
+export function retroSkin(){
+  var sand=pixelated(canvasTex(128,128,function(g,w,h){
     g.fillStyle="#c2a46c"; g.fillRect(0,0,w,h);
     grain(g,w,h,["rgba(120,92,50,.35)","rgba(240,214,154,.35)","rgba(150,122,78,.3)"],2600,2);
     grain(g,w,h,["#94794c","#d8bd86"],50,4);
-  },size/4,size/4);
-  var walls=[blocks([38,42,62],6,3),blocks([35,40,56],6,3),blocks([42,46,69],4,2)];
-  var mats={sand:pixelated(sand),walls:walls,low:blocks([36,36,52],4,2),crate:crate(),door:planks(),
+  }));
+  var brick=[blocks([31,48,56],8,4),blocks([28,46,52],8,4)];
+  var pale=[render("#ddcfae","#b98d5e"),render("#d3bd92","#a97c4e"),blocks([40,38,66],6,3)];
+  return {sand:sand,cobble:cobbles(),brick:brick,pale:pale,low:blocks([36,36,52],4,2),crate:crate(),door:planks(),
+    dark:shaded(blocks([34,36,50],7,4)),darkFloor:shaded(sand),
     trim:new THREE.MeshStandardMaterial({color:0xd9c292,roughness:1})};
-  /* a box whose texture repeats every "tile" metres on all six faces; tile 0 = once per face */
-  function geo(w,h,d,tile){
-    var g=new THREE.BoxGeometry(w,h,d);
-    if (tile){
-      var uv=g.attributes.uv, faces=[[d,h],[d,h],[w,d],[w,d],[w,h],[w,h]];
-      for (var i=0;i<uv.count;i++){
-        var f=faces[Math.floor(i/4)];
-        uv.setXY(i,uv.getX(i)*f[0]/tile,uv.getY(i)*f[1]/tile);
-      }
-    }
-    return g;
-  }
-  mats.geo=geo;
-  return mats;
 }

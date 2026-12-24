@@ -28,6 +28,10 @@ export function ffaSpawns(id: unknown) {
   return map === 'classic' ? dust.SPAWNS : EXTRA[map].FFA_SPAWNS;
 }
 
+/** Ground height at a spawn point. Only Duneside has hills. */
+export const spawnHeight = (id: unknown, x: number, z: number): number =>
+  mapId(id) === 'duneside' ? duneside.floorAt(x, z) : 0;
+
 export function layoutFor(mode: string, id: unknown) {
   const map = mapId(id);
   return map !== 'classic' ? EXTRA[map] : mode === 'defuse' ? inferno : dust;

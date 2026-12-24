@@ -5,8 +5,6 @@ import { canvasTex, glowSprite } from "../render/textures.js";
 import { scene } from "../render/renderer.js";
 import * as inferno from "./infernoLayout";
 import * as sandgate from "./sandgateLayout";
-import * as duneside from "./dunesideLayout";
-import { retroSkin } from "./retroSkin.js";
 
 /* The town builder is shared; each map brings its floor plan and its dressing. */
 var VILLAGE={
@@ -21,9 +19,6 @@ var DESERT={
   arches:[[4,14,1,true],[18.5,12,2,true],[18,30,1,true],[13,16,2,false],[34,15,3,true],[12,8,5,false],[29.5,21,5,false]],
   lines:[[7,17,3],[34,17,3],[24,28,3]], tower:[14,2]
 };
-/* arches sit over the mid doors and both pairs of long doors */
-var DUNE=Object.assign({},DESERT,{ retro:true, shutters:false, lines:[], tower:null,
-  arches:[[28.9,22.5,3,true],[43.7,34.7,4,true],[43.7,41.4,4,true]] });
 var built={};
 
 function speckle(g,w,h,base,dots,n){
@@ -42,7 +37,7 @@ function flat(color,glow){
 }
 
 /* Thousands of little boxes would mean thousands of draw calls: one mesh per material. */
-function mergeStatic(group){
+export function mergeStatic(group){
   group.updateMatrixWorld(true);
   var bins=new Map(), old=[];
   group.traverse(function(o){
@@ -61,7 +56,6 @@ function mergeStatic(group){
 
 export function buildInferno(){ return buildTown("village",inferno,VILLAGE); }
 export function buildSandgate(){ return buildTown("sandgate",sandgate,DESERT); }
-export function buildDuneside(){ return buildTown("duneside",duneside,DUNE); }
 
 function buildTown(key,L,theme){
   if (built[key]) return built[key];
@@ -98,24 +92,15 @@ function buildTown(key,L,theme){
   }
   function collide(x,z,w,d,h,y0){ obstacles.push({x:x,z:z,hw:w/2,hd:d/2,h:h,y0:y0||0}); }
 
-  var skin=theme.retro?retroSkin(SIZE*CELL):null;
-  /* textured block for the retro skin */
-  function stone(w,h,d,mat,x,y,z,tile){ return add(skin.geo(w,h,d,tile===undefined?3.2:tile),mat,x,y,z); }
-
-  var ground=add(new THREE.PlaneGeometry(SIZE*CELL,SIZE*CELL),skin?skin.sand:cobble,0,0,0);
+  var ground=add(new THREE.PlaneGeometry(SIZE*CELL,SIZE*CELL),cobble,0,0,0);
   ground.rotation.x=-Math.PI/2; ground.castShadow=false;
 
   /* buildings with tiled roofs */
   wallRects().forEach(function(r,i){
     var w=r[2]*CELL, d=r[3]*CELL;
     var x=(r[0]-SIZE/2)*CELL+w/2, z=(r[1]-SIZE/2)*CELL+d/2;
-    var h=5.2+((i*7)%5)*0.55+(L.floorAt?2.4:0);
+    var h=5.2+((i*7)%5)*0.55;
     collide(x,z,w,d,h);
-    if (skin){
-      stone(w,h,d,skin.walls[i%skin.walls.length],x,h/2,z);
-      add(skin.geo(w+0.3,0.3,d+0.3),skin.trim,x,h+0.12,z);
-      return;
-    }
     add(boxGeo(w,h,d),plaster[i%plaster.length],x,h/2,z);
     box(w+0.45,0.22,d+0.45,theme.roof,x,h+0.11,z);
     if (w>2.5&&d>2.5) box(w*0.62,0.55,d*0.62,theme.roofTop,x,h+0.45,z);
@@ -130,7 +115,7 @@ function buildTown(key,L,theme){
     [[1,0],[-1,0],[0,1],[0,-1]].forEach(function(side){
       if (!isOpen(col+side[0],row+side[1])) return;
       n++;
-      if (theme.shutters===false||n%3===2) return;
+      if (n%3===2) return;
       var face=new THREE.Group();
       face.position.set(cellX(col)+side[0]*(CELL/2+0.04),0,cellZ(row)+side[1]*(CELL/2+0.04));
       face.rotation.y=Math.atan2(side[0],side[1]); group.add(face);
@@ -195,12 +180,10 @@ function buildTown(key,L,theme){
     if (s[2]<=1.2) platforms.push({x:x,z:z,hw:s[0]/2+0.1,hd:s[1]/2+0.1,y:s[2]});
   });
 
-  if (L.THIN) sculpt();
-
   /* arches over the chokepoints: [col,row,cells wide,runs east-west] */
   theme.arches.forEach(function(a){
-    var x=cellX(a[0]), z=cellZ(a[1]), w=a[3]?a[2]*CELL:1.2, d=a[3]?1.2:a[2]*CELL, up=L.floorAt?L.floorAt(x,z):0;
-    box(w,1.1,d,theme.trim,x,3.9+up,z); box(w+0.2,0.2,d+0.2,theme.roof,x,4.55+up,z);
+    var x=cellX(a[0]), z=cellZ(a[1]), w=a[3]?a[2]*CELL:1.2, d=a[3]?1.2:a[2]*CELL;
+    box(w,1.1,d,theme.trim,x,3.9,z); box(w+0.2,0.2,d+0.2,theme.roof,x,4.55,z);
   });
 
   /* washing lines over the lanes */
@@ -225,56 +208,17 @@ function buildTown(key,L,theme){
   ["A","B"].forEach(function(name){
     var s=SITES[name], x0=cellX(s[0])-CELL/2, x1=cellX(s[2])+CELL/2, z0=cellZ(s[1])-CELL/2, z1=cellZ(s[3])+CELL/2;
     var cx=(x0+x1)/2, cz=(z0+z1)/2;
-    var lift=L.floorAt?L.floorAt(cx,cz):0;
     [[cx,z0,x1-x0,0.18],[cx,z1,x1-x0,0.18],[x0,cz,0.18,z1-z0],[x1,cz,0.18,z1-z0]].forEach(function(e){
-      box(e[2],0.03,e[3],0xd8462c,e[0],lift+0.02,e[1],marks,0.6);
+      box(e[2],0.03,e[3],0xd8462c,e[0],0.02,e[1],marks,0.6);
     });
     var tex=canvasTex(128,128,function(g){
       g.clearRect(0,0,128,128); g.fillStyle="#e2492c"; g.font="900 104px Arial, sans-serif";
       g.textAlign="center"; g.textBaseline="middle"; g.fillText(name,64,70);
     });
     var letter=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true}));
-    letter.position.set(cx,lift+5,cz); letter.scale.setScalar(2.6); marks.add(letter);
-    var glow=glowSprite("rgba(255,110,60,.8)",2,0.35); glow.position.set(cx,lift+0.4,cz); marks.add(glow);
+    letter.position.set(cx,5,cz); letter.scale.setScalar(2.6); marks.add(letter);
+    var glow=glowSprite("rgba(255,110,60,.8)",2,0.35); glow.position.set(cx,0.4,cz); marks.add(glow);
   });
-
-  /* traced maps: free-standing walls, cover, the raised site and its ramps */
-  function sculpt(){
-    L.terrain().forEach(function(t){
-      var w=t.x1-t.x0, d=t.z1-t.z0, x=t.x0+w/2, z=t.z0+d/2;
-      stone(w,t.h,d,skin.low,x,t.h/2,z,2.4).castShadow=false;   /* flat tops striped with self-shadow */
-      var top=stone(w,0.04,d,skin.sand,x,t.h,z,0); top.castShadow=false;
-      var uv=top.geometry.attributes.uv;       /* same grain of sand as the low ground */
-      for (var i=8;i<12;i++) uv.setXY(i,uv.getX(i)*w/(SIZE*CELL),uv.getY(i)*d/(SIZE*CELL));
-      collide(x,z,w,d,t.h);
-      platforms.push({x:x,z:z,hw:w/2,hd:d/2,y:t.h});
-    });
-    L.THIN.forEach(function(t){
-      var x=L.at((t[0]+t[2])/2), z=L.at((t[1]+t[3])/2);
-      var w=Math.max(0.3,(t[2]-t[0])*L.UNIT), d=Math.max(0.3,(t[3]-t[1])*L.UNIT);
-      var door=t[4]===3, along=d>w;
-      /* stand it on the higher side, so a ledge wall still shows above its ledge */
-      var low=Math.min(L.floorAt(x,z),L.floorAt(x+(along?0.8:0),z+(along?0:0.8)),L.floorAt(x-(along?0.8:0),z-(along?0:0.8)));
-      var high=Math.max(L.floorAt(x,z),L.floorAt(x+(along?0.8:0),z+(along?0:0.8)),L.floorAt(x-(along?0.8:0),z-(along?0:0.8)));
-      var tall=high-low+t[4];
-      stone(w,tall,d,door?skin.door:skin.low,x,low+tall/2,z,door?0:2.4);
-      collide(x,z,w,d,low+tall,low);
-    });
-    L.COVER.forEach(function(c,i){
-      var x=L.at(c[0]+c[2]/2), z=L.at(c[1]+c[3]/2), w=c[2]*L.UNIT, d=c[3]*L.UNIT, h=c[4];
-      var base=L.floorAt(x,z);
-      if (skin){
-        /* a long stretch of cover reads as a row of crates */
-        var alongX=w>=d, long=Math.max(w,d), count=Math.max(1,Math.round(long/Math.min(w,d))), each=long/count;
-        for (var k=0;k<count;k++){
-          var off=(k+0.5)*each-long/2;
-          stone(alongX?each-0.02:w,h,alongX?d:each-0.02,skin.crate,x+(alongX?off:0),base+h/2,z+(alongX?0:off),0);
-        }
-      } else box(w,h,d,i%3?0x8a6238:0x74603f,x,base+h/2,z);
-      collide(x,z,w,d,base+h,base);
-      if (h<=1.2) platforms.push({x:x,z:z,hw:w/2+0.1,hd:d/2+0.1,y:base+h});
-    });
-  }
 
   mergeStatic(group);
   mergeStatic(marks); group.add(marks);

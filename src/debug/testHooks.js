@@ -100,7 +100,7 @@ window.__deadGround.test={
     if(u&&S.G){ S.G.buffLv[id]=(S.G.buffLv[id]||0)+1; u.apply(S.G.stats); syncCompanions(); updateBuffBar(); } },
   spawn:function(type,x,z){ return spawnZombie(type,[x===undefined?S.player.pos.x+8:x,
     z===undefined?S.player.pos.z:z]); },
-  teleport:function(x,z,y){ S.player.pos.set(x,y||0,z); S.player.vel.set(0,0,0); },
+  teleport:function(x,z,y,yaw){ S.player.pos.set(x,y||0,z); S.player.vel.set(0,0,0); if (yaw!==undefined) S.player.yaw=yaw; },
   interact:tryInteract, decoy:deployDecoy, orbital:callOrbital,
   redeploy:redeployTurrets, start:startGame,
   boss:function(){ return spawnBoss(); },

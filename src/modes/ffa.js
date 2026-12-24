@@ -1,4 +1,3 @@
-import { groundHeightAt } from "../world/zones.js";
 /* The free-for-all match. The host (or a lone explorer) owns health, scores, spawns and
    the clock; everyone moves and aims for themselves and reports their own hits. */
 import * as THREE from "three";
@@ -15,7 +14,7 @@ import { exitLock } from "../input/input.js";
 import { showKillPop, updateHUD, updateWeaponUI } from "../ui/hud.js";
 import { feedItem } from "../game/meta.js";
 import { NET, netBroadcast, netSend, netSendTo } from "../net/common.js";
-import { ffaSpawns, layoutFor } from "./layouts";
+import { ffaSpawns, layoutFor, spawnHeight } from "./layouts";
 import { dfHud, dfLateJoin, dfOnKill, dfReset, dfSetup, dfSpawn, dfStartMatch, dfTick, dfGuestMessage, isDefuse, sameTeam, teamOf } from "./defuse.js";
 import { BLAST_RADIUS, MATCH_SECONDS, MAX_HP, REGEN_DELAY, REGEN_PER_SECOND, RESPAWN_SECONDS, SCORE_LIMIT,
   SPAWN_SHIELD, blastDamage, pickSpawn, pvpDamage, standings } from "./ffaRules";
@@ -86,13 +85,13 @@ export function ffaSpawn(id){
   var msg={t:"ffaSpawn",x:sp.x,z:sp.z,yaw:Math.atan2(sp.x,sp.z)};
   if (id===me()){ applySpawn(msg); return; }
   var pl=NET.players[id];
-  if (pl){ pl.x=sp.x; pl.z=sp.z; pl.y=0; pl.dead=false; pl.hp=MAX_HP; }
+  if (pl){ pl.x=sp.x; pl.z=sp.z; pl.y=spawnHeight(S.mapId,sp.x,sp.z); pl.dead=false; pl.hp=MAX_HP; }
   netSendTo(id,msg);
 }
 function applySpawn(m){
   NET.dead=false; NET.downed=false;
   viewmodel.visible=true;
-  S.player.pos.set(m.x,groundHeightAt(m.x,m.z,99),m.z); S.player.vel.set(0,0,0); S.player.vy=0;
+  S.player.pos.set(m.x,spawnHeight(S.mapId,m.x,m.z),m.z); S.player.vel.set(0,0,0); S.player.vy=0;
   S.player.yaw=m.yaw; S.player.pitch=0; S.player.grounded=true;
   S.player.hp=S.player.maxhp=MAX_HP; S.player.armor=0; S.player.hurtT=0;
   loadout();
@@ -346,9 +345,17 @@ function drawMap(){
     mapFor=map;
     mapImage=document.createElement("canvas"); mapImage.width=mapImage.height=W;
     var m=mapImage.getContext("2d");
-    m.fillStyle="rgba(196,168,114,0.92)"; m.fillRect(0,0,W,W);
-    m.fillStyle="rgba(46,36,22,0.95)";
-    map.wallRects().forEach(function(r){ m.fillRect(r[0]*CELL*k,r[1]*CELL*k,r[2]*CELL*k+0.5,r[3]*CELL*k+0.5); });
+    var open="rgba(196,168,114,0.92)", solid="rgba(46,36,22,0.95)";
+    m.fillStyle=map.OUTER?solid:open; m.fillRect(0,0,W,W);
+    if (map.OUTER) [map.OUTER].concat(map.BLOCKS).forEach(function(loop,i){
+      m.fillStyle=i?solid:open; m.beginPath();
+      loop.forEach(function(p){ m.lineTo(p[0]*CELL*k,p[1]*CELL*k); });
+      m.fill();
+    });
+    else {
+      m.fillStyle=solid;
+      map.wallRects().forEach(function(r){ m.fillRect(r[0]*CELL*k,r[1]*CELL*k,r[2]*CELL*k+0.5,r[3]*CELL*k+0.5); });
+    }
     if (isDefuse()){
       m.fillStyle="#b3261a"; m.font="900 15px Arial, sans-serif"; m.textAlign="center"; m.textBaseline="middle";
       ["A","B"].forEach(function(n){ var s=map.SITES[n];
