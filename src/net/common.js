@@ -175,7 +175,8 @@ export function netClampStats(raw){
     evoPlasma:1,evoBlackIce:1,evoNapalmGas:1,evoNetwork:1,
     wildfire:5,napalm:5,overcharge:5,staticField:5,shatter:5,
     blizzard:5,plague:5,
-    gun0:3,gun1:3,gun2:3,gun3:3,gun4:3,gun5:3,gun6:3,gun7:3};
+    gun0:3,gun1:3,gun2:3,gun3:3,gun4:3,gun5:3,gun6:3,gun7:3,
+    att0:63,att1:63,att2:63,att3:63,att4:63,att5:63,att6:63,att7:63};
   Object.keys(caps).forEach(function(k){
     var v=parseFloat(raw[k]);
     if (isFinite(v)) st[k]=clamp(v,0,caps[k]);

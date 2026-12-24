@@ -1,3 +1,4 @@
+import { ATTACHMENTS, add, fits, has } from "../game/attachments";
 /* In-run coin shop (press B). */
 import { isPvp } from "../core/state.js";
 import { S } from "../core/state.js";
@@ -38,6 +39,15 @@ export function shopOffers(){
     out.push({id:"scope:"+w.id,cat:"Scopes",name:w.name+" scope",desc:"Right click to zoom. Tighter aim while zoomed.",
       price:SCOPE_PRICE,sold:!!G.scopes[w.id],apply:function(){ G.scopes[w.id]=true; }});
   });
+  WEAPONS.forEach(function(w,i){
+    if (!G.unlocked[i]) return;
+    ATTACHMENTS.forEach(function(a){
+      if (!fits(w.id,a)) return;
+      out.push({id:"att:"+w.id+":"+a.id,cat:"Attachments — "+w.name,name:a.name,desc:a.desc,
+        price:a.price,sold:has(G.stats["att"+i]||0,a.id),
+        apply:function(){ G.stats["att"+i]=add(G.stats["att"+i]||0,a.id); }});
+    });
+  });
   NADE_KINDS.forEach(function(kind){
     out.push({id:"nade:"+kind,cat:"Grenades",name:NADE_NAMES[kind]+" · have "+G.nades[kind],desc:NADE_DESC[kind],
       price:NADE_PRICES[kind],sold:!canCarry(G.nades,kind),
@@ -69,7 +79,7 @@ export function shopOffers(){
 /* Guns, upgrades and scopes are only sold by the dealer; B sells supplies anywhere. */
 var DEALER_ONLY={"Guns":1,"Gun upgrades":1,"Scopes":1};
 function onSale(){
-  return shopOffers().filter(function(o){ return S.atDealer||!DEALER_ONLY[o.cat]; });
+  return shopOffers().filter(function(o){ return S.atDealer||(!DEALER_ONLY[o.cat]&&o.cat.indexOf("Attachments")!==0); });
 }
 export function buyShop(id){
   if (!S.G||S.G.over||NET.downed||NET.dead) return false;
@@ -96,7 +106,7 @@ export function renderShop(){
       var b=document.createElement("button");
       b.type="button"; b.className="shopitem"; b.dataset.id=o.id;
       b.disabled=o.sold||!!o.useless||S.G.coins<o.price;
-      [["nm",o.name],["ds",o.desc],["pr",o.sold?(o.cat==="Scopes"?"FITTED":"MAXED"):(o.useless?"FULL HEALTH":"● "+o.price)]].forEach(function(p){
+      [["nm",o.name],["ds",o.desc],["pr",o.sold?(o.cat==="Scopes"||o.id.indexOf("att:")===0?"FITTED":"MAXED"):(o.useless?"FULL HEALTH":"● "+o.price)]].forEach(function(p){
         var s=document.createElement("span"); s.className=p[0]; s.textContent=p[1]; b.appendChild(s);
       });
       b.addEventListener("click",function(){ buyShop(o.id); });

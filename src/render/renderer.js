@@ -5,11 +5,11 @@ import { texAsphalt, texConcrete, texRust } from "./textures.js";
 export var renderer, scene, camera, hemi, moon, amb, MAT, GEO, obstacles;
 
 export function box(w,h,d){ var k="b"+w+","+h+","+d;
-  if(!GEO[k]) GEO[k]=new THREE.BoxGeometry(w,h,d); return GEO[k]; }
+  if(!GEO[k]) (GEO[k]=new THREE.BoxGeometry(w,h,d)).userData.shared=true; return GEO[k]; }
 export function cyl(rt,rb,h,seg){ var k="c"+rt+","+rb+","+h+","+(seg||12);
-  if(!GEO[k]) GEO[k]=new THREE.CylinderGeometry(rt,rb,h,seg||12); return GEO[k]; }
+  if(!GEO[k]) (GEO[k]=new THREE.CylinderGeometry(rt,rb,h,seg||12)).userData.shared=true; return GEO[k]; }
 export function sph(r,seg){ var k="s"+r+","+(seg||14);
-  if(!GEO[k]) GEO[k]=new THREE.SphereGeometry(r,seg||14,Math.max(8,(seg||14)-4)); return GEO[k]; }
+  if(!GEO[k]) (GEO[k]=new THREE.SphereGeometry(r,seg||14,Math.max(8,(seg||14)-4))).userData.shared=true; return GEO[k]; }
 export function mesh(geo,mat,x,y,z,parent){
   var m=new THREE.Mesh(geo,mat); m.position.set(x||0,y||0,z||0);
   m.castShadow=true; m.receiveShadow=true;

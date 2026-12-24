@@ -1,3 +1,4 @@
+import { difficulty } from "./difficulty";
 import * as THREE from "three";
 import { S } from "../core/state.js";
 import { $, choice, rand } from "../core/utils";
@@ -80,6 +81,8 @@ export function spawnZombie(forceType,gate){
   }
   var hpMul=1+(w-1)*0.30+(S.G?S.G.t:0)/300;
   if (NET.mode==="host") hpMul*=1+0.45*(netPlayerCount()-1);
+  var diff=difficulty(S.difficulty);
+  hpMul*=diff.hp;
   var m=buildZombieMesh(type);
   var z={
     netId:++NET.zombieSeq,
@@ -106,6 +109,7 @@ export function spawnZombie(forceType,gate){
   if (type==="stalker"){ z.hp=z.maxhp=44*hpMul; z.speed=4.65+sp*0.06; z.dmg=13; z.xp=8; z.radius=0.36; }
   if (type==="crawler"){ z.hp=z.maxhp=22*hpMul; z.speed=rand(2.4,3.0)+sp*0.05; z.dmg=6; z.xp=2; z.radius=0.3; }
   if (type==="bloater"){ z.hp=z.maxhp=240*hpMul; z.speed=1.25+sp*0.03; z.dmg=22; z.xp=12; z.radius=0.66; }
+  z.speed*=diff.speed; z.dmg*=diff.damage;
   z.pos.y=groundHeightAt(z.pos.x,z.pos.z,z.pos.y+0.1);
   collideCircle(z.pos,z.radius,z.pos.y);
   m.group.position.copy(z.pos);
@@ -133,7 +137,7 @@ export function nextWave(first){
     showKillPop("Wave bonus ● "+bonus+" · ammo resupplied");
   }
   /* a few to open with; the rest trickle in (updateZombies) */
-  S.G.waveSize=waveSize(S.G.wave,squadScale());
+  S.G.waveSize=Math.max(1,Math.round(waveSize(S.G.wave,squadScale())*difficulty(S.difficulty).count));
   S.G.toSpawn=S.G.waveSize;
   S.G.spawnT=first?2.5:1.5; S.G.clearT=0; S.G.surged=false;
   var opening=Math.min(S.G.toSpawn,first?6:2+batchSize(S.G.wave));

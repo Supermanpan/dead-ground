@@ -88,6 +88,10 @@ export function showLevelUp(){
   }
   picks.sort(function(){ return Math.random()-0.5; });
   var cards=$("cards"); cards.innerHTML="";
+  var picked=null;
+  var confirm=document.createElement("button"); confirm.id="confirmup"; confirm.type="button";
+  confirm.className="big"; confirm.disabled=true; confirm.textContent="Pick a card";
+  confirm.addEventListener("click",function(){ if (picked) applyUpgrade(picked); });
   var catNames={fire:"Fire",storm:"Storm",frost:"Frost",acid:"Acid",void:"Void",
     weapon:"Weapon",survival:"Survival",tech:"Tech"};
   picks.forEach(function(u){
@@ -105,7 +109,9 @@ export function showLevelUp(){
         draftBanishMode=false; S.G.banishes--; S.G.banished[u.id]=true;
         feedItem("Banished: "+u.name); showLevelUp(); return;
       }
-      applyUpgrade(u);
+      picked=u;
+      cards.querySelectorAll(".card").forEach(function(c){ c.classList.toggle("picked",c===btn); });
+      confirm.disabled=false; confirm.textContent="Confirm "+u.name;
     });
     cards.appendChild(btn);
   });
@@ -123,6 +129,7 @@ export function showLevelUp(){
     });
     tools.appendChild(rb); tools.appendChild(bb);
   }
+  tools.appendChild(confirm);
   $("levelup").classList.remove("hidden");
 }
 export function applyUpgrade(u){

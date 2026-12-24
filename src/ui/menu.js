@@ -1,3 +1,4 @@
+import { difficulty } from "../game/difficulty";
 import { chooseTeam } from "../modes/defuse.js";
 import { OUTLINE_COLORS, outlineSetting, setOutline } from "../render/outline.js";
 import { S } from "../core/state.js";
@@ -16,7 +17,14 @@ export function showTab(name){
   });
 }
 /* Which game Solo and Host will start. Joining takes the host's choice. */
+function showDifficulty(){
+  document.querySelectorAll("#diffrow button").forEach(function(b){
+    b.setAttribute("aria-pressed",String(b.dataset.diff===S.difficulty));
+  });
+  $("diffnote").textContent=difficulty(S.difficulty).note+" In co-op the host's choice applies.";
+}
 export function chooseMode(mode){
+  $("diffrow").classList.toggle("hidden",mode!=="zombies");
   S.menuMode=mode;
   if (NET.mode==="solo") S.gameMode=mode;
   document.querySelectorAll(".mode").forEach(function(b){
@@ -29,6 +37,14 @@ export function chooseMode(mode){
 
 /** Runs this module's start-up statements. Called once, in order, by main.js. */
 export function initUiMenu() {
+  document.querySelectorAll("#diffrow button").forEach(function(b){
+    b.addEventListener("click",function(){
+      S.difficulty=difficulty(b.dataset.diff).id;
+      try{ localStorage.setItem("dg_difficulty",S.difficulty); }catch(e){ /* private mode */ }
+      showDifficulty();
+    });
+  });
+  showDifficulty();
 /* tabs, mode cards, FOV sliders + menu button wiring */
 (function(){
   document.querySelectorAll(".tabs button").forEach(function(b){

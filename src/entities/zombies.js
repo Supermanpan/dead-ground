@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { S } from "../core/state.js";
 import { REDUCED, choice, clamp, lerp, rand, randi } from "../core/utils";
-import { box, cyl, mesh, scene, sph } from "../render/renderer.js";
+import { box, camera, cyl, mesh, renderer, scene, sph } from "../render/renderer.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { sfx } from "../audio/gunSounds.js";
 import { canvasTex, glowSprite, speckle } from "../render/textures.js";
@@ -249,6 +249,7 @@ function bodyGeometry(bulk,variant,scream){
     bleeding(spots(3,0.05*b,-0.4,-0.02,0.05*b,0.06)));
   var shoe=loft([[-0.488,0.05*b,0.12,0.045],[-0.455,0.056*b,0.125,0.046],[-0.425,0.049*b,0.095,0.025],[-0.385,0.042*b,0.05,0]],12);
   G.shoe=tint(shoe,choice([[0.075,0.055,0.04],[0.035,0.035,0.04],[0.12,0.08,0.05]]));
+  Object.keys(G).forEach(function(k){ G[k].userData.shared=true; });
   geoCache[key]=G;
   return G;
 }
@@ -257,25 +258,61 @@ export function sharedMat(color,rough,emissive,ei){
   var k=color+"_"+rough+"_"+(emissive||0);
   if (!_matCache[k]) _matCache[k]=new THREE.MeshStandardMaterial({
     color:color,roughness:rough,emissive:emissive||0x000000,emissiveIntensity:ei||1});
+  _matCache[k].userData.shared=true;
   return _matCache[k];
 }
 function clothMat(color){
   var k="cloth"+color;
   if (!_matCache[k]) _matCache[k]=new THREE.MeshStandardMaterial({color:color,map:clothTex,bumpMap:clothTex,
     bumpScale:0.6,vertexColors:true,roughness:0.95,emissive:new THREE.Color(color).multiplyScalar(0.3),emissiveMap:clothTex});
+  _matCache[k].userData.shared=true;
   return _matCache[k];
 }
 function detailMat(){
-  if (!_matCache.detail) _matCache.detail=new THREE.MeshStandardMaterial({vertexColors:true,roughness:0.62});
+  if (!_matCache.detail){
+    _matCache.detail=new THREE.MeshStandardMaterial({vertexColors:true,roughness:0.62});
+    _matCache.detail.userData.shared=true;
+  }
   return _matCache.detail;
+}
+function bulkOf(type){
+  return type==="bloater"?1.7:type==="crawler"?1.05:type==="brute"?1.55:type==="runner"?0.86:
+    type==="armored"?1.38:type==="spitter"?1.22:type==="exploder"?1.12:
+    (type==="stalker"||type==="leaper")?0.8:type==="screamer"?0.84:1;
+}
+var TYPES=["walker","runner","crawler","screamer","spitter","exploder","leaper","bloater","armored","stalker","brute"];
+/* Frees what belongs to one zombie alone. Shared bodies and materials stay. */
+export function removeZombie(m){
+  scene.remove(m.group);
+  m.group.traverse(function(o){
+    if (o.geometry&&!o.isSprite&&!o.geometry.userData.shared) o.geometry.dispose();
+    if (o.material&&!o.material.userData.shared) o.material.dispose();
+  });
+}
+/* Builds every body shape and shader before they are needed, a little at a time, so a
+   new kind of zombie does not stall the game when it first appears. */
+export function prewarmZombies(){
+  textures();
+  var jobs=[];
+  TYPES.forEach(function(type){
+    for (var v=0;v<4;v++) jobs.push(function(){ bodyGeometry(bulkOf(type),v,type==="screamer"); });
+    /* kept, never disposed: that keeps the compiled shaders alive between waves */
+    jobs.push(function(){
+      var m=buildZombieMesh(type);
+      renderer.compile(scene,camera);
+      scene.remove(m.group);
+    });
+  });
+  (function next(){
+    var job=jobs.shift(); if (!job) return;
+    job(); setTimeout(next,30);
+  })();
 }
 export function buildZombieMesh(type){
   textures();
   var brute=type==="brute", runner=type==="runner";
   var baby=type==="crawler", bloat=type==="bloater";
-  var bulk=bloat?1.7:baby?1.05:brute?1.55:(runner?0.86:
-    type==="armored"?1.38:(type==="spitter"?1.22:(type==="exploder"?1.12:
-    (type==="stalker"||type==="leaper")?0.8:(type==="screamer"?0.84:1))));
+  var bulk=bulkOf(type);
   var skinCol=choice(SKIN_TONES), shirtCol=choice(SHIRTS);
   if (type==="spitter"){ skinCol=0x8cbc5a; shirtCol=0x56682f; }
   if (type==="exploder"){ skinCol=0xc49a6c; shirtCol=0x8a4a26; }
@@ -312,13 +349,13 @@ export function buildZombieMesh(type){
   part(G.pelvis,pants,hips,true);
   var torsoG=new THREE.Group(); torsoG.position.y=0.04; hips.add(torsoG);
   part(G.torso,shirt,torsoG,true);
-  part(G.gore,detail,torsoG);
+  var gore=part(G.gore,detail,torsoG);
 
   var neckG=new THREE.Group(); neckG.position.y=0.52; torsoG.add(neckG);
   part(G.neck,skin,neckG);
   var headG=new THREE.Group(); headG.position.y=0.15; neckG.add(headG);
   part(G.head,skin,headG,true);
-  part(G.fine,detail,headG);
+  var fineMesh=part(G.fine,detail,headG);
   if (type==="spitter"){
     var throat=mesh(sph(0.085,14),
       new THREE.MeshStandardMaterial({color:0x7ee63a,emissive:0x3d8a12,emissiveIntensity:1.7,roughness:0.35}),
@@ -388,6 +425,18 @@ export function buildZombieMesh(type){
     var helm=part(new THREE.SphereGeometry(0.152,22,14,0,Math.PI*2,0,Math.PI*0.56),plateMat,headG,true);
     helm.position.set(0,0.022,-0.008); helm.scale.set(0.96,1.1,1.04);
     part(box(0.19,0.03,0.025),sharedMat(0x0a0a0a,0.4,0xff2a18,1.4),headG).position.set(0,0.022,0.132);
+    /* a riot shield across the chest: blue steel, hazard stripe, lit rim */
+    var shield=new THREE.Group(); shield.position.set(0,0.12,0.46); torsoG.add(shield);
+    part(box(0.66,0.8,0.05),sharedMat(0x2b4c7a,0.3,0x16345e,0.9),shield,true);
+    part(box(0.66,0.11,0.056),sharedMat(0xf2c218,0.5,0x9a7600,1),shield).position.y=-0.1;
+    [-0.2,0,0.2].forEach(function(x){
+      var stripe=part(box(0.06,0.15,0.058),sharedMat(0x101010,0.6),shield);
+      stripe.position.set(x,-0.1,0); stripe.rotation.z=0.6;
+    });
+    part(box(0.4,0.09,0.058),sharedMat(0x0b1a2a,0.2,0x59c8ff,1.8),shield).position.y=0.23;
+    [[0.7,0.035,0,0.4],[0.7,0.035,0,-0.4],[0.035,0.8,-0.34,0],[0.035,0.8,0.34,0]].forEach(function(r){
+      part(box(r[0],r[1],0.062),sharedMat(0x8fd8ff,0.3,0x3aa8ff,1.4),shield).position.set(r[2],r[3],0);
+    });
     extra=vest;
   }
   if (type==="leaper"){
@@ -438,7 +487,9 @@ export function buildZombieMesh(type){
     type==="screamer"?1.09:(type==="exploder"?0.96:rand(0.95,1.05))));
   g.scale.setScalar(scale);
   scene.add(g);
-  return {group:g,hips:hips,torsoG:torsoG,neckG:neckG,headG:headG,
+  var casters=[];
+  g.traverse(function(o){ if (o.isMesh&&o.castShadow) casters.push(o); });
+  return {casters:casters,fine:[gore,fineMesh],group:g,hips:hips,torsoG:torsoG,neckG:neckG,headG:headG,
     armL:armL,armR:armR,legL:legL,legR:legR,extra:extra,
     mats:{skin:skin,shirt:shirt,pants:pants},scream:scream,hpBg:hpBg,hpFg:hpFg,scale:scale};
 }
@@ -457,6 +508,13 @@ function poseCrawler(m,z,t,gait,atk){
 }
 export function animateZombie(z,dt){
   var m=z.mesh, t=z.animT;
+  var dist=Math.hypot(camera.position.x-z.pos.x,camera.position.z-z.pos.z);
+  var near=dist<22;
+  if (m.near!==near){
+    m.near=near;
+    m.casters.forEach(function(c){ c.castShadow=near; });
+  }
+  m.fine.forEach(function(f){ f.visible=dist<32; });
   var spd=z.currentSpeed||0;
   var gait=clamp(spd/2.2,0,2.1);
   var frozen=z.frozenT>0||z.stunT>0;

@@ -10,7 +10,7 @@ import { MAT, box, cyl, mesh, scene, sph } from "../render/renderer.js";
 import { barrels } from "../world/props.js";
 import { DOORS, FLOODS, INTERACT, groundHeightAt, warehouseLights } from "../world/zones.js";
 import { addDecal, bloodPS, fireArc, fireTracer, sparkPS, spawnParticles } from "../render/particles.js";
-import { animateZombie, buildZombieMesh } from "../entities/zombies.js";
+import { removeZombie, animateZombie, buildZombieMesh } from "../entities/zombies.js";
 import { flashLight } from "../render/guns.js";
 import { WEAPONS } from "../game/state.js";
 import { escapeHtml } from "../input/input.js";
@@ -316,7 +316,7 @@ export function netSyncPuppets(list){
   Object.keys(NET.puppets).forEach(function(id){
     if (!seen[id]){
       var z=NET.puppets[id];
-      scene.remove(z.mesh.group);
+      removeZombie(z.mesh);
       delete NET.puppets[id];
       var ix=S.G.zombies.indexOf(z);
       if (ix>=0) S.G.zombies.splice(ix,1);
@@ -461,7 +461,7 @@ export function netSyncDecoyProxies(list){
 export function netClearGuestWorld(){
   clearNades();
   Object.keys(NET.puppets).forEach(function(id){
-    scene.remove(NET.puppets[id].mesh.group);
+    removeZombie(NET.puppets[id].mesh);
   });
   NET.puppets={};
   if (S.G) S.G.zombies=[];

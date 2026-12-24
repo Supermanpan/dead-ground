@@ -1,3 +1,4 @@
+import { difficulty } from "./difficulty";
 import { gunDamageMul } from "./economy";
 import * as THREE from "three";
 import { S } from "../core/state.js";
@@ -207,7 +208,8 @@ export function spawnBoss(){
   var hp=(2600+S.G.wave*420)*(1+S.G.level*0.04);
   if (NET.mode==="host") hp*=1+0.6*(netPlayerCount()-1);
   z.boss=true; z.bossKind=def.kind; z.bossName=def.name;
-  z.hp=z.maxhp=hp; z.speed=2.15+S.G.wave*0.03; z.dmg=38; z.xp=60; z.radius=1.05;
+  var diff=difficulty(S.difficulty);
+  z.hp=z.maxhp=hp*diff.hp; z.speed=(2.15+S.G.wave*0.03)*diff.speed; z.dmg=38*diff.damage; z.xp=60; z.radius=1.05;
   z.abilityT=3.2; z.chargeState=""; z.chargeT=0; z.enraged=false;
   z.mesh.group.scale.setScalar(2.05);
   z.mesh.mats.skin.color.setHex(def.tint);
@@ -265,7 +267,7 @@ export function bossSlam(z){
     spawnParticles(bloodPS,z.pos.x,z.pos.y+0.4,z.pos.z,60,0x8a8d88,7,0.8,7,2.5);
     addDecal(z.pos.x,z.pos.z,3.4,z.pos.y);
     var pd=Math.hypot(S.player.pos.x-z.pos.x,S.player.pos.z-z.pos.z);
-    netHurtAllInRadius(z.pos.x,z.pos.y,z.pos.z,R,34,0.5);
+    netHurtAllInRadius(z.pos.x,z.pos.y,z.pos.z,R,34*difficulty(S.difficulty).damage,0.5);
     if (!REDUCED) S.G.shake=Math.min(1,S.G.shake+clamp(1.1-pd/30,0.15,0.8));
   },950);
 }
@@ -304,7 +306,7 @@ export function updateBoss(dt){
     z.mesh.group.position.copy(z.pos);
     z.currentSpeed=8;
     if (pd<2.3&&Math.abs(tp.y-z.pos.y)<3){
-      netHurtPlayerById(tp.id,30,z.pos.x,z.pos.z);
+      netHurtPlayerById(tp.id,30*difficulty(S.difficulty).damage,z.pos.x,z.pos.z);
       z.chargeState=""; z.abilityT=2.6;
     } else if (z.chargeT<=0){ z.chargeState=""; bossSlam(z); }
     return;

@@ -1,3 +1,5 @@
+import { difficulty } from "./difficulty";
+import { removeZombie } from "../entities/zombies.js";
 import { isPvp } from "../core/state.js";
 import * as THREE from "three";
 import { S } from "../core/state.js";
@@ -31,16 +33,18 @@ export function freshStats(){
     decoyLv:0, orbitalLv:0, medCount:0,
     laser:0, akimbo:0, explosiveTips:0, elemMul:1, xpMul:1,
     evoPlasma:0, evoBlackIce:0, evoNapalmGas:0, evoNetwork:0,
-    gun0:0, gun1:0, gun2:0, gun3:0, gun4:0, gun5:0, gun6:0, gun7:0
+    gun0:0, gun1:0, gun2:0, gun3:0, gun4:0, gun5:0, gun6:0, gun7:0,
+    att0:0, att1:0, att2:0, att3:0, att4:0, att5:0, att6:0, att7:0
   };
 }
 export function newGame(){
   /* clear old zombies */
-  if (S.G) S.G.zombies.forEach(function(z){ scene.remove(z.mesh.group); });
+  if (S.G) S.G.zombies.forEach(function(z){ removeZombie(z.mesh); });
   clearCompanions();
   resetInteractables();
   S.G={
     t:0, wave:0, waveT:0, spawnT:1.2, kills:0, shots:0, hits:0,
+    shotsHit:0, headHits:0, damageDone:0,
     level:1, xp:0, xpNext:6, pendingLevels:0,
     stats:freshStats(), buffLv:{}, banished:{},
     zombies:[], orbs:[], pickups:[],
@@ -58,7 +62,7 @@ export function newGame(){
     weather:"clear", weatherT:55, musicT:0, musicStep:0,
     blackout:false, objIndex:0, companionKills:0,
     coins:0, shopBought:{}, barricadeStock:0,
-    zoom:0, jumpBufferT:0, slideT:0, crouchHeld:false, sprintOut:0, hurtAt:-99, boltT:0, cycleT:0, cycleDur:0, screamT:0, screamPower:0, scopes:{}, nades:startNades(), nadeSel:"he"
+    zoom:0, jumpBufferT:0, slideBufferT:0, slideCd:0, slideT:0, crouchHeld:false, sprintOut:0, hurtAt:-99, boltT:0, cycleT:0, cycleDur:0, screamT:0, screamPower:0, scopes:{}, nades:startNades(), nadeSel:"he"
   };
   clearCoins();
   clearBarricades();
@@ -125,4 +129,6 @@ WEAPONS = [
 ];
 S.G = null;
 S.gameMode="zombies"; S.menuMode="zombies"; S.ffa=null;
+S.difficulty="normal";
+try{ S.difficulty=difficulty(localStorage.getItem("dg_difficulty")).id; }catch(e){ /* private mode */ }
 }

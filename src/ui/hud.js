@@ -6,7 +6,7 @@ import { nadeLabel } from "../combat/grenades.js";
 import { WEAPONS } from "../game/state.js";
 import { UPGRADES, magSize } from "../game/upgrades.js";
 import { showReloadMsg } from "../combat/weapons.js";
-import { LEGENDARY } from "../game/meta.js";
+import { renderTabScreen } from "./tabScreen.js";
 import { NET } from "../net/common.js";
 
 export var CAT_COLORS, dmgNums, dmgCursor, _proj;
@@ -82,33 +82,8 @@ export function updateWeaponUI(){
   else if (S.G.ammo[S.G.weapon]===0) showReloadMsg("Press R");
   else showReloadMsg("");
 }
-export function updateBuffBar(){
-  var bar=$("buffbar"); bar.innerHTML="";
-  if (!S.G) return;
-  UPGRADES.forEach(function(u){
-    var lv=S.G.buffLv[u.id]||0;
-    if (!lv) return;
-    var chip=document.createElement("span");
-    chip.className="buffchip";
-    chip.style.borderColor=CAT_COLORS[u.cat];
-    chip.style.color=CAT_COLORS[u.cat];
-    chip.textContent=u.icon+" "+u.name+(lv>1?" "+lv:"");
-    bar.appendChild(chip);
-  });
-  LEGENDARY.forEach(function(u){
-    var lv=S.G.buffLv[u.id]||0; if (!lv) return;
-    var chip=document.createElement("span"); chip.className="buffchip";
-    chip.style.borderColor="#ffd75e"; chip.style.color="#ffd75e";
-    chip.textContent=u.icon+" "+u.name+(lv>1?" "+lv:""); bar.appendChild(chip);
-  });
-  [["evoPlasma","☀ PLASMA"],["evoBlackIce","◆ BLACK ICE"],["evoNapalmGas","☣ NAPALM GAS"],["evoNetwork","⬡ TECH NETWORK"]]
-  .forEach(function(e){
-    if (!S.G.stats[e[0]]) return;
-    var chip=document.createElement("span"); chip.className="buffchip";
-    chip.style.borderColor="#b46bff"; chip.style.color="#e3ccff";
-    chip.textContent=e[1]; bar.appendChild(chip);
-  });
-}
+/* The skills you have picked are listed on the Tab screen. */
+export function updateBuffBar(){ renderTabScreen(); }
 export function showHitmarker(kind){
   var h=$("hitmark");
   h.className=kind||"";

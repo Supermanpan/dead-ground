@@ -1,3 +1,5 @@
+import { prewarmZombies } from "./entities/zombies.js";
+import { initTabScreen } from "./ui/tabScreen.js";
 import "./core/errorOverlay";
 import { S } from "./core/state.js";
 import { scene } from "./render/renderer.js";
@@ -82,3 +84,5 @@ initGameCoins();
 initUiShop();
 initGameLoop();
 initOutlinePicker();
+initTabScreen();
+prewarmZombies();

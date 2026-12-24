@@ -1,3 +1,6 @@
+import { showArmorMark } from "../ui/armorMark.js";
+import { attachmentMods } from "../game/attachments";
+import { difficulty } from "../game/difficulty";
 import { isPvp } from "../core/state.js";
 import { runSpeed } from "../game/movement";
 import { aimSpread, recoilKick } from "./ballistics";
@@ -53,12 +56,14 @@ export function startReload(){
 export function showReloadMsg(txt){
   $("reloadmsg").textContent=txt;
 }
+export function gunMods(w){ return attachmentMods(S.G.stats["att"+WEAPONS.indexOf(w)]); }
 export function currentSpread(){
   var w=WEAPONS[S.G.weapon], st=S.G.stats;
   if (w.melee) return 0;
   var spread=aimSpread(w.id,{ads:S.G.ads,speed:Math.hypot(S.player.vel.x,S.player.vel.z)/runSpeed(w.id),
     air:!S.player.grounded,crouch:!!(keys["control"]||keys["c"]),bloom:S.G.spreadBloom});
   if (st.laser) spread*=0.55;
+  spread*=1-(1-gunMods(w).hipSpread)*(1-S.G.ads);   /* the laser helps the hip, not the sights */
   return spread;
 }
 /* Recoil really moves your aim; once you stop firing it settles back. Pulling the
@@ -113,8 +118,8 @@ export function fireWeapon(w){
   camera.getWorldPosition(_origin);
   /* This shot leaves along the current aim, then kicks the view for the next. */
   var off={yaw:S.G.punchYaw,pitch:S.G.punchPitch};
-  var kick=recoilKick(w.id,Math.floor(S.G.recoilIdx),S.G.ads);
-  S.G.punchYaw+=kick.yaw; S.G.punchPitch=Math.min(0.3,S.G.punchPitch+kick.pitch);
+  var kick=recoilKick(w.id,Math.floor(S.G.recoilIdx),S.G.ads), mods=gunMods(w);
+  S.G.punchYaw+=kick.yaw*mods.kickSide; S.G.punchPitch=Math.min(0.3,S.G.punchPitch+kick.pitch*mods.kickUp);
   S.G.recoilIdx+=1; S.G.sinceShot=0;
   S.G.recoil=Math.min(1,S.G.recoil+w.kick*9);
   /* muzzle flash */
@@ -149,7 +154,7 @@ export function fireWeapon(w){
   var spread=currentSpread();
   S.G.spreadBloom=Math.min(0.02,S.G.spreadBloom+w.kick*0.2);
   var pellets=w.pellets+((w.id==="pistol"&&st.akimbo)?1:0);
-  var dirs=[];
+  var dirs=[], landed=false;
   var yaw=S.player.yaw+off.yaw, pitch=S.player.pitch+off.pitch;
   for (var p=0;p<pellets;p++){
     _shootDir.set(-Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),-Math.cos(yaw)*Math.cos(pitch));
@@ -158,8 +163,10 @@ export function fireWeapon(w){
     _shootDir.z+=rand(-spread,spread);
     _shootDir.normalize();
     dirs.push([_shootDir.x,_shootDir.y,_shootDir.z]);
-    shootRay(_origin,_shootDir,w);
+    var shot=shootRay(_origin,_shootDir,w);
+    if (shot.hits){ landed=true; if (shot.head) S.G.headHits++; }
   }
+  if (landed) S.G.shotsHit++;
   ffaFlush(w);
   if (NET.mode==="guest")
     netSend({t:"shot",weapon:S.G.weapon,origin:[_origin.x,_origin.y,_origin.z],dirs:dirs});
@@ -214,13 +221,16 @@ export function shootRay(origin,dir,w){
     _hitPoint.copy(origin).addScaledVector(dir,hit.t);
     if (predict){
       spawnParticles(bloodPS,_hitPoint.x,_hitPoint.y,_hitPoint.z,7,0x6e120c,2.4,0.5,7);
+      var ry=hit.z.mesh.group.rotation.y;
+      if (hit.z.type==="armored"&&!NET.currentOwner&&-(dir.x*Math.sin(ry)+dir.z*Math.cos(ry))>0.35) showArmorMark();
       summary.hits++; summary.head=summary.head||hit.head;
       summary.point=[_hitPoint.x,_hitPoint.y,_hitPoint.z];
       continue;
     }
     /* CS2 falloff: damage x rangeMod for every 500 units (12.7 m) travelled */
-    var fall=w.rangeMod?Math.pow(w.rangeMod,hit.t/12.7):clamp(1-Math.max(0,hit.t-w.falloff*0.45)/w.falloff,0.25,1);
-    var dmg=w.dmg*st.dmgMul*gunDamageMul(st["gun"+WEAPONS.indexOf(w)])*fall;
+    var mods=gunMods(w), far=hit.t/mods.range;
+    var fall=w.rangeMod?Math.pow(w.rangeMod,far/12.7):clamp(1-Math.max(0,far-w.falloff*0.45)/w.falloff,0.25,1);
+    var dmg=w.dmg*st.dmgMul*gunDamageMul(st["gun"+WEAPONS.indexOf(w)])*mods.damage*fall;
     var crit=Math.random()<st.crit;
     if (hit.head) dmg*=st.headMul;
     if (crit) dmg*=2.5;
@@ -306,7 +316,7 @@ export function explodeZombie(z,ownerId){
     }
   });
   var pd=Math.hypot(S.player.pos.x-z.pos.x,S.player.pos.z-z.pos.z);
-  netHurtAllInRadius(z.pos.x,z.pos.y,z.pos.z,R,32,0.65);
+  netHurtAllInRadius(z.pos.x,z.pos.y,z.pos.z,R,32*difficulty(S.difficulty).damage,0.65);
   if (!REDUCED) S.G.shake=Math.min(1,S.G.shake+clamp(1-pd/24,0.08,0.7));
 }
 export function explodeBarrel(b){
@@ -356,12 +366,13 @@ export function damageZombie(z,dmg,opts){
       var apt=opts.point||new THREE.Vector3(z.pos.x,z.pos.y+1.3,z.pos.z);
       spawnParticles(sparkPS,apt.x,apt.y,apt.z,7,0xffd98a,3,0.3,5);
       sfx.clank();
-      if (Math.random()<0.3) spawnDmgNumber(apt,"ARMORED",{crit:true});
+      if (!opts.ownerId&&!opts.companion) showArmorMark();
     } else if (frontal<-0.35) dmg*=1.35; /* weak from behind */
   }
   if (z.acidStacks>0) dmg*=1+z.acidStacks*0.08;
   if (z.burnStacks>0&&st.napalm) dmg*=1+st.napalm*0.12;
   if (z.frozenT>0&&st.shatter) dmg*=1+st.shatter*0.6;
+  if (!opts.ownerId&&!opts.companion) S.G.damageDone+=Math.min(dmg,Math.max(0,z.hp));
   z.hp-=dmg;
   z.flashT=0.09;
   var pt=opts.point||new THREE.Vector3(z.pos.x,z.pos.y+1.3,z.pos.z);

@@ -77,8 +77,7 @@ function gunShop(){
   [-2.4,-1.6,1.7,2.5].forEach(function(dx){ prop(box(0.55,0.3,0.4),0x46602f,cx+dx,1.3,15.2); });
   solid(1.2,0.8,1.2,0x46602f,cx-4.8,17.6);
   prop(box(1.0,0.5,1.0),0x46602f,cx-4.8,1.05,17.6);
-  makeSign("GUN DEALER",cx,4.05,19.5,Math.PI,"#ffd75e",7);
-  makeSign("GUNS · AMMO",cx,6,7.4,Math.PI,"#ffd75e",9);
+  makeSign("GUN DEALER",cx,4.05,19.5,Math.PI,"#ffd75e",9,"BUY WEAPONS HERE","$");
   var lamp=new THREE.PointLight(0xffe2b0,14,14,1.8); lamp.position.set(cx,3.9,13.8); scene.add(lamp);
   beacon(cx,8.2,8,"rgba(255,215,94,.95)");
   addInteract({kind:"dealer",local:true,x:cx,z:13.9,y:0,r:3.4,markerColor:"rgba(255,215,94,.95)",
@@ -94,7 +93,6 @@ function warehouseDepot(){
   prop(box(0.16,2.8,0.16),0x22252a,-10.6,1.4,-55.6); prop(box(0.16,2.8,0.16),0x22252a,-9.4,1.4,-55.6);
   prop(box(1.4,0.1,1.2),0x22252a,-10,0.3,-55);
   for (var i=0;i<4;i++) prop(box(2,0.14,1.6),0xa9814f,4,0.1+i*0.18,-78);
-  makeSign("ARMOR BENCH",8,3.2,-52.6,Math.PI,"#ffb04e",5);
   var lamp=new THREE.PointLight(0xffc98a,12,10,1.8); lamp.position.set(8,3.4,-57); scene.add(lamp);
   service({name:"Armor bench",what:"+50 armor",cost:80,wait:20,x:8,z:-56.6,color:"rgba(255,176,78,.9)",
     use:function(){ if (S.player.armor>=150) return "Armor is already full"; S.player.armor=Math.min(150,S.player.armor+50); }});
@@ -110,7 +108,6 @@ function sentryWorkshop(){
   });
   solid(1.8,1.2,0.8,0xc0392b,60,8);
   for (var j=0;j<3;j++) prop(box(1.6,0.06,0.04),0xd8dde2,60,0.35+j*0.3,7.58);
-  makeSign("TURRETS",60,3,8.6,Math.PI,"#7df0dd",6);
   service({name:"Sentry workshop",what:"build a turret",cost:250,wait:45,x:60,z:6.2,color:"rgba(125,240,221,.9)",
     use:function(){ if (S.G.stats.turretCount>=4) return "No room for more turrets"; S.G.stats.turretCount++; }});
   LANDMARKS.push({x:69,z:0,letter:"T",color:"#7df0dd"});
@@ -126,7 +123,6 @@ function clinic(){
   solid(1.8,2.1,0.6,0xf2f4f5,-6,82.6);
   prop(box(0.7,0.22,0.06),0xe02f2f,-6,1.5,82.26,null,0.8);
   prop(box(0.22,0.7,0.06),0xe02f2f,-6,1.5,82.26,null,0.8);
-  makeSign("CLINIC",-10,3.6,83.4,Math.PI,"#ff6a6a",6);
   beacon(-10,4.6,82,"rgba(255,90,90,.9)");
   service({name:"Clinic",what:"full heal, +10 max health",cost:100,wait:40,x:-8,z:80,color:"rgba(255,90,90,.9)",
     use:function(){
@@ -141,7 +137,7 @@ function towers(){
   solid(3.2,1.1,0.7,0x1f3f8a,-46,-45.6);
   prop(box(0.5,0.22,0.35),0x2a6bff,-46.6,1.3,-45.6,null,2);
   prop(box(0.5,0.22,0.35),0xff2a2a,-45.4,1.3,-45.6,null,2);
-  makeSign("POLICE",-52,3.4,-47.4,0,"#5a8dff",6);
+  makeSign("POLICE",-52,3.4,-47.4,0,"#5a8dff",8,"FREE GRENADES","P");
   service({name:"Police post",what:"grenade resupply",cost:0,wait:75,x:-46,z:-43.8,color:"rgba(90,141,255,.9)",
     use:function(){
       var got=0;
@@ -154,7 +150,7 @@ function towers(){
   solid(3.6,1.05,0.8,0xb03a48,46,-45.6);
   for (var i=0;i<6;i++) prop(box(0.65,0.1,1.6),i%2?0xf4f1ea:0xd0343f,44.4+i*0.65,2.7,-45.6,null,0.35);
   [44.6,46,47.4].forEach(function(x){ prop(cyl(0.28,0.1,0.75,12),0xc8ccd0,x,0.38,-44.4); });
-  makeSign("DINER",52,3.4,-47.4,0,"#ff7ad9",6);
+  makeSign("DINER",52,3.4,-47.4,0,"#ff7ad9",8,"HOT MEALS","D");
   service({name:"Diner",what:"hot meal: +40 health and a rush",cost:60,wait:45,x:46,z:-43,color:"rgba(255,122,217,.9)",
     use:function(){ S.player.hp=Math.min(S.player.maxhp,S.player.hp+40); S.G.overdriveT=Math.max(S.G.overdriveT,15); }});
   LANDMARKS.push({x:52,z:-52,letter:"D",color:"#ff7ad9"});
@@ -165,7 +161,7 @@ function towers(){
   for (var y=2;y<13;y+=2.2) prop(box(1.2-y*0.05,0.08,0.08),0xd0343f,-44.4,y,46);
   beacon(-44.4,14.3,46,"rgba(255,60,60,.95)");
   prop(sph(0.45,14),0xd8dde2,-46.4,1.7,45.6);
-  makeSign("RADIO",-52,3.4,47.4,Math.PI,"#9be33d",6);
+  makeSign("RADIO",-52,3.4,47.4,Math.PI,"#9be33d",8,"SUPPLY DROPS","R");
   service({name:"Radio tower",what:"call an ammo and armor drop",cost:120,wait:60,x:-46,z:43.6,color:"rgba(155,227,61,.9)",
     use:function(){
       S.player.armor=Math.min(150,S.player.armor+25);
@@ -179,7 +175,7 @@ function towers(){
   prop(cyl(0.5,0.5,0.2,18),0xf0c419,46,1.0,45.4).rotation.x=Math.PI/2;
   prop(cyl(0.22,0.26,0.8,12),0xe02f2f,48,0.4,45,null,0.4);
   [50,54].forEach(function(x){ prop(box(2.6,2.8,0.2),0xa82a22,x,1.4,47.55,null,0.3); });
-  makeSign("FIRE STATION",52,3.6,47.4,Math.PI,"#ff8a3d",7);
+  makeSign("FIRE STATION",52,3.6,47.4,Math.PI,"#ff8a3d",8,"MOLOTOV · SMOKE","F");
   service({name:"Fire station",what:"molotov and smoke",cost:50,wait:60,x:46,z:43.8,color:"rgba(255,138,61,.9)",
     use:function(){
       var got=0;

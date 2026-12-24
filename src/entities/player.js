@@ -1,3 +1,4 @@
+import { attachmentMods } from "../game/attachments";
 import { isPvp } from "../core/state.js";
 import { adsSpeed } from "../combat/ballistics";
 import * as THREE from "three";
@@ -73,9 +74,15 @@ export function updatePlayer(dt){
   var sin=Math.sin(S.player.yaw), cos=Math.cos(S.player.yaw);
   var busy=S.mouseDown||touchFire||S.mouseClicked||S.rmbHeld||S.touchAds;
   var wasSprinting=S.G.sprinting;
-  if (crouch&&!S.G.crouchHeld&&wasSprinting&&S.player.grounded&&S.G.slideT<=0){
-    S.G.slideT=SLIDE_TIME;
-    var boost=fullSpeed()*SLIDE_BOOST;
+  /* Press crouch while running or sprinting. A press in the air slides on landing. */
+  if (crouch&&!S.G.crouchHeld) S.G.slideBufferT=0.35;
+  S.G.slideBufferT=Math.max(0,S.G.slideBufferT-dt);
+  S.G.slideCd=Math.max(0,S.G.slideCd-dt);
+  var moving=Math.hypot(S.player.vel.x,S.player.vel.z)>fullSpeed()*0.75;
+  if (crouch&&S.G.slideBufferT>0&&(wasSprinting||moving)&&fwd>0.1&&S.player.grounded&&
+      S.G.slideT<=0&&S.G.slideCd<=0&&!NET.downed){
+    S.G.slideT=SLIDE_TIME; S.G.slideBufferT=0; S.G.slideCd=SLIDE_TIME+0.35;
+    var boost=Math.max(Math.hypot(S.player.vel.x,S.player.vel.z),fullSpeed()*SLIDE_BOOST);
     S.player.vel.x=-sin*boost; S.player.vel.z=-cos*boost;
     sfx.land();
   }
@@ -135,7 +142,7 @@ export function updatePlayer(dt){
     }
   }
   /* eye height, bob, footsteps */
-  var targetEye=NET.dead?0.45:(NET.downed?0.62:(sliding?0.9:(crouch?1.08:1.62)));
+  var targetEye=NET.dead?0.45:(NET.downed?0.62:(sliding?0.78:(crouch?1.08:1.62)));
   S.player.eyeH=lerp(S.player.eyeH,targetEye,dt*11);
   if (spd>0.6&&S.player.grounded){
     S.player.bobT+=dt*spd*1.55;
@@ -160,7 +167,7 @@ export function updatePlayer(dt){
   var wantAds=(S.rmbHeld||S.touchAds)&&!w.melee&&S.G.reloadT<=0&&S.G.switchT<=0&&
     !S.G.sprinting&&!NET.dead&&!NET.downed;
   S.G.zoom=wantAds?1:0;
-  var rateIn=adsSpeed(w.id);
+  var rateIn=adsSpeed(w.id)*attachmentMods(S.G.stats["att"+S.G.weapon]).adsSpeed;
   S.G.ads=clamp(S.G.ads+(wantAds&&S.G.boltT<=0?dt*rateIn:-dt*rateIn*1.3),0,1);
   var zoomFov=w.scope?w.adsFov:(S.G.scopes[w.id]?40:S.baseFov*0.78);
   var targetFov=lerp(S.baseFov+((S.G.sprinting||sliding)&&!REDUCED?7:0),zoomFov,S.G.ads*S.G.ads*(3-2*S.G.ads));

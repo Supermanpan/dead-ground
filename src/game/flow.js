@@ -1,3 +1,4 @@
+import { removeZombie } from "../entities/zombies.js";
 import { isPvp } from "../core/state.js";
 import { setArena } from "../modes/arena.js";
 import { ffaSpawnAll, ffaStart, ffaStop } from "../modes/ffa.js";
@@ -39,7 +40,7 @@ export function spawnMenuZombies(){
   }
 }
 export function clearMenuZombies(){
-  menuZombies.forEach(function(z){ scene.remove(z.mesh.group); });
+  menuZombies.forEach(function(z){ removeZombie(z.mesh); });
   menuZombies=[];
 }
 export function startGame(){
@@ -49,7 +50,7 @@ export function startGame(){
   clearMenuZombies();
   S.acidPools.forEach(function(p){ scene.remove(p.mesh); }); S.acidPools=[];
   if (S.G){
-    S.G.zombies.forEach(function(z){ scene.remove(z.mesh.group); });
+    S.G.zombies.forEach(function(z){ removeZombie(z.mesh); });
     S.G.pickups.forEach(function(p){ scene.remove(p.group); });
   }
   orbPool.forEach(function(o){ o.active=false; o.mesh.visible=false; o.glow.visible=false; });
@@ -84,7 +85,7 @@ export function exitToMenu(){
   if (NET.mode!=="solo") netLeaveSession(true);
   if (S.G){
     if (!S.G.coresBanked&&S.G.coresRun>0){ meta.cores+=S.G.coresRun; saveMeta(); }
-    S.G.zombies.forEach(function(z){ scene.remove(z.mesh.group); });
+    S.G.zombies.forEach(function(z){ removeZombie(z.mesh); });
     S.G.pickups.forEach(function(p){ scene.remove(p.group); });
   }
   S.inMenu=true; S.paused=false; S.leveling=false; S.G=null;

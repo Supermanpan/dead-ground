@@ -1,3 +1,4 @@
+import { attachmentMods } from "./attachments";
 import { S } from "../core/state.js";
 import { WEAPONS } from "./state.js";
 import { gunMagMul } from "./economy";
@@ -8,7 +9,7 @@ export var UPGRADES;
 
 export function magSize(i){
   if (WEAPONS[i].melee) return Infinity;
-  return Math.round(WEAPONS[i].mag*S.G.stats.magMul*gunMagMul(S.G.stats["gun"+i]));
+  return Math.round(WEAPONS[i].mag*S.G.stats.magMul*gunMagMul(S.G.stats["gun"+i])*attachmentMods(S.G.stats["att"+i]).mag);
 }
 export function refillMags(){ for (var i=0;i<WEAPONS.length;i++) S.G.ammo[i]=magSize(i); }
 export function unlockWeapon(i){

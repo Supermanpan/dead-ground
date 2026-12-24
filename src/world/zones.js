@@ -39,21 +39,49 @@ export function zoneOf(x,z,y){
   if (Math.abs(x)<=44&&Math.abs(z)<=44) return "Central Block";
   return "Outer Streets";
 }
-export function signTex(text,color){
-  return canvasTex(512,112,function(g,w,h){
-    g.fillStyle="#10141a"; g.fillRect(0,0,w,h);
-    g.strokeStyle=color; g.lineWidth=5; g.strokeRect(6,6,w-12,h-12);
-    g.fillStyle=color; g.font="900 54px Arial, sans-serif";
-    g.textAlign="center"; g.textBaseline="middle";
-    g.fillText(text,w/2,h/2+2);
+/* A bolted street sign: a coloured icon panel, the name, and what you get there. */
+export function signTex(text,color,sub,icon){
+  return canvasTex(1024,256,function(g,w,h){
+    var bg=g.createLinearGradient(0,0,0,h);
+    bg.addColorStop(0,"#1b222c"); bg.addColorStop(1,"#0a0d12");
+    g.fillStyle=bg; g.fillRect(0,0,w,h);
+    g.strokeStyle=color; g.lineWidth=10; g.strokeRect(9,9,w-18,h-18);
+    g.textBaseline="middle";
+    var left=34;
+    if (icon){
+      g.fillStyle=color; g.fillRect(26,26,204,204);
+      g.fillStyle="#0a0d12"; g.textAlign="center";
+      g.font="900 140px Arial, sans-serif"; g.fillText(icon,128,136);
+      left=250;
+    }
+    var mid=(left+w-26)/2, room=w-26-left-24;
+    g.textAlign="center";
+    g.fillStyle="#ffffff"; g.font="900 112px Arial, sans-serif";
+    g.fillText(text,mid,sub?102:h/2+4,room);
+    if (sub){
+      g.fillStyle=color; g.font="800 52px Arial, sans-serif";
+      g.fillText(sub,mid,196,room);
+    }
+    g.fillStyle="#9aa4b0";
+    [[30,30],[w-30,30],[30,h-30],[w-30,h-30]].forEach(function(p){
+      g.beginPath(); g.arc(p[0],p[1],7,0,Math.PI*2); g.fill();
+    });
   },1,1);
 }
-export function makeSign(text,x,y,z,ry,color,w){
-  var t=signTex(text,color||"#ffb04e");
-  var m=new THREE.Mesh(new THREE.PlaneGeometry(w||9,(w||9)*0.22),
+export function makeSign(text,x,y,z,ry,color,w,sub,icon){
+  w=w||9;
+  var t=signTex(text,color||"#ffb04e",sub,icon);
+  var m=new THREE.Mesh(new THREE.PlaneGeometry(w,w*0.25),
     new THREE.MeshStandardMaterial({map:t,emissive:0xffffff,emissiveMap:t,
       emissiveIntensity:0.85,roughness:0.6}));
-  m.position.set(x,y,z); m.rotation.y=ry||0; scene.add(m); return m;
+  m.position.set(x,y,z); m.rotation.y=ry||0; scene.add(m);
+  var back=new THREE.Mesh(new THREE.BoxGeometry(w+0.3,w*0.25+0.3,0.16),
+    new THREE.MeshStandardMaterial({color:0x22262c,roughness:0.5,metalness:0.7}));
+  back.position.z=-0.1; m.add(back);
+  /* readable from behind too: gates are approached from both sides */
+  var rear=new THREE.Mesh(m.geometry,m.material);
+  rear.position.z=-0.2; rear.rotation.y=Math.PI; m.add(rear);
+  return m;
 }
 export function wallBox(x,z,w,d,h,mat,y0){
   y0=y0||0;
@@ -364,10 +392,10 @@ warehouseLights = [];
   [[0,-41.5],[0,41.5],[-41.5,0],[41.5,0]].forEach(function(p){
     markerSprite(p[0],3.4,p[1],"rgba(255,176,78,.85)");
   });
-  makeSign("WAREHOUSE →",0,5.6,-44.6,Math.PI,"#ffb04e",11);
-  makeSign("← PARKING",44.6,5.6,0,-Math.PI/2,"#7df0dd",11);
-  makeSign("SUBWAY →",0,5.6,44.6,0,"#57d7ff",11);
-  makeSign("← ALLEY",-44.6,5.6,0,Math.PI/2,"#ff8a80",11);
+  makeSign("WAREHOUSE",0,5.9,-44.6,Math.PI,"#ffb04e",11,"ARMOR BENCH","A");
+  makeSign("PARKING",44.6,5.9,0,-Math.PI/2,"#7df0dd",11,"TURRET WORKSHOP","T");
+  makeSign("SUBWAY",0,5.9,44.6,0,"#57d7ff",11,"CLINIC","+");
+  makeSign("ALLEY",-44.6,5.9,0,Math.PI/2,"#ff8a80",11,"BACK STREET","»");
 
   /* ---------- NORTH: warehouse interior ---------- */
   wallBox(0,-84,52,0.7,7.5,brickMat);
@@ -386,7 +414,6 @@ warehouseLights = [];
       0,7.45,z);
     sky.castShadow=false;
   });
-  makeSign("WAREHOUSE",0,5.9,-51.5,0,"#ffb04e",14);
   makeDoor(14,-52,4,0,"warehouse door",false);
   var whLight=new THREE.PointLight(0xffc98a,16,46,1.8);
   whLight.position.set(0,6.2,-68); whLight.userData.on=85;
@@ -455,7 +482,6 @@ warehouseLights = [];
   wallBox(84.3,0,0.7,48,deckY,MAT.darkConc);          /* east wall under deck */
   wallBox(69,-24.3,30,0.7,deckY,MAT.darkConc);
   wallBox(69,24.3,30,0.7,deckY,MAT.darkConc);
-  makeSign("PARKING",53.6,6.4,0,-Math.PI/2,"#7df0dd",13);
   makeSign("ROOFTOP DECK",69,6.2,-23.6,0,"#7df0dd",12);
   /* parapets on deck (gap at ramp mouth, west z -5..5) */
   wallBox(69,-23.8,30,0.45,1.05,MAT.concrete,deckY);
@@ -495,8 +521,6 @@ warehouseLights = [];
   wallBox(12,52,4,0.7,3.7,tealMat,3.3);
   mesh(box(49,0.4,33),MAT.darkConc,0,7.2,68);
   addObstacle(0,68,24.5,16.5,7.4,7);
-  makeSign("SUBWAY",0,5.6,51.5,Math.PI,"#57d7ff",13);
-  makeSign("DOWNTOWN LINE",0,4.6,83.5,Math.PI,"#57d7ff",13);
   makeDoor(12,52,4,0,"subway gate",true);
   var subLight=new THREE.PointLight(0x9feaff,34,46,1.8);
   subLight.position.set(0,5.8,68); subLight.userData.on=80;
@@ -557,8 +581,6 @@ warehouseLights = [];
   wallBox(-66,8,3.4,0.6,1.3,wallMat,3.3);
   mesh(box(13,0.35,13),MAT.darkConc,-66,4.8,14);
   addObstacle(-66,14,6.5,6.5,5,4.6);
-  makeSign("GUN SHOP",-66,4.1,7.55,Math.PI,"#ff8a80",7);
-  makeSign("ALLEY",-53.5,6.4,-6.4,Math.PI/2,"#ff8a80",10);
   makeDoor(-66,8,3.4,0,"shop door",false);
   var shopLight=new THREE.PointLight(0xffd9a0,26,20,1.8);
   shopLight.position.set(-66,3.6,14); scene.add(shopLight);

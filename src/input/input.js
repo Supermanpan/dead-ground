@@ -1,3 +1,4 @@
+import { showTabScreen } from "../ui/tabScreen.js";
 import { dfKey } from "../modes/defuse.js";
 import { isPvp } from "../core/state.js";
 import { S } from "../core/state.js";
@@ -239,7 +240,8 @@ window.addEventListener("keydown", function(e){
     return; /* lab open: game keys stay out of it */
   }
   if ([" ","arrowup","arrowdown","arrowleft","arrowright"].indexOf(k)>=0) e.preventDefault();
-  if (k==="tab"&&S.G&&!S.inMenu) e.preventDefault(); /* menu keeps Tab navigation */
+  if (k==="tab"&&S.G&&!S.inMenu){ e.preventDefault(); showTabScreen(true); } /* menu keeps Tab navigation */
+  if (k==="enter"&&S.leveling){ e.preventDefault(); $("confirmup").click(); }
   if (k==="m") toggleMute();
   if (!S.G||S.inMenu) return;
   if (S.gameMode==="defuse"&&!e.repeat&&dfKey(k)) return;

@@ -43,7 +43,10 @@ export function crack(g,x,y,a,steps,width){
     x=nx; y=ny;
   }
 }
-export function glowSprite(color, size, opacity){
+/* One texture per colour: a new one for every explosion piled up on the graphics card. */
+var glowTex={};
+function glowTexture(color){
+  if (glowTex[color]) return glowTex[color];
   var c=document.createElement("canvas"); c.width=c.height=128;
   var g=c.getContext("2d");
   var gr=g.createRadialGradient(64,64,2,64,64,64);
@@ -51,7 +54,10 @@ export function glowSprite(color, size, opacity){
   gr.addColorStop(0.25,color);
   gr.addColorStop(1,"rgba(0,0,0,0)");
   g.fillStyle=gr; g.fillRect(0,0,128,128);
-  var t=new THREE.CanvasTexture(c);
+  return (glowTex[color]=new THREE.CanvasTexture(c));
+}
+export function glowSprite(color, size, opacity){
+  var t=glowTexture(color);
   var m=new THREE.SpriteMaterial({map:t,transparent:true,opacity:opacity||0.8,
     blending:THREE.AdditiveBlending,depthWrite:false});
   var s=new THREE.Sprite(m); s.scale.set(size,size,1); return s;

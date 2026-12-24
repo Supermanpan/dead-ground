@@ -22,7 +22,6 @@
       <span>Time <b id="h-time">0:00</b></span>
       <span class="zone"><b id="h-zone">Central Block</b></span>
     </div>
-    <div id="buffbar"></div>
     <div id="bottomleft">
       <div class="stat"><div class="lab">Health</div><div class="num" id="h-hp">100</div>
         <div id="hpbarwrap"><div id="hpfill"></div></div></div>
@@ -58,6 +57,7 @@
     <div id="dot"></div>
   </div>
   <div id="hitmark"></div>
+  <div id="armormark" aria-hidden="true"><svg viewBox="0 0 24 28"><path d="M12 1 22 5v8c0 7-4 11.500-10 14C6 24.500 2 20 2 13V5Z"/><path class="crack" d="M13 5 9 13h5l-3 9"/></svg></div>
   <div id="scope"><i></i></div>
   <div id="flashfx" aria-hidden="true"></div>
   <div id="screamvig" aria-hidden="true"></div>
@@ -109,6 +109,13 @@
             <b>Free For All</b><span>Deathmatch on Dustbowl, a desert map. Up to 8 players, first to 25 kills.</span></button>
           <button type="button" class="mode" data-mode="defuse" aria-pressed="false">
             <b>Bomb Defusal</b><span>Plant or defuse on Cinder Village. Up to 5 v 5, first to 8 rounds.</span></button>
+        </div>
+        <div id="diffrow" role="group" aria-label="Difficulty">
+          <span class="difflab">Difficulty</span>
+          <button type="button" data-diff="easy">Easy</button>
+          <button type="button" data-diff="normal">Normal</button>
+          <button type="button" data-diff="hard">Hard</button>
+          <p id="diffnote"></p>
         </div>
         <h2 class="steph">2 · Play alone or with friends</h2>
         <p class="solo"><button class="big" id="startbtn" type="button">Play solo</button></p>
@@ -274,8 +281,8 @@
       <section class="tabpage hidden" id="tab-controls" role="tabpanel">
         <div class="controls">
           <div><b>Move</b><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move, mouse to look, <kbd>Space</kbd> jump,
-            <kbd>Ctrl</kbd> or <kbd>C</kbd> crouch.</div>
-          <div><b>Sprint and slide</b>Hold <kbd>Shift</kbd> going forward. Crouch while sprinting to slide.</div>
+            <kbd>C</kbd> or <kbd>Ctrl</kbd> crouch. Hold <kbd>Tab</kbd> for stats, guns and skills.</div>
+          <div><b>Sprint and slide</b>Hold <kbd>Shift</kbd> going forward. Press <kbd>C</kbd> while running or sprinting to slide.</div>
           <div><b>Strafe and hop</b>Tap the opposite direction to stop fast. In the air, hold <kbd>A</kbd> or <kbd>D</kbd>
             and turn the mouse the same way (no <kbd>W</kbd>) to gain speed. Press <kbd>Space</kbd> just before landing to keep it.</div>
           <div><b>Shoot</b>Left click fires, <b class="in">hold right click</b> aims down sights, <kbd>R</kbd> reloads.
@@ -305,6 +312,17 @@
         <p class="setbtns"><button class="ghost lockbtn" id="soundbtn1" type="button">🔊 Gun Sounds — pick yours</button>
           <button class="ghost lockbtn" id="mixbtn1" type="button">Volume Mixer</button></p>
       </section>
+    </div>
+  </div>
+
+  <div id="tabscreen" class="hidden">
+    <div class="tabpanel">
+      <h2 id="tab-title"></h2>
+      <div id="tab-stats"></div>
+      <div class="tabcols">
+        <section><h3>Weapons</h3><div id="tab-guns"></div></section>
+        <section><h3>Skills</h3><div id="tab-skills"></div></section>
+      </div>
     </div>
   </div>
 

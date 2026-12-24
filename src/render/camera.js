@@ -61,6 +61,9 @@ export function updateCameraAndGun(dt){
   camera.rotation.x=S.player.pitch+shakeY+S.G.punchPitch;
   camera.rotation.z=clamp(-S.player.vel.x*Math.cos(S.player.yaw)*0.0035,-0.02,0.02)
     +deathFall*0.7;
+  /* lean into a slide */
+  S.player.slideRoll=lerp(S.player.slideRoll||0,S.G&&S.G.slideT>0&&!REDUCED?0.07:0,0.18);
+  camera.rotation.z+=S.player.slideRoll;
   /* viewmodel */
   var gm=gunModels[S.G.weapon];
   gunModels.forEach(function(m,i){ m.group.visible=i===S.G.weapon; });

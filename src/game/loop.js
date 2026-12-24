@@ -1,3 +1,5 @@
+import { tuneQuality } from "../render/quality.js";
+import { renderTabScreen } from "../ui/tabScreen.js";
 import { isPvp } from "../core/state.js";
 import { ffaTick } from "../modes/ffa.js";
 import { S } from "../core/state.js";
@@ -28,7 +30,9 @@ export var last, hudT, menuAngle;
 
 export function frame(now){
   requestAnimationFrame(frame);
-  var dt=Math.min(0.033,(now-last)/1000);
+  var real=(now-last)/1000;
+  var dt=Math.min(0.033,real);
+  tuneQuality(real);
   last=now; S.perfNow=now/1000;
   try{
     updateCursorState();
@@ -52,7 +56,7 @@ export function frame(now){
     S.tempGlows=S.tempGlows.filter(function(g){
       g.t+=dt;
       g.sprite.material.opacity=Math.max(0,0.92*(1-g.t/g.life));
-      if (g.t>=g.life){ scene.remove(g.sprite); return false; }
+      if (g.t>=g.life){ scene.remove(g.sprite); g.sprite.material.dispose(); return false; }
       return true;
     });
     if (S.hitmarkT>0){ S.hitmarkT-=dt; if(S.hitmarkT<=0) $("hitmark").style.opacity=0; }
@@ -111,7 +115,7 @@ export function frame(now){
       updateCameraAndGun(dt);
       updateDmgNumbers(dt);
       hudT+=dt;
-      if (hudT>0.2){ hudT=0; updateHUD(); updateWeaponUI(); netUpdateSquadHUD(); }
+      if (hudT>0.2){ hudT=0; updateHUD(); updateWeaponUI(); netUpdateSquadHUD(); renderTabScreen(); }
     } else if (S.G){
       netTick(dt);
       updateCameraAndGun(dt);

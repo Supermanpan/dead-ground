@@ -1,3 +1,4 @@
+import { difficulty } from "../game/difficulty";
 import { nadeLure, nadeSlow } from "../combat/grenades.js";
 import * as THREE from "three";
 import { S } from "../core/state.js";
@@ -7,7 +8,7 @@ import { scene } from "../render/renderer.js";
 import { barrels } from "../world/props.js";
 import { groundHeightAt, zoneOf } from "../world/zones.js";
 import { bloodPS, sparkPS, spawnParticles } from "../render/particles.js";
-import { animateZombie } from "./zombies.js";
+import { removeZombie, animateZombie } from "./zombies.js";
 import { collideCircle } from "../game/collision.js";
 import { barricadeNear, damageBarricade } from "../world/barricades.js";
 import { damageZombie, explodeZombie, killZombie, updateZombieHpBar } from "../combat/weapons.js";
@@ -80,7 +81,7 @@ export function updateZombies(dt){
           if (!pp.downed&&!pp.dead&&
               Math.hypot(pp.x-p.x,pp.z-p.z)<p.r&&
               Math.abs(pp.y-(p.y||0))<2.4)
-            netHurtPlayerById(pp.id,p.playerDps*0.5,p.x,p.z);
+            netHurtPlayerById(pp.id,p.playerDps*0.5*difficulty(S.difficulty).damage,p.x,p.z);
         });
       }
     }
@@ -373,7 +374,7 @@ export function updateZombies(dt){
   }
   /* remove long-dead */
   S.G.zombies=S.G.zombies.filter(function(z){
-    if (z.dead&&z.deathT>4.6){ scene.remove(z.mesh.group); return false; }
+    if (z.dead&&z.deathT>4.6){ removeZombie(z.mesh); return false; }
     return true;
   });
   /* barrel respawns */
