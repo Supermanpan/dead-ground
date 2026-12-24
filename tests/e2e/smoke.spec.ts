@@ -292,3 +292,18 @@ test('bomb defusal: a guest joins the other team', async ({ page }) => {
   /* the sandbox may refuse the public message servers */
   expect(errors.filter((e) => !e.startsWith('WebSocket connection'))).toEqual([]);
 });
+
+test('strafing reaches run speed, a jump keeps it, and a counter-strafe stops', async ({ page }) => {
+  await deploy(page);
+  const slow = { timeout: 60_000 }; // the game runs in slow motion without a GPU
+  const speed = async () => (await hooks(page)).speed;
+  await page.keyboard.down('a');
+  await expect.poll(speed, slow).toBeGreaterThan(4);
+  await page.keyboard.down(' ');
+  await expect.poll(async () => (await hooks(page)).player.grounded, slow).toBe(false);
+  expect(await speed()).toBeGreaterThan(4);
+  await page.keyboard.up(' ');
+  await page.keyboard.up('a');
+  await expect.poll(async () => (await hooks(page)).player.grounded, slow).toBe(true);
+  await expect.poll(speed, slow).toBeLessThan(0.3);
+});

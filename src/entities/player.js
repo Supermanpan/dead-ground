@@ -16,7 +16,7 @@ import { joyVec, keys, touchFire, touchSprint } from "../input/input.js";
 import { collideCircle } from "../game/collision.js";
 import { damageZombie, tryFire, updateRecoil } from "../combat/weapons.js";
 import { updateHUD, updateWeaponUI } from "../ui/hud.js";
-import { CROUCH_FACTOR, GRAVITY, JUMP_SPEED, SLIDE_BOOST, SLIDE_TIME, SPRINT_FACTOR, airMove, groundMove, runSpeed } from "../game/movement";
+import { CROUCH_FACTOR, MOVE, SLIDE_BOOST, SLIDE_TIME, SPRINT_FACTOR, airMove, clipVelocity, gravity, groundMove, jumpSpeed, runSpeed } from "../game/movement";
 import { NET } from "../net/common.js";
 import { netGoDown } from "../net/players.js";
 import { gameOver } from "../game/flow.js";
@@ -86,31 +86,46 @@ export function updatePlayer(dt){
   S.G.sprinting=!!((keys["shift"]||touchSprint)&&!crouch&&!busy&&fwd>0.1&&!NET.downed);
   if (S.G.sprinting||sliding) S.G.sprintOut=0.18;
   else S.G.sprintOut=Math.max(0,S.G.sprintOut-dt);
-  var wishX=(-sin*fwd+cos*str), wishZ=(-cos*fwd-sin*str);
-  var wl=Math.hypot(wishX,wishZ);
-  if (wl>1){ wishX/=wl; wishZ/=wl; }
   var full=fullSpeed();
   var maxSpeed=full*(crouch?CROUCH_FACTOR:(S.G.sprinting?SPRINT_FACTOR:1));
   if (NET.downed) maxSpeed=1.15;
-  if (sliding){ var drag=Math.exp(-dt*1.7); S.player.vel.x*=drag; S.player.vel.z*=drag; }
-  else (S.player.grounded?groundMove:airMove)(S.player.vel,wishX,wishZ,maxSpeed,dt);
+  /* Jump is decided before friction, so a buffered press on the landing frame keeps all
+     the speed (bunny hop). */
+  if (keys[" "]&&!S.G.jumpHeld) S.G.jumpBufferT=MOVE.jumpBuffer;
+  S.G.jumpHeld=!!keys[" "];
+  var wantJump=S.G.jumpBufferT>0||(MOVE.autoHop&&keys[" "]);
+  if (wantJump&&!S.holdStill&&S.player.grounded&&(!crouch||sliding)&&!NET.downed){
+    S.G.slideT=0; sliding=false; S.G.jumpBufferT=0;
+    S.player.vy=jumpSpeed(); S.player.grounded=false;
+  }
+  S.G.jumpBufferT=Math.max(0,S.G.jumpBufferT-dt);
+  /* Short fixed steps, turning the view gradually, so air strafing does not depend on
+     the frame rate. */
+  var steps=Math.max(1,Math.ceil(dt*128)), h=dt/steps;
+  var fromYaw=S.player.moveYaw===undefined?S.player.yaw:S.player.moveYaw;
+  var turn=Math.atan2(Math.sin(S.player.yaw-fromYaw),Math.cos(S.player.yaw-fromYaw));
+  S.player.moveYaw=S.player.yaw;
+  for (var n=1;n<=steps;n++){
+    var yaw=fromYaw+turn*n/steps, sy=Math.sin(yaw), cy=Math.cos(yaw);
+    var wishX=(-sy*fwd+cy*str), wishZ=(-cy*fwd-sy*str);
+    var wl=Math.hypot(wishX,wishZ);
+    if (wl>1){ wishX/=wl; wishZ/=wl; }
+    if (sliding){ var drag=Math.exp(-h*1.7); S.player.vel.x*=drag; S.player.vel.z*=drag; }
+    else (S.player.grounded?groundMove:airMove)(S.player.vel,wishX,wishZ,maxSpeed,h);
+    var toX=S.player.pos.x+S.player.vel.x*h, toZ=S.player.pos.z+S.player.vel.z*h;
+    S.player.pos.x=toX; S.player.pos.z=toZ;
+    collideCircle(S.player.pos,S.player.radius,S.player.pos.y);
+    clipVelocity(S.player.vel,S.player.pos.x-toX,S.player.pos.z-toZ);
+  }
   var spd=Math.hypot(S.player.vel.x,S.player.vel.z);
-  S.player.pos.x+=S.player.vel.x*dt;
-  S.player.pos.z+=S.player.vel.z*dt;
-  collideCircle(S.player.pos,S.player.radius,S.player.pos.y);
   /* jump / gravity / ramps & decks */
   var floorY=groundHeightAt(S.player.pos.x,S.player.pos.z,S.player.pos.y);
-  /* One jump per press: holding Space does not bunny hop. */
-  if (keys[" "]&&!S.holdStill&&!S.G.jumpHeld&&S.player.grounded&&(!crouch||sliding)&&!NET.downed){
-    S.G.slideT=0; S.player.vy=JUMP_SPEED; S.player.grounded=false;
-  }
-  S.G.jumpHeld=!!keys[" "];
   if (S.player.grounded){
     if (floorY<S.player.pos.y-0.75){ S.player.grounded=false; S.player.vy=0; }
     else S.player.pos.y=floorY;
   }
   if (!S.player.grounded){
-    S.player.vy-=GRAVITY*dt;
+    S.player.vy-=gravity()*dt;
     S.player.pos.y+=S.player.vy*dt;
     floorY=groundHeightAt(S.player.pos.x,S.player.pos.z,S.player.pos.y);
     if (S.player.pos.y<=floorY){

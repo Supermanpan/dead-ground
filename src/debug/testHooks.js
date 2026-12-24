@@ -1,3 +1,4 @@
+import { MOVE } from "../game/movement";
 import { ffaSpawnAll } from "../modes/ffa.js";
 import { S } from "../core/state.js";
 import { $ } from "../core/utils";
@@ -57,6 +58,7 @@ window.__deadGround={gunSoundSel:gunSoundSel, GUN_PROFILES:GUN_PROFILES,
       fx:fxMix.gain.value, zombies:zombieMix.gain.value, ui:uiMix.gain.value,
       muted:S.muted};
   }};
+window.__deadGround.move=MOVE;
 window.__deadGround.state=function(){
   return {mode:S.gameMode, punch:S.G?S.G.punchPitch:0, slide:S.G?S.G.slideT:0, holdStill:!!S.holdStill, ffa:S.ffa?JSON.parse(JSON.stringify(S.ffa)):null, wave:S.G?S.G.wave:0,kills:S.G?S.G.kills:0,level:S.G?S.G.level:0,
     zombies:S.G?S.G.zombies.filter(function(z){return !z.dead;}).length:0,

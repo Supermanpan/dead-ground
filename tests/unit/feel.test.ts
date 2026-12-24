@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { aimSpread, recoilKick } from '../../src/combat/ballistics';
-import { airMove, groundMove, runSpeed, type Velocity } from '../../src/game/movement';
+import { MOVE, airMove, clipVelocity, groundMove, runSpeed, type Velocity } from '../../src/game/movement';
 
 const run = (vel: Velocity, wishX: number, seconds: number, max = runSpeed('rifle')) => {
   for (let t = 0; t < seconds; t += 1 / 128) groundMove(vel, wishX, 0, max, 1 / 128);
@@ -29,6 +29,33 @@ describe('movement', () => {
     const vel = { x: 5, z: 0 };
     airMove(vel, 0, 0, 5, 0.1);
     expect(vel.x).toBe(5);
+  });
+  it('gains speed by strafing with the turn, without forward', () => {
+    const top = runSpeed('katana');
+    const vel = { x: 0, z: -top };
+    for (let i = 0; i < 90; i++) {
+      // the wish direction stays at right angles to travel, as when A/D follows the mouse
+      const s = Math.hypot(vel.x, vel.z);
+      airMove(vel, -vel.z / s, vel.x / s, top, 1 / 128);
+    }
+    expect(Math.hypot(vel.x, vel.z)).toBeGreaterThan(top * 1.15);
+    expect(Math.abs(vel.x)).toBeGreaterThan(1); // and the path curved
+  });
+  it('gains nothing from holding forward in the air at speed', () => {
+    const vel = { x: 0, z: -5 };
+    airMove(vel, 0, -1, 5, 0.1);
+    expect(vel.z).toBe(-5);
+  });
+  it('can be retuned while running', () => {
+    const before = runSpeed('rifle');
+    MOVE.maxGroundSpeed = 500;
+    expect(runSpeed('rifle')).toBeCloseTo(before * 2);
+    MOVE.maxGroundSpeed = 250;
+  });
+  it('loses only the speed that points into a wall', () => {
+    const vel = { x: 3, z: -4 };
+    clipVelocity(vel, 0, 0.1);
+    expect(vel).toEqual({ x: 3, z: 0 });
   });
 });
 

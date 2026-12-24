@@ -58,7 +58,7 @@ export function newGame(){
     weather:"clear", weatherT:55, musicT:0, musicStep:0,
     blackout:false, objIndex:0, companionKills:0,
     coins:0, shopBought:{}, barricadeStock:0,
-    zoom:0, slideT:0, crouchHeld:false, sprintOut:0, hurtAt:-99, boltT:0, cycleT:0, cycleDur:0, screamT:0, screamPower:0, scopes:{}, nades:startNades(), nadeSel:"he"
+    zoom:0, jumpBufferT:0, slideT:0, crouchHeld:false, sprintOut:0, hurtAt:-99, boltT:0, cycleT:0, cycleDur:0, screamT:0, screamPower:0, scopes:{}, nades:startNades(), nadeSel:"he"
   };
   clearCoins();
   clearBarricades();
