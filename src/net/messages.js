@@ -1,3 +1,4 @@
+import { mapId } from "../modes/layouts";
 import { isPvp } from "../core/state.js";
 import { ffaGuestMessage, ffaHostMessage, ffaSpawn } from "../modes/ffa.js";
 import { assignTeams, dfHostMessage, isDefuse } from "../modes/defuse.js";
@@ -59,7 +60,7 @@ export function netHostHandleMessage(conn,msg){
     NET.conns[id]=conn;
     if (isDefuse()) assignTeams();
     conn._netId=id;
-    conn.send({t:"welcome",yourId:id,slot:slot,code:NET.code,mode:S.gameMode,
+    conn.send({t:"welcome",yourId:id,slot:slot,code:NET.code,mode:S.gameMode,map:S.mapId,
       started:NET.started,wave:S.G?S.G.wave:1,hostLevel:S.G?S.G.level:1,
       players:netRosterMsg().players});
     feedItem(name+" joined the squad","obj");
@@ -72,7 +73,7 @@ export function netHostHandleMessage(conn,msg){
     netEnsureAvatars();
     netUpdateSquadHUD();
     if (NET.started&&S.G&&!S.G.over){
-      conn.send({t:"start",wave:S.G.wave,hostLevel:S.G.level,lateJoin:true,mode:S.gameMode});
+      conn.send({t:"start",wave:S.G.wave,hostLevel:S.G.level,lateJoin:true,mode:S.gameMode,map:S.mapId});
       if (isPvp()) ffaSpawn(id);
       else netBroadcastInteractState();
     }
@@ -249,6 +250,7 @@ export function netGuestHandleMessage(msg){
         NET.myId=msg.yourId; NET.mySlot=msg.slot;
         NET.code=msg.code||NET.code;
         S.gameMode=["ffa","defuse"].indexOf(msg.mode)>=0?msg.mode:"zombies";
+        S.mapId=mapId(msg.map);
         NET.welcomed=true; NET.connecting=false;
         netGuestAttemptDone(NET.via);
         netCloseManual();
@@ -301,6 +303,7 @@ export function netGuestHandleMessage(msg){
       case "start": {
         NET.joinWave=msg.wave||1;
         S.gameMode=["ffa","defuse"].indexOf(msg.mode)>=0?msg.mode:"zombies";
+        S.mapId=mapId(msg.map);
         NET.lobby=true;
         startGame();
         if (msg.lateJoin&&msg.hostLevel>1){

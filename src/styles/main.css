@@ -549,11 +549,11 @@ body.defuse #respawn{background:none;justify-content:flex-start;padding-top:96px
 .sub.macnote{border:1px solid #6a5a3c;border-radius:8px;padding:8px 12px;background:rgba(20,18,15,.7)}
 
 /* ---------- difficulty ---------- */
-#diffrow{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:8px;margin:12px 0 0}
-#diffrow.hidden{display:none}
-#diffrow .difflab{font-size:12px;font-weight:900;letter-spacing:.2em;text-transform:uppercase;opacity:.75}
-#diffrow button{font:inherit;font-weight:800;color:#eef3e6;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.22);padding:7px 20px;cursor:pointer}
-#diffrow button[aria-pressed="true"]{background:#9be33d;border-color:#9be33d;color:#0b0f0b}
+#diffrow,#maprow{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:8px;margin:12px 0 0}
+#diffrow.hidden,#maprow.hidden{display:none}
+#diffrow .difflab,#maprow .difflab{font-size:12px;font-weight:900;letter-spacing:.2em;text-transform:uppercase;opacity:.75}
+#diffrow button,#maprow button{font:inherit;font-weight:800;color:#eef3e6;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.22);padding:7px 20px;cursor:pointer}
+#diffrow button[aria-pressed="true"],#maprow button[aria-pressed="true"]{background:#9be33d;border-color:#9be33d;color:#0b0f0b}
 #diffnote{width:100%;margin:2px 0 0;font-size:12.5px;opacity:.7}
 /* ---------- level-up confirm ---------- */
 .card.picked{outline:3px solid #9be33d;outline-offset:2px;transform:translateY(-4px)}

@@ -1,3 +1,4 @@
+import { mapId } from "../modes/layouts";
 import { difficulty } from "./difficulty";
 import { removeZombie } from "../entities/zombies.js";
 import { isPvp } from "../core/state.js";
@@ -129,6 +130,9 @@ WEAPONS = [
 ];
 S.G = null;
 S.gameMode="zombies"; S.menuMode="zombies"; S.ffa=null;
+S.menuMap="classic";
+try{ S.menuMap=mapId(localStorage.getItem("dg_map")); }catch(e){ /* private mode */ }
+S.mapId=S.menuMap;
 S.difficulty="normal";
 try{ S.difficulty=difficulty(localStorage.getItem("dg_difficulty")).id; }catch(e){ /* private mode */ }
 }

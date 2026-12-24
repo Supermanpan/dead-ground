@@ -20,7 +20,7 @@ import { applyDamage, ids, me, nameOf, position, showOver, standingsRows, stat }
 import { BOMB_SECONDS, BUY_ITEMS, BUY_SECONDS, DEFUSE_SECONDS, FREEZE_SECONDS, HALF_ROUNDS, KILL_MONEY,
   KIT_DEFUSE_SECONDS, LOSS_MONEY, OVER_SECONDS, PLANT_MONEY, PLANT_SECONDS, ROUND_SECONDS, START_MONEY,
   WIN_MONEY, canJoin, matchResult, pay, pickTeam, roundWinner } from "./defuseRules";
-import { SPAWNS, cellX, cellZ, siteAt } from "./infernoLayout";
+import { defuseLayout } from "./layouts";
 
 var sentUse=false, buyOpen=false, bombMesh=null, beepT=0, lastPhase="", lastRound=0;
 
@@ -84,10 +84,11 @@ function startRound(wipe){
     var fresh=wipe||s.dead||!s.spawned;
     if (fresh) d.kit[id]=false;
     if (d.money[id]===undefined) d.money[id]=START_MONEY;
-    var cell=SPAWNS[side][count[side]++%SPAWNS[side].length];
-    var x=cellX(cell[0]), z=cellZ(cell[1]);
+    var map=defuseLayout(S.mapId);
+    var cell=map.SPAWNS[side][count[side]++%map.SPAWNS[side].length];
+    var x=map.cellX(cell[0]), z=map.cellZ(cell[1]);
     s.hp=100; s.dead=false; s.shield=0; s.spawned=true;
-    var msg={t:"ffaSpawn",x:x,z:z,yaw:side==="t"?-Math.PI/2:Math.PI/2,fresh:fresh};
+    var msg={t:"ffaSpawn",x:x,z:z,yaw:map.YAW[side],fresh:fresh};
     if (id===me()) dfSpawn(msg);
     else {
       var pl=NET.players[id];
@@ -187,7 +188,7 @@ function hostTick(dt){
         var p=position(id); return p&&Math.hypot(p.x-b.x,p.z-b.z)<1.5; })[0];
       if (taker){ b.carrier=taker; }
     }
-    var c=b.carrier, p=c&&position(c), site=p&&siteAt(p.x,p.z);
+    var c=b.carrier, p=c&&position(c), site=p&&defuseLayout(S.mapId).siteAt(p.x,p.z);
     if (c&&site&&d.use[c]&&!stat(c).dead){
       if (d.who!==c){ d.who=c; d.prog=0; }
       d.need=PLANT_SECONDS; d.prog+=dt;
@@ -355,7 +356,7 @@ export function dfTick(dt){
   if (!canBuy()&&buyOpen) closeBuy();
 
   var can="";
-  if (!NET.dead&&d.phase==="live"&&b.carrier===id&&siteAt(p.x,p.z)&&S.player.grounded) can="plant";
+  if (!NET.dead&&d.phase==="live"&&b.carrier===id&&defuseLayout(S.mapId).siteAt(p.x,p.z)&&S.player.grounded) can="plant";
   if (!NET.dead&&d.phase==="planted"&&teamOf(id)==="ct"&&Math.hypot(p.x-b.x,p.z-b.z)<2.2) can="defuse";
   var want=!!(can&&keys["e"]);
   if (want!==sentUse){

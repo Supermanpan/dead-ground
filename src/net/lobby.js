@@ -1,3 +1,4 @@
+import { mapName } from "../modes/layouts";
 import { assignTeams } from "../modes/defuse.js";
 import { S } from "../core/state.js";
 import { $ } from "../core/utils";
@@ -239,7 +240,7 @@ export function netRenderLobby(){
     html+='<div class="lobbyplayer" style="opacity:.45">'+
       '<span class="dot" style="background:#555"></span>Waiting for a friend…'+
       "</div>";
-  $("lobbymode").textContent="Mode: "+(S.gameMode==="defuse"?"Bomb Defusal · Cinder Village":S.gameMode==="ffa"?"Free For All · Dustbowl":"Zombie Survival");
+  $("lobbymode").textContent="Mode: "+(S.gameMode==="zombies"?"Zombie Survival":(S.gameMode==="defuse"?"Bomb Defusal":"Free For All")+" · "+mapName(S.gameMode,S.mapId));
   $("lobbyplayers").innerHTML=html;
   $("lobbyplayersguest").innerHTML=html;
   var count=rows.length+"/"+netMaxPlayers();

@@ -77,3 +77,17 @@ test('effects and dead zombies do not pile up on the graphics card', async ({ pa
   // effects used to leak a texture each time
   expect((await counts()).textures).toBeLessThanOrEqual(before.textures + 4);
 });
+
+for (const [mode, side] of [['ffa', 'Free For All'], ['defuse', 'Bomb Defusal']] as const) {
+  test(`${side} can be played on Sandgate`, async ({ page }) => {
+    await page.goto('/');
+    await page.locator(`.mode[data-mode="${mode}"]`).click();
+    await page.locator('#maprow button[data-map="sandgate"]').click();
+    await page.locator('#startbtn').click();
+    await expect.poll(async () => (await hooks(page)).locked, slow).toBe(true);
+    await page.waitForTimeout(4000);
+    await page.reload();
+    await page.locator(`.mode[data-mode="${mode}"]`).click();
+    await expect(page.locator('#maprow button[data-map="sandgate"]')).toHaveAttribute('aria-pressed', 'true');
+  });
+}

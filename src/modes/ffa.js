@@ -14,15 +14,13 @@ import { exitLock } from "../input/input.js";
 import { showKillPop, updateHUD, updateWeaponUI } from "../ui/hud.js";
 import { feedItem } from "../game/meta.js";
 import { NET, netBroadcast, netSend, netSendTo } from "../net/common.js";
-import * as dust from "./dustLayout";
-import * as inferno from "./infernoLayout";
+import { ffaSpawns, layoutFor } from "./layouts";
 import { dfHud, dfLateJoin, dfOnKill, dfReset, dfSetup, dfSpawn, dfStartMatch, dfTick, dfGuestMessage, isDefuse, sameTeam, teamOf } from "./defuse.js";
 import { BLAST_RADIUS, MATCH_SECONDS, MAX_HP, REGEN_DELAY, REGEN_PER_SECOND, RESPAWN_SECONDS, SCORE_LIMIT,
   SPAWN_SHIELD, blastDamage, pickSpawn, pvpDamage, standings } from "./ffaRules";
 
 var pending={};          /* this trigger pull: target -> pellets landed */
 var sendT=0, hudT=0, respawnT=0, mapImage=null, mapFor=null;
-var SPAWNS=dust.SPAWNS;
 
 export var me=function(){ return NET.myId||"p0"; };
 var authority=function(){ return NET.mode!=="guest"; };
@@ -81,7 +79,7 @@ export function ffaSpawn(id){
   if (!active()||!authority()) return;
   if (isDefuse()){ dfLateJoin(id); return; }
   var enemies=ids().filter(function(o){ return o!==id&&!stat(o).dead; }).map(position).filter(Boolean);
-  var sp=pickSpawn(SPAWNS,enemies,Math.random());
+  var sp=pickSpawn(ffaSpawns(S.mapId),enemies,Math.random());
   var s=stat(id);
   s.hp=MAX_HP; s.dead=false; s.shield=SPAWN_SHIELD; s.respawnT=0;
   var msg={t:"ffaSpawn",x:sp.x,z:sp.z,yaw:Math.atan2(sp.x,sp.z)};
@@ -340,7 +338,7 @@ function drawHud(){
 }
 function drawMap(){
   var cv=$("minimap"); if (!cv) return;
-  var map=isDefuse()?inferno:dust, SIZE=map.SIZE, CELL=map.CELL;
+  var map=layoutFor(S.gameMode,S.mapId), SIZE=map.SIZE, CELL=map.CELL;
   var g=cv.getContext("2d"), W=cv.width, k=W/(SIZE*CELL);
   var at=function(v){ return clamp((v+SIZE*CELL/2)*k,0,W); };
   if (!mapImage||mapFor!==map){

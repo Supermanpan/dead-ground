@@ -169,7 +169,7 @@ window.__deadGround.net={
 $("startbtn").addEventListener("click",function(){
   if (NET.mode!=="solo") netLeaveSession(true);
   NET.mode="solo";
-  S.gameMode=S.menuMode;
+  S.gameMode=S.menuMode; S.mapId=S.menuMap;
   startGame();
 });
 $("restartbtn").addEventListener("click",netRestart);

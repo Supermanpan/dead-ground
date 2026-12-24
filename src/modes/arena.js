@@ -6,7 +6,8 @@ import { amb, hemi, moon, obstacles, renderer, scene } from "../render/renderer.
 import { PLATFORMS, RAMPS } from "../world/zones.js";
 import { ashPS } from "../render/particles.js";
 import { buildDust } from "./dustMap.js";
-import { buildInferno } from "./infernoMap.js";
+import { buildInferno, buildSandgate } from "./infernoMap.js";
+import { mapId } from "./layouts";
 
 var city=null, current=null;
 
@@ -14,6 +15,9 @@ var MAPS={
   ffa:{build:buildDust,sky:0x9cc3e6,fog:0xcdbb94,density:0.0035,ground:0x9a7c4c,sun:0xfff0cc},
   defuse:{build:buildInferno,sky:0xa9c6e2,fog:0xd8b891,density:0.0032,ground:0x8a6a52,sun:0xffdfae}
 };
+var SAND={build:buildSandgate,sky:0x8fbce8,fog:0xdcc9a0,density:0.003,ground:0xa8895a,sun:0xfff2d4};
+MAPS["ffa:sandgate"]=SAND;
+MAPS["defuse:sandgate"]=Object.assign({},SAND);
 
 function fill(list,items){ list.length=0; items.forEach(function(i){ list.push(i); }); }
 
@@ -30,7 +34,7 @@ function restoreCity(){
   city=null; current=null;
 }
 export function setArena(mode){
-  var map=MAPS[mode]||null;
+  var map=MAPS[mapId(S.mapId)==="sandgate"?mode+":sandgate":mode]||null;
   if (map===current) return;
   if (current) restoreCity();
   if (!map) return;
@@ -46,6 +50,7 @@ export function setArena(mode){
   S.cityObjects.forEach(function(o){ o.visible=false; });
   ashPS.points.visible=false;
   built.group.visible=true;
+  if (built.marks) built.marks.visible=mode==="defuse";
   scene.background=new THREE.Color(map.sky);
   scene.fog.color.setHex(map.fog); scene.fog.density=map.density;
   renderer.toneMappingExposure=1.0;

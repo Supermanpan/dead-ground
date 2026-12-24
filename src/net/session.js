@@ -21,7 +21,7 @@ export function netHostGame(opts){
   if (!netRequireName()) return false;
   netLeaveSession(true);
   netReadName();
-  S.gameMode=S.menuMode;
+  S.gameMode=S.menuMode; S.mapId=S.menuMap;
   NET.mode="host"; NET.myId="p0"; NET.mySlot=0;
   NET.code=netRoomCode();
   NET.codeRestarts=0;
@@ -926,7 +926,7 @@ export function netStartCoop(){
 }
 export function netBroadcastStart(){
   NET.started=true;
-  netBroadcast({t:"start",wave:S.G?S.G.wave:1,hostLevel:S.G?S.G.level:1,mode:S.gameMode});
+  netBroadcast({t:"start",wave:S.G?S.G.wave:1,hostLevel:S.G?S.G.level:1,mode:S.gameMode,map:S.mapId});
   netBroadcastRoster();
   netRenderLobby();
 }

@@ -1,4 +1,5 @@
 import { difficulty } from "../game/difficulty";
+import { mapId, mapName } from "../modes/layouts";
 import { chooseTeam } from "../modes/defuse.js";
 import { OUTLINE_COLORS, outlineSetting, setOutline } from "../render/outline.js";
 import { S } from "../core/state.js";
@@ -23,10 +24,18 @@ function showDifficulty(){
   });
   $("diffnote").textContent=difficulty(S.difficulty).note+" In co-op the host's choice applies.";
 }
+function showMaps(){
+  document.querySelectorAll("#maprow button").forEach(function(b){
+    b.textContent=mapName(S.menuMode,b.dataset.map);
+    b.setAttribute("aria-pressed",String(b.dataset.map===S.menuMap));
+  });
+}
 export function chooseMode(mode){
   $("diffrow").classList.toggle("hidden",mode!=="zombies");
   S.menuMode=mode;
-  if (NET.mode==="solo") S.gameMode=mode;
+  if (NET.mode==="solo"){ S.gameMode=mode; S.mapId=S.menuMap; }
+  $("maprow").classList.toggle("hidden",mode==="zombies");
+  showMaps();
   document.querySelectorAll(".mode").forEach(function(b){
     b.setAttribute("aria-pressed",String(b.dataset.mode===mode));
   });
@@ -45,6 +54,14 @@ export function initUiMenu() {
     });
   });
   showDifficulty();
+  document.querySelectorAll("#maprow button").forEach(function(b){
+    b.addEventListener("click",function(){
+      if (NET.mode!=="solo") return;
+      S.menuMap=S.mapId=mapId(b.dataset.map);
+      try{ localStorage.setItem("dg_map",S.menuMap); }catch(e){ /* private mode */ }
+      showMaps();
+    });
+  });
 /* tabs, mode cards, FOV sliders + menu button wiring */
 (function(){
   document.querySelectorAll(".tabs button").forEach(function(b){

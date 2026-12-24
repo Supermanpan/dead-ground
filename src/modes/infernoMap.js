@@ -3,9 +3,23 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { canvasTex, glowSprite } from "../render/textures.js";
 import { scene } from "../render/renderer.js";
-import { CELL, PROPS, PROP_SIZE, SITES, SIZE, cellX, cellZ, isOpen, wallRects } from "./infernoLayout";
+import * as inferno from "./infernoLayout";
+import * as sandgate from "./sandgateLayout";
 
-var built=null;
+/* The town builder is shared; each map brings its floor plan and its dressing. */
+var VILLAGE={
+  plaster:["#d9a868","#c9805a","#dcc59a","#b98d6a","#cfae7c"], roof:0x9c4a32, roofTop:0xab5338,
+  cobble:10, trim:0xc7a57c,
+  arches:[[22,14,3,true],[9,16,3,true],[13,10,4,true],[8,20.5,4,false],[24,4.9,3,false],[24,29,3,false],[31,16,3,true]],
+  lines:[[9,14,3],[15,20,3],[18,30,3],[31,18,3]], tower:[24,1]
+};
+var DESERT={
+  plaster:["#e0c48e","#cfa86f","#e9dcbd","#c99f72","#d8bd8a"], roof:0xb59469, roofTop:0xc7a878,
+  cobble:30, trim:0xd8bc8c,
+  arches:[[4,14,1,true],[18.5,12,2,true],[18,30,1,true],[13,16,2,false],[34,15,3,true],[12,8,5,false],[29.5,21,5,false]],
+  lines:[[7,17,3],[34,17,3],[24,28,3]], tower:[14,2]
+};
+var built={};
 
 function speckle(g,w,h,base,dots,n){
   g.fillStyle=base; g.fillRect(0,0,w,h);
@@ -40,18 +54,24 @@ function mergeStatic(group){
   });
 }
 
-export function buildInferno(){
-  if (built) return built;
+export function buildInferno(){ return buildTown("village",inferno,VILLAGE); }
+export function buildSandgate(){ return buildTown("sandgate",sandgate,DESERT); }
+
+function buildTown(key,L,theme){
+  if (built[key]) return built[key];
+  var CELL=L.CELL, PROPS=L.PROPS, PROP_SIZE=L.PROP_SIZE, SITES=L.SITES, SIZE=L.SIZE,
+    cellX=L.cellX, cellZ=L.cellZ, isOpen=L.isOpen, wallRects=L.wallRects;
+  var marks=new THREE.Group();   /* bomb site paint, hidden outside defusal */
   var group=new THREE.Group(), obstacles=[], platforms=[];
   var cobble=new THREE.MeshStandardMaterial({roughness:0.95,map:canvasTex(512,512,function(g,w,h){
     g.fillStyle="#6f665c"; g.fillRect(0,0,w,h);
     for (var y=0;y<h;y+=32) for (var x=(y/32%2)*20;x<w;x+=40){
-      var l=38+Math.random()*16;
+      var l=38+Math.random()*16+(theme.cobble-10);
       g.fillStyle="hsl(30,10%,"+l+"%)"; g.fillRect(x+2,y+2,36,28);
     }
   },26,26)});
   /* plaster in several village colours */
-  var plaster=["#d9a868","#c9805a","#dcc59a","#b98d6a","#cfae7c"].map(function(base){
+  var plaster=theme.plaster.map(function(base){
     return new THREE.MeshStandardMaterial({roughness:0.95,map:canvasTex(256,256,function(g,w,h){
       speckle(g,w,h,base,["rgba(90,60,35,.16)","rgba(255,235,200,.18)"],2600);
       g.fillStyle="rgba(120,85,60,.55)"; g.fillRect(0,h-22,w,22);
@@ -82,8 +102,8 @@ export function buildInferno(){
     var h=5.2+((i*7)%5)*0.55;
     add(boxGeo(w,h,d),plaster[i%plaster.length],x,h/2,z);
     collide(x,z,w,d,h);
-    box(w+0.45,0.22,d+0.45,0x9c4a32,x,h+0.11,z);
-    if (w>2.5&&d>2.5) box(w*0.62,0.55,d*0.62,0xab5338,x,h+0.45,z);
+    box(w+0.45,0.22,d+0.45,theme.roof,x,h+0.11,z);
+    if (w>2.5&&d>2.5) box(w*0.62,0.55,d*0.62,theme.roofTop,x,h+0.45,z);
     if (i%4===0) box(0.6,1.2,0.6,0x8a5a44,x+w*0.2,h+0.8,z-d*0.2);
   });
 
@@ -161,13 +181,13 @@ export function buildInferno(){
   });
 
   /* arches over the chokepoints: [col,row,cells wide,runs east-west] */
-  [[22,14,3,true],[9,16,3,true],[13,10,4,true],[8,20.5,4,false],[24,4.9,3,false],[24,29,3,false],[31,16,3,true]].forEach(function(a){
+  theme.arches.forEach(function(a){
     var x=cellX(a[0]), z=cellZ(a[1]), w=a[3]?a[2]*CELL:1.2, d=a[3]?1.2:a[2]*CELL;
-    box(w,1.1,d,0xc7a57c,x,3.9,z); box(w+0.2,0.2,d+0.2,0x9c4a32,x,4.55,z);
+    box(w,1.1,d,theme.trim,x,3.9,z); box(w+0.2,0.2,d+0.2,theme.roof,x,4.55,z);
   });
 
   /* washing lines over the lanes */
-  [[9,14,3],[15,20,3],[18,30,3],[31,18,3]].forEach(function(l,k){
+  theme.lines.forEach(function(l,k){
     var x=cellX(l[0]), z=cellZ(l[1]), along=k===1||k===2;
     box(along?0.03:l[2]*CELL,0.03,along?l[2]*CELL:0.03,0x222222,x,4.7,z);
     [-2,0,2].forEach(function(o,i){
@@ -176,7 +196,7 @@ export function buildInferno(){
   });
 
   /* bell tower behind the church lane */
-  var tx=cellX(24), tz=cellZ(1);
+  var tx=cellX(theme.tower[0]), tz=cellZ(theme.tower[1]);
   box(4,13,4,0xd2b283,tx,6.5,tz); box(4.6,0.4,4.6,0x9c4a32,tx,13.2,tz);
   box(2.6,2,4.1,0x2a2420,tx,10.8,tz); box(4.1,2,2.6,0x2a2420,tx,10.8,tz);
   cyl(0.5,0.8,0.9,0xb08a3a,tx,10.6,tz);
@@ -187,19 +207,20 @@ export function buildInferno(){
     var s=SITES[name], x0=cellX(s[0])-CELL/2, x1=cellX(s[2])+CELL/2, z0=cellZ(s[1])-CELL/2, z1=cellZ(s[3])+CELL/2;
     var cx=(x0+x1)/2, cz=(z0+z1)/2;
     [[cx,z0,x1-x0,0.18],[cx,z1,x1-x0,0.18],[x0,cz,0.18,z1-z0],[x1,cz,0.18,z1-z0]].forEach(function(e){
-      box(e[2],0.03,e[3],0xd8462c,e[0],0.02,e[1],null,0.6);
+      box(e[2],0.03,e[3],0xd8462c,e[0],0.02,e[1],marks,0.6);
     });
     var tex=canvasTex(128,128,function(g){
       g.clearRect(0,0,128,128); g.fillStyle="#e2492c"; g.font="900 104px Arial, sans-serif";
       g.textAlign="center"; g.textBaseline="middle"; g.fillText(name,64,70);
     });
     var letter=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true}));
-    letter.position.set(cx,5,cz); letter.scale.setScalar(2.6); group.add(letter);
-    var glow=glowSprite("rgba(255,110,60,.8)",2,0.35); glow.position.set(cx,0.4,cz); group.add(glow);
+    letter.position.set(cx,5,cz); letter.scale.setScalar(2.6); marks.add(letter);
+    var glow=glowSprite("rgba(255,110,60,.8)",2,0.35); glow.position.set(cx,0.4,cz); marks.add(glow);
   });
 
   mergeStatic(group);
+  mergeStatic(marks); group.add(marks);
   group.visible=false; scene.add(group);
-  built={group:group,obstacles:obstacles,platforms:platforms,ramps:[]};
-  return built;
+  built[key]={group:group,marks:marks,obstacles:obstacles,platforms:platforms,ramps:[]};
+  return built[key];
 }
