@@ -300,6 +300,12 @@ export function netGuestHandleMessage(msg){
         netUpdateSquadHUD();
         break;
       }
+      case "lobbyMode": {
+        S.gameMode=["ffa","defuse"].indexOf(msg.mode)>=0?msg.mode:"zombies";
+        S.mapId=mapId(msg.map);
+        netRenderLobby();
+        break;
+      }
       case "start": {
         NET.joinWave=msg.wave||1;
         S.gameMode=["ffa","defuse"].indexOf(msg.mode)>=0?msg.mode:"zombies";

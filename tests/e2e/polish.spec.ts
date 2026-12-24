@@ -99,3 +99,25 @@ test('free for all can be played on Duneside', async ({ page }) => {
   await page.locator('#startbtn').click();
   await expect.poll(async () => (await hooks(page)).locked, slow).toBe(true);
 });
+
+test('a host can change mode and map in the lobby, and the guest follows', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('#coopname').fill('Host');
+  await page.evaluate(() => {
+    const net = (window as any).__deadGround.net;
+    net.blockTransports({ peerjs: true, mqtt: true });
+    net.host();
+    (window as any).guest = net.mockGuest('Tester');
+  });
+  await page.locator('.mode[data-mode="defuse"]').click();
+  await page.locator('#maprow button[data-map="duneside"]').click();
+  await expect(page.locator('#lobbymode')).toContainText('Bomb Defusal · Duneside');
+  const told = await page.evaluate(() =>
+    (window as any).guest.sent.filter((m: { t: string }) => m.t === 'lobbyMode').pop());
+  expect(told).toEqual({ t: 'lobbyMode', mode: 'defuse', map: 'duneside' });
+  const started = await page.evaluate(() => {
+    (window as any).__deadGround.net.startCoop();
+    return (window as any).guest.sent.filter((m: { t: string }) => m.t === 'start').pop();
+  });
+  expect([started.mode, started.map]).toEqual(['defuse', 'duneside']);
+});

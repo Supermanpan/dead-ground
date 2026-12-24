@@ -240,7 +240,8 @@ export function netRenderLobby(){
     html+='<div class="lobbyplayer" style="opacity:.45">'+
       '<span class="dot" style="background:#555"></span>Waiting for a friend…'+
       "</div>";
-  $("lobbymode").textContent="Mode: "+(S.gameMode==="zombies"?"Zombie Survival":(S.gameMode==="defuse"?"Bomb Defusal":"Free For All")+" · "+mapName(S.gameMode,S.mapId));
+  $("lobbymode").textContent="Mode: "+(S.gameMode==="zombies"?"Zombie Survival":(S.gameMode==="defuse"?"Bomb Defusal":"Free For All")+" · "+mapName(S.gameMode,S.mapId))+
+    (isHost&&!NET.started?" — you can still change it at the top":"");
   $("lobbyplayers").innerHTML=html;
   $("lobbyplayersguest").innerHTML=html;
   var count=rows.length+"/"+netMaxPlayers();

@@ -7,7 +7,8 @@ import { $ } from "../core/utils";
 import { buildMetaUI, meta, saveMeta } from "../game/meta.js";
 import { exitToMenu, startGame } from "../game/flow.js";
 import { netStartCoop } from "../net/session.js";
-import { NET } from "../net/common.js";
+import { NET, netBroadcast, netBroadcastRoster } from "../net/common.js";
+import { netRenderLobby, netStatus } from "../net/lobby.js";
 
 export function showTab(name){
   document.querySelectorAll(".tabs button").forEach(function(b){
@@ -16,6 +17,14 @@ export function showTab(name){
   document.querySelectorAll(".tabpage").forEach(function(p){
     p.classList.toggle("hidden",p.id!=="tab-"+name);
   });
+}
+/* The host keeps the pick until the match starts; guests follow along. */
+function canPick(){ return NET.mode==="solo"||(NET.mode==="host"&&!NET.started); }
+function tellLobby(){
+  if (NET.mode!=="host") return;
+  netBroadcast({t:"lobbyMode",mode:S.gameMode,map:S.mapId});
+  netRenderLobby();        /* sorts defusal teams before the roster goes out */
+  netBroadcastRoster();
 }
 /* Which game Solo and Host will start. Joining takes the host's choice. */
 function showDifficulty(){
@@ -33,7 +42,7 @@ function showMaps(){
 export function chooseMode(mode){
   $("diffrow").classList.toggle("hidden",mode!=="zombies");
   S.menuMode=mode;
-  if (NET.mode==="solo"){ S.gameMode=mode; S.mapId=S.menuMap; }
+  if (canPick()){ S.gameMode=mode; S.mapId=S.menuMap; }
   $("maprow").classList.toggle("hidden",mode==="zombies");
   showMaps();
   document.querySelectorAll(".mode").forEach(function(b){
@@ -56,10 +65,11 @@ export function initUiMenu() {
   showDifficulty();
   document.querySelectorAll("#maprow button").forEach(function(b){
     b.addEventListener("click",function(){
-      if (NET.mode!=="solo") return;
+      if (!canPick()) return;
       S.menuMap=S.mapId=mapId(b.dataset.map);
       try{ localStorage.setItem("dg_map",S.menuMap); }catch(e){ /* private mode */ }
       showMaps();
+      tellLobby();
     });
   });
 /* tabs, mode cards, FOV sliders + menu button wiring */
@@ -69,9 +79,14 @@ export function initUiMenu() {
   });
   document.querySelectorAll(".mode").forEach(function(b){
     b.addEventListener("click",function(){
-      /* the mode is fixed while a lobby is open */
-      if (NET.mode!=="solo") return;
-      chooseMode(b.dataset.mode);
+      if (!canPick()) return;
+      var mode=b.dataset.mode, max=mode==="defuse"?10:mode==="ffa"?8:4;
+      if (NET.mode==="host"&&Object.keys(NET.players).length>max){
+        netStatus('<span class="err">That mode only fits '+max+" players, and there are more in your lobby.</span>");
+        return;
+      }
+      chooseMode(mode);
+      tellLobby();
     });
   });
   var sliders=[["fovslider","fovval"],["fovmenu","fovmenuval"]];
