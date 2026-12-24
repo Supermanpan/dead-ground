@@ -381,3 +381,76 @@ test('defusal: a bought pistol takes slot 2, and the Zeus shares slot 3', async 
   await press('3', 'knife');
   await press('3', 'zeus');
 });
+
+test('free for all buy menu: everything is free, any time, and kept after dying', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto('/');
+  await page.locator('.mode[data-mode="ffa"]').click();
+  await page.locator('#coopname').fill('Host');
+  await page.evaluate(() => {
+    const w = window as any;
+    const net = w.__deadGround.net;
+    net.blockTransports({ peerjs: true, mqtt: true });
+    net.host();
+    w.guest = net.mockGuest('Ann');
+    net.startCoop();
+  });
+  const s = () => hooks(page);
+  await expect.poll(async () => (await s()).weapon, slow).toBe('rifle');
+  await page.keyboard.press('b');
+  await expect(page.locator('#buylist .buycol')).toHaveCount(6);
+  await expect(page.locator('#buylist .buycard')).toHaveCount(34);
+  expect(await page.locator('#buylist .buycard em').allTextContents()).not.toContainEqual(expect.stringContaining('$'));
+  await expect(page.locator('#buyauto')).toBeHidden();
+  for (const id of ['deagle', 'zeus', 'negev', 'helmet', 'smoke']) await page.locator(`#buylist [data-id="${id}"]`).click();
+  await expect.poll(async () => (await s()).weapon, slow).toBe('negev');
+  expect((await s()).nades).toMatchObject({ he: 1, flash: 1, smoke: 1 });
+  const id = await page.evaluate(() => (window as any).__deadGround.net.state().myId);
+  await expect.poll(async () => (await s()).ffa.stats[id].armor, slow).toEqual({ points: 100, helmet: true });
+  await page.keyboard.press('b');
+  await expect(page.locator('#buymenu')).toBeHidden();
+  await expect(page.locator('#slots')).toContainText('Desert Eagle');
+
+  // die, change the main gun while waiting, and come back with all of it
+  await expect.poll(async () => { await page.evaluate((i) => (window as any).__deadGround.test.claim(i, 'sniper', 1), id); return (await s()).ffa.stats[id].deaths; }, slow).toBe(1);
+  await page.keyboard.press('b');
+  await page.locator('#buylist [data-id="m4a4"]').click();
+  await expect.poll(async () => (await s()).ffa.stats[id].dead, slow).toBe(false);
+  await expect.poll(async () => (await s()).ffa.stats[id].armor.points, slow).toBe(100);
+  const guns = (await s()).ffa.kit.guns;
+  expect(guns.zeus).toBe(true);
+  expect((await s()).nades.smoke).toBe(1);
+  await expect(page.locator('#slots')).toContainText('M4A4');
+
+  // a guest's armour is kept by the host, and nonsense is ignored
+  const guestId = Object.keys((await s()).ffa.stats).find((x) => x !== id)!;
+  await page.evaluate(() => (window as any).guest.send({ t: 'ffaWear', wear: 'vest' }));
+  await expect.poll(async () => (await s()).ffa.stats[guestId].armor.points, slow).toBe(100);
+  expect(errors).toEqual([]);
+});
+
+test('zombie buy menu sells every gun for coins, and the keys follow the order bought', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await deploy(page);
+  await page.evaluate(() => (window as any).__deadGround.test.addCoins(20000));
+  await page.keyboard.press('b');
+  await expect(page.locator('#buylist .buycol')).toHaveCount(7);
+  const ids = await page.locator('#buylist .buycard').evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.id));
+  for (const id of ['famas', 'zeus', 'katana', 'launcher', 'barricade', 'turret', 'molotov']) expect(ids).toContain(id);
+  for (const id of ['famas', 'zeus', 'barricade', 'armor', 'molotov']) await page.locator(`#buylist [data-id="${id}"]`).click();
+  const s = await hooks(page);
+  expect(s.barricadeStock).toBe(1);
+  expect(s.nades.molotov).toBe(1);
+  expect(s.reserve[25]).toBeGreaterThan(0);
+  await page.keyboard.press('b');
+  await expect.poll(async () => (await hooks(page)).paused, slow).toBe(false);
+  await expect(page.locator('#slots')).toContainText('FAMAS');
+  const press = async (key: string, want: string) =>
+    expect.poll(async () => { const t = await hooks(page); if (t.weapon !== want && t.switchT <= 0) await page.keyboard.press(key); return t.weapon; }, slow).toBe(want);
+  await press('1', 'pistol');
+  await press('2', 'famas');
+  await press('3', 'zeus');
+  expect(errors).toEqual([]);
+});

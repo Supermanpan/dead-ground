@@ -1,5 +1,5 @@
 /**
- * The guns that only Bomb Defusal sells. One row holds everything about a gun, and the
+ * The guns added for the buy menu. One row holds everything about a gun, and the
  * other tables (recoil, speed, damage, sound, reload pose) read it from here.
  */
 export interface MatchGun {
@@ -72,12 +72,14 @@ export const ZEUS = gunIndex('zeus');
 /** Is this weapon index a sidearm? The USP-S is number 2. */
 export const isPistol = (i: number): boolean => i === 2 || MATCH_GUNS[i - FIRST_MATCH_GUN]?.kind === 'pistol';
 
+/** Spare magazines a gun comes with in Zombie Survival. Matches never run out. */
+const SPARE = { pistol: 6, smg: 4, shotgun: 6, sniper: 4, lmg: 2, rifle: 4 };
 /** The same guns in the shape the main weapon list uses. */
 export const matchWeapons = () =>
   MATCH_GUNS.map((g) => ({
     id: g.id, name: g.name, slot: g.kind === 'pistol' ? 'Pistol' : g.kind === 'zeus' ? 'Zeus' : 'Main', like: g.like,
-    dmg: g.dmg, rate: g.rpm / 60, auto: g.auto, pellets: g.pellets ?? 1, mag: g.mag, reserve: Infinity, reload: g.reload,
-    shellReload: g.shellReload, pump: g.pump, bolt: g.bolt, dual: g.dual, recharge: g.recharge, rangeMod: 0.95,
+    dmg: g.dmg, rate: g.rpm / 60, auto: g.auto, pellets: g.pellets ?? 1, mag: g.mag, reserve: g.recharge ? Infinity : g.mag * SPARE[g.like], reload: g.reload,
+    shellReload: g.shellReload, pump: g.pump, bolt: g.bolt, dual: g.dual, recharge: g.recharge, reach: g.kind === 'zeus' ? g.hurt.to : undefined, rangeMod: 0.95,
     spread: g.feel[1], moveSpread: 0.05, airSpread: 0.1, kick: Math.min(0.05, g.feel[2]), falloff: g.hurt.to, sfx: g.id,
     scope: g.scope !== undefined, adsFov: g.scope ?? 74, match: true,
   }));

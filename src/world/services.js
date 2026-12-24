@@ -77,11 +77,11 @@ function gunShop(){
   [-2.4,-1.6,1.7,2.5].forEach(function(dx){ prop(box(0.55,0.3,0.4),0x46602f,cx+dx,1.3,15.2); });
   solid(1.2,0.8,1.2,0x46602f,cx-4.8,17.6);
   prop(box(1.0,0.5,1.0),0x46602f,cx-4.8,1.05,17.6);
-  makeSign("GUN DEALER",cx,4.05,19.5,Math.PI,"#ffd75e",9,"BUY WEAPONS HERE","$");
+  makeSign("GUN DEALER",cx,4.05,19.5,Math.PI,"#ffd75e",9,"UPGRADES AND ATTACHMENTS","$");
   var lamp=new THREE.PointLight(0xffe2b0,14,14,1.8); lamp.position.set(cx,3.9,13.8); scene.add(lamp);
   beacon(cx,8.2,8,"rgba(255,215,94,.95)");
   addInteract({kind:"dealer",local:true,x:cx,z:13.9,y:0,r:3.4,markerColor:"rgba(255,215,94,.95)",
-    label:function(){ return "<b>[E]</b> Gun dealer — buy weapons"; },
+    label:function(){ return "<b>[E]</b> Gun dealer — upgrades and attachments"; },
     action:function(){ openShop(true); }});
   LANDMARKS.push({x:cx,z:14,letter:"$",color:"#ffd75e"});
 }

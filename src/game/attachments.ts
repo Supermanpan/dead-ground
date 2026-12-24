@@ -1,3 +1,5 @@
+import { matchGun } from './arsenal';
+
 /** Gun attachments sold by the dealer. Which ones a gun has is stored as a bit mask. */
 export interface Attachment {
   id: string;
@@ -17,7 +19,9 @@ export const ATTACHMENTS: Attachment[] = [
   { id: 'barrel', name: 'Long barrel', desc: 'Power: 12% more damage, 40% more range.', price: 280, not: ['launcher'] },
 ];
 
-export const fits = (weaponId: string, a: Attachment): boolean => !['katana', 'knife', 'nade'].includes(weaponId) && !a.not?.includes(weaponId);
+export const fits = (weaponId: string, a: Attachment): boolean =>
+  weaponId !== 'zeus' && !(a.id === 'grip' && matchGun(weaponId)?.kind === 'pistol') &&
+  !['katana', 'knife', 'nade'].includes(weaponId) && !a.not?.includes(weaponId);
 
 const bit = (id: string): number => 1 << ATTACHMENTS.findIndex((a) => a.id === id);
 export const has = (mask: number, id: string): boolean => (mask & bit(id)) !== 0;

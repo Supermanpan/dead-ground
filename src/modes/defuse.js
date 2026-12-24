@@ -15,16 +15,16 @@ import { showKillPop, updateHUD, updateWeaponUI } from "../ui/hud.js";
 import { NET, netBroadcast, netBroadcastRoster, netSend, netSendStats, netSendTo } from "../net/common.js";
 import { netRenderLobby } from "../net/lobby.js";
 import { applyDamage, ids, me, nameOf, position, showOver, standingsRows, stat } from "./ffa.js";
-import { BOMB_SECONDS, BUY_ITEMS, BUY_SECONDS, DEFUSE_SECONDS, armorOwned, armorPrice, noArmor, throughArmor, FREEZE_SECONDS, HALF_ROUNDS, KILL_MONEY,
+import { BOMB_SECONDS, BUY_CATEGORIES, BUY_ITEMS, BUY_SECONDS, autoBuy, DEFUSE_SECONDS, armorOwned, armorPrice, noArmor, throughArmor, FREEZE_SECONDS, HALF_ROUNDS, KILL_MONEY,
   KIT_DEFUSE_SECONDS, LOSS_MONEY, OVER_SECONDS, PLANT_MONEY, PLANT_SECONDS, ROUND_SECONDS, START_MONEY,
   WIN_MONEY, canJoin, matchResult, pay, pickTeam, roundWinner } from "./defuseRules";
 import { defuseLayout, spawnHeight } from "./layouts";
-import { PISTOL, KNIFE, NADE, bestGun, gunToReplace, hasRoom, nextSlot, noGuns, owns, slotWeapon, takeGun } from "./loadout";
-import { NADE_KINDS, NADE_NAMES, canCarry, nadeCount, startNades } from "../combat/nades";
-import { clearNades, cycleNade } from "../combat/grenades.js";
-import { switchWeapon } from "../combat/weapons.js";
+import { PISTOL, KNIFE, NADE, bestGun, gunToReplace, hasRoom, noGuns, owns, takeGun } from "./loadout";
+import { canCarry, nadeCount, startNades } from "../combat/nades";
+import { clearNades } from "../combat/grenades.js";
 import { ZEUS } from "../game/arsenal";
-import { buyClock, buyMenuKey, buyMenuOpen, buyMenuRound, closeBuyMenu, initBuyMenu, noteBought, openBuyMenu, renderBuyMenu, wireBuyMenu } from "./buyMenu.js";
+import { buyClock, buyMenuRound, closeBuyMenu, noteBought, registerShop, renderBuyMenu } from "./buyMenu.js";
+import { chargeZeus } from "./ffaBuy.js";
 import { drawDrops } from "./drops.js";
 import { groundHeightAt } from "../world/zones.js";
 
@@ -346,48 +346,35 @@ function buySeconds(){
   return d.phase==="freeze"?d.t+BUY_SECONDS:d.phase==="live"?BUY_SECONDS-(ROUND_SECONDS-d.t):0;
 }
 /* opts.gift buys a gun for a team-mate; opts.quiet leaves out the reasons for a no. */
-function buy(itemId,opts){
-  var item=itemById(itemId), d=df(), say=opts.quiet?function(){}:showKillPop;
+function buy(item,opts){
+  var d=df(), say=opts.quiet?function(){}:showKillPop;
   if (!item||!canBuy()) return;
   if (!(opts.gift&&item.gun!==undefined)&&hasItem(me(),item)) return;
   if (item.nade&&!canCarry(S.G.nades,item.nade)){ say("You cannot carry another"); return; }
   if ((d.money[me()]||0)<priceFor(me(),item)){ say("Not enough money"); return; }
   if (authority()) sell(me(),item.id,!!opts.gift); else netSend({t:"dfBuy",item:item.id,gift:!!opts.gift});
 }
+var myMoney=function(){ return df().money[me()]||0; };
 export function initDefuse(){
-  initBuyMenu({seconds:buySeconds,buy:buy,side:function(){ return teamOf(me()); },
-    money:function(){ return df().money[me()]||0; },
-    owned:function(id){ return hasItem(me(),itemById(id)); },
-    price:function(item){ return priceFor(me(),item); }});
-  wireBuyMenu();
-}
-/* Returns true when the key was for the buy menu or a weapon slot. */
-export function dfKey(k){
-  if (k==="b"){
-    if (buyMenuOpen()) closeBuyMenu(true);
-    else if (canBuy()) openBuyMenu();
-    else showKillPop("Buy time is over");
-    return true;
-  }
-  if (buyMenuKey(k)) return true;
-  if (k<"0"||k>"9"||k.length>1) return false;
-  if (NET.dead) return true;
-  var nades=nadeCount(S.G.nades), to=slotWeapon(gunsOf(me()),k,nades,S.G.weapon);
-  if (k==="4"&&S.G.weapon===NADE&&nades){ cycleNade(); updateWeaponUI(); }     /* again: the next kind */
-  else if (to!==null){
-    if (to===NADE&&!S.G.nades[S.G.nadeSel]) cycleNade();
-    switchWeapon(to);
-  } else if (k==="4") showKillPop("No grenades");
-  return true;
-}
-export function dfWheel(dir){ return nextSlot(gunsOf(me()),S.G.weapon,dir,nadeCount(S.G.nades)); }
-/* After a throw: keep the next grenade ready, or go back to a gun when the last one is gone. */
-export function afterThrow(){
-  var G=S.G;
-  if (G.weapon!==NADE) return;
-  if (nadeCount(G.nades)) return;
-  G.weapon=G.unlocked[G.prevWeapon]&&G.prevWeapon!==NADE?G.prevWeapon:bestGun(gunsOf(me()));
-  G.unlocked[NADE]=false; updateWeaponUI();
+  registerShop("defuse",{extras:true,buy:buy,
+    categories:function(){ return BUY_CATEGORIES; },
+    items:function(){ return BUY_ITEMS.filter(function(i){ return !i.ctOnly||teamOf(me())==="ct"; }); },
+    card:function(item){
+      var owned=hasItem(me(),item), price=priceFor(me(),item);
+      return {label:owned?"Owned":"$"+price,owned:owned,off:owned||myMoney()<price};
+    },
+    auto:function(){
+      autoBuy(myMoney(),teamOf(me()),function(id){ return hasItem(me(),itemById(id)); })
+        .forEach(function(id){ buy(itemById(id),{quiet:true}); });
+    },
+    money:function(){ return "$"+myMoney(); },
+    clock:function(){
+      var t=Math.max(0,Math.ceil(buySeconds()));
+      return ["Buy time left",Math.floor(t/60)+":"+("0"+t%60).slice(-2)];
+    },
+    hint:"Hold Ctrl (⌘ on Mac) and click a gun to buy it for a team-mate",
+    color:function(){ return teamOf(me())==="ct"?"#2f6fe0":"#e08a2a"; },
+    blocked:function(){ return canBuy()?false:"Buy time is over"; }});
 }
 /* The host's list of who carries what is the truth; bring our own gun rack in line with it. */
 function syncGuns(){
@@ -410,16 +397,6 @@ function syncGuns(){
   });
   if (changed){ updateWeaponUI(); netSendStats(); renderBuyMenu(); }
 }
-/* The weapon list on the right of the screen: [key, text, in hand]. */
-export function dfSlots(){
-  var G=S.G, g=gunsOf(me()), name=function(i){ return i===null?"—":WEAPONS[i].name; };
-  var nades=NADE_KINDS.filter(function(k){ return G.nades[k]>0; }).map(function(k){
-    var t=NADE_NAMES[k]+(G.nades[k]>1?" ×"+G.nades[k]:"");
-    return k===G.nadeSel?"<u>"+t+"</u>":t; }).join(" ");
-  return [[1,name(g.primary),g.primary!==null&&G.weapon===g.primary],[2,name(g.pistol),G.weapon===g.pistol],
-    [3,g.zeus?(G.weapon===ZEUS?"Knife <u>Zeus</u>":"Knife Zeus"):"Knife",G.weapon===KNIFE||G.weapon===ZEUS],[4,nades||"—",G.weapon===NADE],[5,name(g.extra),g.extra!==null&&G.weapon===g.extra]];
-}
-
 function boom(x,z,y){
   sfx.boom();
   var glow=glowSprite("rgba(255,170,70,1)",26,1); glow.position.set(x,(y||0)+2,z); scene.add(glow);
@@ -482,10 +459,7 @@ export function dfTick(dt){
     S.G.meleeT=Math.max(0,S.G.meleeT-dt);
     if (!can) near=d.drops.filter(function(o){
       var g=gunsOf(id); return !owns(g,o.gun)&&!hasRoom(g,o.gun)&&close(p,o,1.9); })[0];
-    if (S.G.ammo[ZEUS]===0){          /* the taser charges itself, in hand or not */
-      S.G.zeusT=(S.G.zeusT||WEAPONS[ZEUS].recharge)-dt;
-      if (S.G.zeusT<=0){ S.G.zeusT=0; S.G.ammo[ZEUS]=1; updateWeaponUI(); }
-    } else S.G.zeusT=0;
+    chargeZeus(dt);
   }
   if (near&&keys["e"]&&!useHeld){
     if (authority()) swapGun(id,near.id); else netSend({t:"dfSwap",id:near.id});

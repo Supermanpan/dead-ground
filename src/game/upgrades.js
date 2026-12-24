@@ -12,23 +12,25 @@ export function magSize(i){
   return Math.round(WEAPONS[i].mag*S.G.stats.magMul*gunMagMul(S.G.stats["gun"+i])*attachmentMods(S.G.stats["att"+i]).mag);
 }
 export function refillMags(){ for (var i=0;i<WEAPONS.length;i++) S.G.ammo[i]=magSize(i); }
+/* Zombie Survival: the guns you own in the order you got them, which is also their number key. */
+export function gunRack(){
+  var G=S.G; if (!G.rack) G.rack=[];
+  WEAPONS.forEach(function(w,i){ if (G.unlocked[i]&&G.rack.indexOf(i)<0) G.rack.push(i); });
+  return G.rack.filter(function(i){ return G.unlocked[i]; });
+}
 export function unlockWeapon(i){
   if (!S.G||S.G.unlocked[i]) return;
   S.G.unlocked[i]=true;
   S.G.ammo[i]=magSize(i);
   if (S.G.reserve[i]!==Infinity) S.G.reserve[i]=Math.max(S.G.reserve[i],WEAPONS[i].reserve);
-  showKillPop("New weapon: "+WEAPONS[i].name+" — press "+(i+1));
+  showKillPop("New weapon: "+WEAPONS[i].name+(gunRack().length<10?" — press "+gunRack().length:" — scroll to it"));
   feedItem("Weapon unlocked: "+WEAPONS[i].name,"obj");
   updateWeaponUI();
 }
 export function nextUnlockedWeapon(dir){
   if (!S.G) return 0;
-  var i=S.G.weapon;
-  for (var n=0;n<WEAPONS.length;n++){
-    i=(i+dir+WEAPONS.length)%WEAPONS.length;
-    if (S.G.unlocked[i]) return i;
-  }
-  return S.G.weapon;
+  var rack=gunRack(), at=Math.max(0,rack.indexOf(S.G.weapon));
+  return rack[(at+dir+rack.length)%rack.length];
 }
 
 /** Runs this module's start-up statements. Called once, in order, by main.js. */

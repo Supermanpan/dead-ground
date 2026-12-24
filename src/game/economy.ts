@@ -19,6 +19,9 @@ export const priceOf = (base: number, growth: number, bought: number): number =>
 
 export const GUN_PRICES: Record<string, number> = {
   shotgun: 150, smg: 300, rifle: 500, sniper: 900, lmg: 800, launcher: 1000, katana: 500,
+  p250: 60, dualies: 90, fiveseven: 90, cz75: 110, r8: 160, deagle: 180, zeus: 120,
+  ump45: 250, mp9: 260, bizon: 320, mp7: 320, p90: 420, mag7: 200, xm1014: 350, ssg08: 350, negev: 750,
+  famas: 380, m4a1s: 520, m4a4: 550, aug: 600, scar20: 1000,
 };
 
 export const NADE_PRICES: Record<string, number> = { he: 60, flash: 40, smoke: 60, molotov: 80, decoy: 10 };

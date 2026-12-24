@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { S } from "../core/state.js";
 import { clamp } from "../core/utils";
 import { scene } from "../render/renderer.js";
-import { freshStats } from "../game/state.js";
+import { WEAPONS, freshStats } from "../game/state.js";
 import { keys } from "../input/input.js";
 import { syncCompanions } from "../entities/companions.js";
 import { hurtPlayer } from "../entities/player.js";
@@ -174,9 +174,8 @@ export function netClampStats(raw){
     laser:1,akimbo:1,explosiveTips:6,elemMul:6,xpMul:3,
     evoPlasma:1,evoBlackIce:1,evoNapalmGas:1,evoNetwork:1,
     wildfire:5,napalm:5,overcharge:5,staticField:5,shatter:5,
-    blizzard:5,plague:5,
-    gun0:3,gun1:3,gun2:3,gun3:3,gun4:3,gun5:3,gun6:3,gun7:3,
-    att0:63,att1:63,att2:63,att3:63,att4:63,att5:63,att6:63,att7:63};
+    blizzard:5,plague:5};
+  WEAPONS.forEach(function(w,i){ if (!w.gear){ caps["gun"+i]=3; caps["att"+i]=63; } });
   Object.keys(caps).forEach(function(k){
     var v=parseFloat(raw[k]);
     if (isFinite(v)) st[k]=clamp(v,0,caps[k]);
@@ -261,7 +260,7 @@ NET_COLORS = ["#ffb04e","#57d7ff","#9be33d","#ff7ad9","#c08bff","#ff6a5c","#ffe4
 NET_SPAWNS = [[0,16],[-3.5,18.5],[3.5,18.5],[0,21],[-6,16],[6,16],[-3.5,23],[3.5,23],[-6,21],[6,21]];
 NET_ZTYPES = ["walker","runner","brute","spitter","exploder","leaper",
   "screamer","armored","stalker","crawler","bloater"];
-NET_VERSION = ((4)+"-defuse");
+NET_VERSION = "5-buymenu";
 NET = {
   mode:"solo", peer:null, code:"", myId:"p0", myName:"", mySlot:0,
   players:{}, conns:{}, hostConn:null, started:false, lobby:false,

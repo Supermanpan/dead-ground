@@ -2,7 +2,7 @@
    effects and takes its own flash or burn. Only the host (or a solo player)
    changes zombies. */
 import { isPvp } from "../core/state.js";
-import { afterThrow } from "../modes/defuse.js";
+import { afterThrow } from "../modes/slots.js";
 import { ffaBlast } from "../modes/ffa.js";
 import * as THREE from "three";
 import { S } from "../core/state.js";

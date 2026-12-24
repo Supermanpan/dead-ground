@@ -13,6 +13,10 @@ import { magSize } from "../game/upgrades.js";
 import { exitLock } from "../input/input.js";
 import { showKillPop, updateHUD, updateWeaponUI } from "../ui/hud.js";
 import { feedItem } from "../game/meta.js";
+import { closeBuyMenu } from "./buyMenu.js";
+import { chargeZeus, ffaEquip, ffaKitSpawned, ffaKitStart } from "./ffaBuy.js";
+import { noArmor, throughArmor } from "./defuseRules";
+import { cleanWear } from "./freeKit";
 import { NET, netBroadcast, netSend, netSendTo } from "../net/common.js";
 import { camera } from "../render/renderer.js";
 import { clearDamageDir, showDamageFrom } from "../ui/damageDir.js";
@@ -32,7 +36,7 @@ export function ids(){
 }
 export function stat(id){
   return S.ffa.stats[id]||(S.ffa.stats[id]={hp:MAX_HP,kills:0,deaths:0,dead:false,respawnT:0,
-    shield:0,lastHurt:-99,lastShot:{},lastBlast:0});
+    shield:0,armor:noArmor(),wear:"",wore:false,lastHurt:-99,lastShot:{},lastBlast:0});
 }
 export function nameOf(id){
   if (id===me()) return NET.myName||"You";
@@ -49,9 +53,9 @@ export function ffaStart(){
   S.ffa={stats:{},time:MATCH_SECONDS,over:false};
   pending={}; sendT=0; hudT=0; respawnT=0;
   var G=S.G;
-  G.unlocked=WEAPONS.map(function(w){ return !w.melee&&!w.grenade&&!w.match; });
   G.stats.headMul=2;
   G.scopes={};
+  if (!isDefuse()) ffaKitStart();
   loadout();
   if (isDefuse()) dfSetup(); else dfReset();
   $("ffaover").classList.add("hidden");
@@ -67,7 +71,7 @@ export function ffaStop(){
 function loadout(){
   var G=S.G;
   WEAPONS.forEach(function(w,i){ G.ammo[i]=magSize(i); G.reserve[i]=Infinity; });
-  G.nades={he:1,flash:1,smoke:0,molotov:0,decoy:0}; G.nadeSel="he";
+  if (!isDefuse()) ffaEquip();
   G.reloadT=0; G.punchYaw=0; G.punchPitch=0; G.recoilIdx=0; G.slideT=0;
 }
 
@@ -84,6 +88,7 @@ export function ffaSpawn(id){
   var sp=pickSpawn(ffaSpawns(S.mapId),enemies,Math.random());
   var s=stat(id);
   s.hp=MAX_HP; s.dead=false; s.shield=SPAWN_SHIELD; s.respawnT=0;
+  s.armor=s.wear?{points:100,helmet:s.wear==="helmet"}:noArmor(); s.wore=!!s.wear;
   var msg={t:"ffaSpawn",x:sp.x,z:sp.z,yaw:Math.atan2(sp.x,sp.z)};
   if (id===me()){ applySpawn(msg); return; }
   var pl=NET.players[id];
@@ -100,6 +105,15 @@ function applySpawn(m){
   respawnT=0;
   $("respawn").classList.add("hidden");
   updateHUD(); updateWeaponUI();
+  ffaKitSpawned();
+}
+/* Host: armour from the menu. One set per life, so it cannot be renewed in the middle of a fight. */
+export function wearArmor(id,wear){
+  if (!active()||isDefuse()||ids().indexOf(id)<0) return;
+  var s=stat(id);
+  s.wear=cleanWear(wear);
+  if (!s.wear||s.dead||(s.wore&&s.armor.points<100)) return;
+  s.wore=true; s.armor={points:100,helmet:s.wear==="helmet"};
 }
 
 /* ---- shooting ---- */
@@ -188,6 +202,7 @@ export function applyDamage(attacker,target,dmg,from,weapon,head){
   var t=stat(target);
   if (!(dmg>0)||t.dead) return;
   if (isDefuse()) dmg=dfArmor(target,dmg,weapon,head);
+  else { var worn=throughArmor(dmg,weapon,!!head,t.armor); t.armor=worn.armor; dmg=worn.health; }
   t.hp-=dmg; t.lastHurt=S.perfNow;
   var hurt={t:"ffaHurt",x:from.x,z:from.z};
   if (target===me()) applyHurt(hurt); else netSendTo(target,hurt);
@@ -236,7 +251,7 @@ export function ffaGuestMessage(m){
     if (m.df) S.ffa.df=m.df;
     Object.keys(m.stats||{}).forEach(function(id){
       var v=m.stats[id], s=stat(id);
-      s.hp=v[0]; s.kills=v[1]; s.deaths=v[2]; s.dead=!!v[3];
+      s.hp=v[0]; s.kills=v[1]; s.deaths=v[2]; s.dead=!!v[3]; s.armor.points=v[4]||0;
     });
     mirror();
   }
@@ -248,6 +263,8 @@ function mirror(){
     if (id===me()){
       var hp=Math.max(0,Math.ceil(s.hp));
       if (hp!==S.player.hp){ S.player.hp=hp; updateHUD(); }
+      var arm=isDefuse()?S.player.armor:s.dead?0:s.armor.points;
+      if (arm!==S.player.armor){ S.player.armor=arm; updateHUD(); }
     }
     if (!pl) return;
     pl.kills=s.kills;
@@ -268,6 +285,7 @@ function endMatch(){
 function cell(tag,text){ var el=document.createElement(tag); el.textContent=text; return el; }
 export function showOver(table,title){
   if (S.ffa.over) return;
+  closeBuyMenu(false);
   S.ffa.over=true; S.G.over=true; S.mouseDown=false;
   exitLock(true);
   var winner=table[0];
@@ -296,7 +314,7 @@ export function ffaTick(dt){
     S.player.pos.y=spawnHeight(S.mapId,S.player.pos.x,S.player.pos.z);
   if (respawnT>0){
     respawnT=Math.max(0,respawnT-dt);
-    $("respawn-in").textContent="Back in "+Math.ceil(respawnT)+"…";
+    $("respawn-in").textContent="Back in "+Math.ceil(respawnT)+"…  ·  B changes guns";
   }
   Object.keys(NET.avatars).forEach(function(id){
     var pl=NET.players[id];
@@ -322,12 +340,13 @@ export function ffaTick(dt){
     if (sendT<=0&&NET.mode==="host"){
       sendT=0.1;
       var stats={};
-      ids().forEach(function(id){ var s=stat(id); stats[id]=[Math.ceil(s.hp),s.kills,s.deaths,s.dead?1:0]; });
+      ids().forEach(function(id){ var s=stat(id); stats[id]=[Math.ceil(s.hp),s.kills,s.deaths,s.dead?1:0,s.armor.points]; });
       netBroadcast({t:"ffaState",time:Math.ceil(S.ffa.time),stats:stats,df:S.ffa.df});
     }
     if (!isDefuse()&&S.ffa.time<=0) endMatch();
   }
   if (isDefuse()) dfTick(dt);
+  else if (!NET.dead){ S.G.meleeT=Math.max(0,S.G.meleeT-dt); chargeZeus(dt); }
   hudT-=dt;
   if (hudT<=0&&S.ffa){ hudT=0.15; if (isDefuse()) dfHud(); else drawHud(); drawMap(); }
 }

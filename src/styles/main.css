@@ -532,7 +532,7 @@ body.ffa #respawn:not(.hidden){display:flex}
 #df-bar{left:50%;top:58%;transform:translateX(-50%);width:260px;height:10px;background:rgba(0,0,0,.7);border-radius:5px;overflow:hidden}
 #df-bar i{display:block;height:100%;background:#ffd75e}
 #df-money.hidden,#df-prompt.hidden,#df-bar.hidden,#buymenu.hidden{display:none}
-body:not(.defuse) #df-money,body:not(.defuse) #df-prompt,body:not(.defuse) #df-bar,body:not(.defuse) #buymenu{display:none}
+body:not(.defuse) #df-money,body:not(.defuse) #df-prompt,body:not(.defuse) #df-bar{display:none}
 body.defuse #respawn{background:none;justify-content:flex-start;padding-top:96px;pointer-events:none}
 #ffa-board div.side-ct{border-left:4px solid #3d8bff}
 #ffa-board div.side-t{border-left:4px solid #ff9d2e}
@@ -610,28 +610,29 @@ input,textarea{-webkit-user-select:text;user-select:text}
 .buypanel{flex:0 1 1080px;min-width:0;max-height:100%;overflow:auto;background:rgba(22,24,26,.86)}
 .buytop{display:flex;justify-content:space-between;align-items:center;padding:12px 18px;background:rgba(12,13,14,.9);font-size:18px}
 .buytop>b{font-size:22px;color:#9be33d}
-.buytop span{color:#a9adab} .buytop span b{color:#fff;margin-left:8px;font-variant-numeric:tabular-nums}
-#buylist{display:grid;grid-template-columns:repeat(6,minmax(118px,1fr))}
+.buytop span{color:#a9adab} .buytop i{font-style:normal} .buytop span b{color:#fff;margin-left:8px;font-variant-numeric:tabular-nums}
+#buylist{display:grid;grid-template-columns:repeat(var(--cols,6),minmax(118px,1fr))}
 .buycol{padding:12px 9px 16px;border-left:1px solid rgba(255,255,255,.07)}
 .buycol:first-child{border:none}
 .buycol h3{display:flex;gap:10px;margin:0 4px 12px;font-size:17px;font-weight:700}
 .buycol h3 span{flex:1;text-align:center}
 .buycol i{font-style:normal;font-weight:400;color:#8b908e}
 .buycol.on{background:rgba(255,176,78,.12)} .buycol.on h3{color:#ffb04e} .buycol.dim{opacity:.5}
-.buycard{position:relative;display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto 1fr auto;width:100%;height:clamp(54px,calc((100vh - 250px)/7),114px);
+.buycard{position:relative;display:grid;grid-template-columns:auto 1fr;grid-template-rows:1fr auto;width:100%;height:clamp(50px,calc((100vh - 250px)/var(--rows,7)),114px);
   margin:0 0 7px;padding:6px 10px;border:1px solid rgba(255,255,255,.1);border-radius:5px;color:#d7dad8;text-align:right;
   background:radial-gradient(ellipse at 50% 55%,#4a4d4f,#26282a 75%)}
+.buycard b,.buycard em{position:relative;z-index:1;text-shadow:0 1px 3px #000}
 .buycard b{font-size:14px;font-weight:600;line-height:1.15}
 .buycard em{grid-column:1/3;font-style:normal;font-weight:700;font-size:14px}
-.buyart{grid-column:1/3;align-self:center;justify-self:center;width:min(100%,128px);height:100%;min-height:0;display:flex;align-items:center;justify-content:center}
+.buyart{position:absolute;inset:21px 44px 7px 12px;margin:auto 0;max-width:124px;display:flex;align-items:center;justify-content:center}
 .buyart img{width:100%;height:100%;min-height:0;object-fit:contain}
 .buyart.pair{gap:2px} .buyart.pair img{width:46%}
-.buyart.marked img{width:62px} .buyart.marked svg{height:24px}
+.buyart.marked{justify-content:flex-start} .buyart.marked img{width:62%} .buyart.marked svg{width:22px;height:22px;flex:none}
 .buyart svg{height:100%;max-height:52px;fill:#f0f1ee}
 .buycard:not(:disabled):hover,.buycard:focus-visible{border-color:#ffb04e;background:radial-gradient(ellipse at 50% 55%,#6b5a3c,#33291a 80%);color:#fff;outline:none}
 .buycard:disabled{cursor:default;opacity:.42}
 .buycard.owned{opacity:.85;border-color:rgba(155,227,61,.5)} .buycard.owned em{color:#9be33d}
 #buyface{flex:0 1 auto;height:min(82vh,860px);min-width:0} #buyface canvas{height:100%;display:block}
-.buyfoot{position:absolute;left:0;right:0;bottom:0;display:flex;gap:8px;justify-content:center;align-items:center;flex-wrap:wrap;padding:12px;font-size:14px;color:#a9adab}
+.buyfoot{position:absolute;left:0;right:0;bottom:0;display:flex;gap:8px;justify-content:center;align-items:center;flex-wrap:wrap;padding:12px;font-size:14px;color:#a9adab;background:rgba(10,13,16,.92)}
 .buyfoot button{background:none;border:none;color:#fff;font-weight:700;padding:8px 14px} .buyfoot button:hover:not(:disabled){color:#ffb04e} .buyfoot button:disabled{opacity:.4;cursor:default}
 @media (max-width:1100px){#buyface{display:none}}

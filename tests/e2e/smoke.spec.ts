@@ -94,15 +94,16 @@ test('zombies drop coins and the shop sells for them', async ({ page }) => {
   await deploy(page);
   const state = () => hooks(page);
   await page.keyboard.press('b');
-  await expect(page.locator('#shop')).toBeVisible();
+  await expect(page.locator('#buymenu')).toBeVisible();
   expect((await state()).paused).toBe(true);
-  await expect(page.locator('.shopitem[data-id="gun:smg"]')).toHaveCount(0);
+  await expect(page.locator('#buylist [data-id="smg"]')).toBeDisabled(); // no coins yet
   await page.evaluate(() => (window as any).__deadGround.test.addCoins(2000));
   await page.keyboard.press('b');
-  await expect.poll(async () => (await state()).shopOpen).toBe(false);
+  await expect(page.locator('#buymenu')).toBeHidden();
+  expect((await state()).paused).toBe(false);
   const bought = await page.evaluate(() => {
     const t = (window as any).__deadGround.test;
-    const remote = t.shopBuy('gun:smg');
+    const remote = t.shopBuy('up:pistol'); // only the dealer does upgrades
     t.atDealer();
     const ids = ['gun:smg', 'gun:rifle', 'up:rifle', 'turret', 'barricade', 'armor'];
     const sold = ids.map((id) => t.shopBuy(id));
@@ -215,7 +216,7 @@ test('free for all host welcomes a guest into the same mode', async ({ page }) =
   expect(errors).toEqual([]);
 });
 
-test('a run starts with only the pistol, and the dealer sells guns', async ({ page }) => {
+test('a run starts with only the pistol, and the dealer points to the guns', async ({ page }) => {
   await deploy(page);
   expect((await hooks(page)).unlocked).toEqual([false, false, true, false, false, false, false, false]);
   await page.evaluate(() => {
@@ -225,7 +226,10 @@ test('a run starts with only the pistol, and the dealer sells guns', async ({ pa
   });
   await page.keyboard.press('e');
   await expect(page.locator('#shop')).toBeVisible();
-  await page.locator('.shopitem[data-id="gun:rifle"]').click();
+  await expect(page.locator('.shopitem[data-id="up:pistol"]')).toBeVisible();
+  await page.locator('#shopguns').click();
+  await expect(page.locator('#shop')).toBeHidden();
+  await page.locator('#buylist [data-id="rifle"]').click();
   expect((await hooks(page)).unlocked[0]).toBe(true);
 });
 

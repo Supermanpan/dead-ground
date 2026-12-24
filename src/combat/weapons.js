@@ -201,7 +201,7 @@ export function shootRay(origin,dir,w){
   var predict=(NET.mode==="guest");
   var summary={hits:0,head:false,kill:false,dmg:0,point:null};
   /* world blockers */
-  var blockT=140;
+  var blockT=w.reach||140;
   if (dir.y<-0.001) blockT=Math.min(blockT,Math.max(0.5,-origin.y/dir.y));
   for (var i=0;i<obstacles.length;i++){
     if (obstacles[i].barrel) continue;
@@ -283,7 +283,7 @@ export function shootRay(origin,dir,w){
       hitBarrel.hp-=w.dmg*st.dmgMul*gunDamageMul(st["gun"+WEAPONS.indexOf(w)]);
       if (hitBarrel.hp<=0) explodeBarrel(hitBarrel);
     }
-  } else if (dealt===0&&blockT<140){
+  } else if (dealt===0&&blockT<(w.reach||140)){
     _hitPoint.copy(origin).addScaledVector(dir,blockT);
     spawnParticles(bloodPS,_hitPoint.x,_hitPoint.y,_hitPoint.z,5,0x8a8d88,1.6,0.4,6);
     spawnParticles(sparkPS,_hitPoint.x,_hitPoint.y,_hitPoint.z,3,0xffd98a,2.2,0.22,5);

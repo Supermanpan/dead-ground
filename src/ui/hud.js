@@ -2,7 +2,9 @@ import * as THREE from "three";
 import { S } from "../core/state.js";
 import { $, clamp, fmtTime, rand } from "../core/utils";
 import { camera } from "../render/renderer.js";
-import { dfSlots, isDefuse } from "../modes/defuse.js";
+import { slotList } from "../modes/slots.js";
+import { isPvp } from "../core/state.js";
+import { gunRack } from "../game/upgrades.js";
 import { NADE_NAMES } from "../combat/nades";
 import { nadeLabel } from "../combat/grenades.js";
 import { WEAPONS } from "../game/state.js";
@@ -74,13 +76,16 @@ export function updateWeaponUI(){
   ammoEl.innerHTML=w.nade?"×"+S.G.nades[S.G.nadeSel]:w.melee?"∞":S.G.ammo[S.G.weapon]+" <small>/ "+reserve+"</small>";
   ammoEl.classList.toggle("low",!w.melee&&S.G.ammo[S.G.weapon]<=Math.ceil(magSize(S.G.weapon)*0.22));
   var slotsEl=$("slots"), html="";
-  if (isDefuse()&&S.ffa) dfSlots().forEach(function(s){
+  if (isPvp()) slotList().forEach(function(s){
     html+='<div class="slot'+(s[2]?" on":"")+'"><span class="k">'+s[0]+"</span>"+s[1]+"</div>";
   });
-  else WEAPONS.forEach(function(wp,i){
-    if (!S.G.unlocked[i]) return;
-    html+='<div class="slot'+(i===S.G.weapon?" on":"")+'"><span class="k">'+(i+1)+"</span>"+wp.slot+"</div>";
-  });
+  else {
+    var rack=gunRack();
+    rack.forEach(function(i,n){          /* keys reach nine; the wheel reaches the rest */
+      if (n<9||i===S.G.weapon) html+='<div class="slot'+(i===S.G.weapon?" on":"")+'"><span class="k">'+(n<9?n+1:"↕")+"</span>"+WEAPONS[i].name+"</div>";
+    });
+    if (rack.length>9) html+='<div class="slot"><span class="k">↕</span>+'+(rack.length-9)+" on the wheel</div>";
+  }
   if (slotsEl._html!==html){ slotsEl.innerHTML=html; slotsEl._html=html; }
   if (S.G.reloadT>0) showReloadMsg("Reloading");
   else if (S.G.ammo[S.G.weapon]===0&&S.G.reserve[S.G.weapon]<=0) showReloadMsg("No ammo");

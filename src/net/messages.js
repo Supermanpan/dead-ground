@@ -1,6 +1,6 @@
 import { mapId } from "../modes/layouts";
 import { isPvp } from "../core/state.js";
-import { ffaGuestMessage, ffaHostMessage, ffaSpawn } from "../modes/ffa.js";
+import { ffaGuestMessage, ffaHostMessage, wearArmor, ffaSpawn } from "../modes/ffa.js";
 import { assignTeams, dfHostMessage, isDefuse } from "../modes/defuse.js";
 import { addNade } from "../combat/grenades.js";
 import { addBarricade, canPlace } from "../world/barricades.js";
@@ -204,6 +204,7 @@ export function netHostHandleMessage(conn,msg){
       }
       break;
     case "ffaHit": ffaHostMessage(pl.id,msg); break;
+    case "ffaWear": wearArmor(pl.id,msg.wear); break;
     case "dfUse": case "dfBuy": case "dfSwap": case "dfTeam": dfHostMessage(pl.id,msg); break;
     case "interact": netHostHandleInteract(pl,msg); break;
     case "build": {

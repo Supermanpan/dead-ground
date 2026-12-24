@@ -1,5 +1,5 @@
 import { showTabScreen } from "../ui/tabScreen.js";
-import { dfKey, dfWheel, isDefuse } from "../modes/defuse.js";
+import { isDefuse } from "../modes/defuse.js";
 import { isPvp } from "../core/state.js";
 import { S } from "../core/state.js";
 import { $, clamp } from "../core/utils";
@@ -7,7 +7,7 @@ import { applyMute } from "../audio/engine.js";
 import { syncMuteButtons } from "../audio/gunSounds.js";
 import { camera, renderer } from "../render/renderer.js";
 import { tryInteract } from "../world/zones.js";
-import { nextUnlockedWeapon } from "../game/upgrades.js";
+import { gunRack, nextUnlockedWeapon } from "../game/upgrades.js";
 import { WEAPONS } from "../game/state.js";
 import { cycleNade, throwNade } from "../combat/grenades.js";
 import { startReload, switchWeapon } from "../combat/weapons.js";
@@ -16,7 +16,9 @@ import { NET } from "../net/common.js";
 import { netCallout } from "../net/players.js";
 import { closeSoundLab } from "../ui/soundLab.js";
 import { closeMixer } from "../ui/mixer.js";
-import { escapeShop, openShop, toggleShop } from "../ui/shop.js";
+import { escapeShop, shopToBuyMenu } from "../ui/shop.js";
+import { buyMenuKey, toggleBuyMenu } from "../modes/buyMenu.js";
+import { slotKey, slotWheel } from "../modes/slots.js";
 import { placeSettings } from "../ui/menu.js";
 import { closeChat, openChat } from "../ui/chat.js";
 import { placeBarricade } from "../world/barricades.js";
@@ -184,6 +186,8 @@ document.addEventListener("pointerlockchange", function(){
   var wasLocked=locked;
   locked=!!document.pointerLockElement;
   if (!locked) closeChat();
+  /* the lock can arrive a moment late, on top of a menu that needs the mouse */
+  if (locked&&(S.buyOpen||S.shopOpen)){ exitLock(); updateCursorState(); return; }
   if (locked) hidePause();
   /* Losing the lock mid-fight (Esc, alt-tab) pauses. */
   else if (wasLocked && S.G && S.G.started && !S.G.over && !S.leveling && !S.inMenu && !S.shopOpen && !S.buyOpen) showPause();
@@ -225,7 +229,7 @@ window.addEventListener("contextmenu", function(e){ e.preventDefault(); });
 window.addEventListener("wheel", function(e){
   if (!S.G||S.paused||S.leveling||S.inMenu||S.G.over) return;
   var dir=e.deltaY>0?1:-1;
-  switchWeapon(isDefuse()?dfWheel(dir):nextUnlockedWeapon(dir));
+  switchWeapon(isPvp()?slotWheel(dir):nextUnlockedWeapon(dir));
 },{passive:true});
 window.addEventListener("keydown", function(e){
   var tag=e.target&&e.target.tagName;
@@ -236,7 +240,7 @@ window.addEventListener("keydown", function(e){
   var k=e.key.toLowerCase();
   if (S.shopOpen){
     keys={};
-    if (!e.repeat&&k==="b") toggleShop();
+    if (!e.repeat&&k==="b") shopToBuyMenu();
     if (!e.repeat&&k==="escape") escapeShop();
     if (k==="m") toggleMute();
     return;
@@ -266,8 +270,10 @@ window.addEventListener("keydown", function(e){
   if ((k==="enter"||(k==="u"&&S.gameMode==="defuse"))&&!e.repeat&&!S.buyOpen&&!NET.pauseOverlay&&!S.leveling&&openChat(k==="u")){
     e.preventDefault(); return;
   }
-  if (isDefuse()&&!e.repeat&&dfKey(k)) return;
-  if (k>="1"&&k<="8") switchWeapon(parseInt(k,10)-1);
+  if (S.buyOpen){ if (!e.repeat) buyMenuKey(k); return; }
+  if (k==="b"){ if (!e.repeat) toggleBuyMenu(); return; }
+  if (isPvp()){ if (!e.repeat&&slotKey(k)) return; }
+  else if (k>="1"&&k<="9"&&gunRack()[k-1]!==undefined) switchWeapon(gunRack()[k-1]);
   if (k==="q") switchWeapon(S.G.prevWeapon);
   if (k==="r") startReload();
   if (isPvp()){    /* no shop, building or gadgets in a match */
@@ -279,7 +285,6 @@ window.addEventListener("keydown", function(e){
   }
   if (k==="e") tryInteract();
   if (k==="t") redeployTurrets();
-  if (k==="b"&&!e.repeat){ keys={}; openShop(); }
   if (k==="v"&&!e.repeat) placeBarricade();
   if (k==="g"&&!e.repeat) throwNade();
   if (k==="z"&&!e.repeat) cycleNade();
@@ -325,10 +330,10 @@ bindHold("jumpbtn",function(){ keys[" "]=true; },function(){ keys[" "]=false; })
 bindHold("adsbtn",cycleZoom);
 bindHold("nadebtn",function(){ throwNade(); });
 bindHold("rldbtn",function(){ startReload(); });
-bindHold("wepbtn",function(){ if(S.G) switchWeapon(nextUnlockedWeapon(1)); });
+bindHold("wepbtn",function(){ if(S.G) switchWeapon(isPvp()?slotWheel(1):nextUnlockedWeapon(1)); });
 bindHold("sprintbtn",function(){ touchSprint=!touchSprint;
   $("sprintbtn").classList.toggle("on",touchSprint); });
-bindHold("shopbtn",function(){ toggleShop(); });
+bindHold("shopbtn",function(){ toggleBuyMenu(); });
 bindHold("buildbtn",function(){ placeBarricade(); });
 bindHold("usebtn",function(){ NET.touchUse=true; tryInteract(); },
   function(){ NET.touchUse=false; });

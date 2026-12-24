@@ -1,6 +1,8 @@
 import { tuneQuality } from "../render/quality.js";
 import { renderTabScreen } from "../ui/tabScreen.js";
 import { isPvp } from "../core/state.js";
+import { buyMenuTick } from "../modes/buyMenu.js";
+import { chargeZeus } from "../modes/ffaBuy.js";
 import { ffaTick } from "../modes/ffa.js";
 import { S } from "../core/state.js";
 import { $, rand } from "../core/utils";
@@ -36,7 +38,7 @@ export function frame(now){
   tuneQuality(real);
   last=now; S.perfNow=now/1000;
   try{
-    updateCursorState();
+    updateCursorState(); buyMenuTick();
     /* ambient world life */
     if (!isPvp()||S.inMenu) fireBarrels.forEach(function(fb){
       var fl=0.82+Math.sin(S.perfNow*11+fb.seed)*0.13+Math.sin(S.perfNow*23+fb.seed*2)*0.08;
@@ -91,6 +93,7 @@ export function frame(now){
         if (!NET.dead) updatePlayer(dt);
         if (isPvp()) ffaTick(dt);
         else {
+          chargeZeus(dt);
           if (NET.mode==="guest"){
             netUpdateGuestWorld(dt);
             updateCompanions(dt);
