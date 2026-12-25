@@ -72,6 +72,7 @@ describe('ballistics', () => {
       expect(aimSpread(id, { ...stance, settled: settled(0.1) })).toBe(loose); // still firing
     }
     expect(settled(0.5)).toBe(1);
+    expect(aimSpread('pistol', { ...stance, ads: 1, settled: 1 })).toBeLessThanOrEqual(aimSpread('pistol', { ...stance, settled: 1 }));
   });
   it('recoil climbs, is steadier aimed, and repeats exactly', () => {
     expect(recoilKick('rifle', 3, 0).pitch).toBeGreaterThan(0);

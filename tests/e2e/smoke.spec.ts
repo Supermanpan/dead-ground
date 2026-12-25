@@ -68,12 +68,18 @@ test('deploy locks the mouse and losing the lock pauses', async ({ page }) => {
   expect((await hooks(page)).paused).toBe(false);
 });
 
-test('hip fire spreads, aiming tightens it', async ({ page }) => {
+test('the first hip shot is tight, the next ones spread, and aiming is never worse', async ({ page }) => {
   await deploy(page);
   const hip = (await hooks(page)).spread;
+  const fired = await page.evaluate(() => new Promise<number>((done) => {
+    const d = (window as any).__deadGround, before = d.state().shots;
+    d.test.fire();
+    (function look() { const s = d.state(); if (s.shots > before) done(s.spread); else requestAnimationFrame(look); })();
+  }));
+  expect(fired).toBeGreaterThan(hip * 10);
   await page.mouse.down({ button: 'right' });
   await expect.poll(async () => (await hooks(page)).ads, { timeout: 60_000 }).toBe(1);
-  expect((await hooks(page)).spread).toBeLessThan(hip / 2);
+  expect((await hooks(page)).spread).toBeLessThanOrEqual(hip * 1.01);
   await page.mouse.up({ button: 'right' });
   await expect.poll(async () => (await hooks(page)).ads, { timeout: 60_000 }).toBe(0);
 });

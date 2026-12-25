@@ -69,7 +69,7 @@ export function aimSpread(id: string, s: Stance): number {
   const ads = Math.max(0, Math.min(1, s.ads));
   const speed = Math.max(0, Math.min(1.5, s.speed));
   const hip = (f.hip * (1 + 0.45 * speed) + s.bloom) * (1 - FIRST_SHOT * (s.settled ?? 0));
-  const aimed = f.ads + (f.ads > 0.03 ? 0 : 0.003 * speed);
+  const aimed = Math.min(hip, f.ads + (f.ads > 0.03 ? 0 : 0.003 * speed)); // aiming never makes it worse
   let spread = hip + (aimed - hip) * ads;
   if (s.crouch) spread *= 0.75;
   if (s.air) spread += 0.045;
