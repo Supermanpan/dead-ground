@@ -8,7 +8,7 @@ import { sameTeam } from "../modes/defuse.js";
 
 export var OUTLINE_COLORS=["#ffee00","#00f0ff","#39ff14","#ff2bd6","#ff3b30","#ffffff"];
 var KEY="deadground-outline", PIXELS=3.5;
-export var outlineSetting={color:OUTLINE_COLORS[0],on:true};
+export var outlineSetting={color:OUTLINE_COLORS[0],on:false};
 try{
   var saved=JSON.parse(localStorage.getItem(KEY)||"null");
   if (saved&&/^#[0-9a-f]{6}$/i.test(saved.color)) outlineSetting.color=saved.color;

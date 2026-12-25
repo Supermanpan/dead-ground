@@ -261,7 +261,9 @@ test('sensitivity can be typed and the outline colour is remembered', async ({ p
   const box = page.locator('#start .sensnum');
   await box.fill('0.35');
   await expect(page.locator('#start .sensslider')).toHaveValue('0.35');
+  await expect(page.locator('#outlineon')).not.toBeChecked(); // off until you ask for it
   await page.locator('.swatch[data-color="#00f0ff"]').click();
+  await expect(page.locator('#outlineon')).toBeChecked();
   await page.reload();
   await tab();
   await expect(box).toHaveValue('0.35');

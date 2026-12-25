@@ -5,8 +5,7 @@ import { S } from "../core/state.js";
 import { gunIndex } from "../game/arsenal";
 import { MAT, addObstacle, box, cyl, mesh, scene } from "../render/renderer.js";
 import { canvasTex, glowSprite } from "../render/textures.js";
-import { buildCharacter } from "../render/characters.js";
-import { gunParts, reach } from "../render/bodies.js";
+import { gunParts, makeBody, reach, weldStatic } from "../render/bodies.js";
 import { openGunShop } from "../ui/shop.js";
 import { addInteract } from "./zones.js";
 import { LANDMARKS } from "./services.js";
@@ -83,12 +82,15 @@ export function gunStand(){
   var inside=new THREE.PointLight(0xffe2b8,2.6,5,1.6); inside.position.set(0,2.5,0.3); g.add(inside);
   var star=glowSprite("rgba(255,215,94,.95)",3,0.6); star.position.set(0,5,0); g.add(star);
 
+  weldStatic(g);                                           /* a handful of draw calls instead of hundreds */
+
   /* the shopkeeper leans on the counter and watches whoever comes near */
-  keeper=buildCharacter("mercenary");
+  keeper=makeBody("mercenary",std({color:0x5a2a20}));
   keeper.group.position.set(0,0.1,0.32); g.add(keeper.group);
   reach(keeper.armL,new V(-0.34,0.06,0.46),new V(-0.7,-0.5,-0.4),new V(0,0.2,1));
   reach(keeper.armR,new V(0.34,0.06,0.46),new V(0.7,-0.5,-0.4),new V(0,0.2,1));
   keeper.hips.rotation.x=0.1;
+  keeper.group.traverse(function(o){ o.castShadow=false; });
 
   addObstacle(STAND.x,STAND.z,1.38,2.6,3.1,0);
   addObstacle(STAND.x+1.78,STAND.z-2.02,0.34,0.5,0.9,0).prop=true;

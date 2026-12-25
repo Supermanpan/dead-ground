@@ -39,6 +39,16 @@ function weld(meshes,toLocal,pick){
   return out;
 }
 
+/* Welds everything solid already in a group that never moves. Glowing parts and lights stay as they are. */
+export function weldStatic(g){
+  var list=[];
+  g.updateMatrixWorld(true);
+  g.traverse(function(o){ if (o.isMesh&&!(o.material.emissiveIntensity>1)&&!o.material.transparent) list.push(o); });
+  var parts=weld(list,new THREE.Matrix4().copy(g.matrixWorld).invert(),shared);
+  list.forEach(function(o){ o.parent.remove(o); });
+  parts.forEach(function(p){ var m=new THREE.Mesh(p.geo,p.mat); m.receiveShadow=true; m.castShadow=p.mat===plain; g.add(m); });
+}
+
 /* ---- characters ---- */
 function joints(c){
   return {hips:c.hips,headG:c.headG,armLsh:c.armL.sh,armLel:c.armL.el,armRsh:c.armR.sh,armRel:c.armR.el,

@@ -212,7 +212,8 @@ test('getting hurt points at the attacker', async ({ page }) => {
     return Math.round((Math.atan2(m.b, m.a) * 180) / Math.PI);
   });
   expect(await turn()).toBe(90);
-  await expect(page.locator('#dmgdir i')).toHaveCount(0, slow);
+  // zombies that walk up would hurt us again, so keep them away while it fades
+  await expect.poll(() => page.evaluate(() => { (window as any).__deadGround.test.killAll(); return document.querySelectorAll('#dmgdir i').length; }), { timeout: 180_000 }).toBe(0); // 1.8 game seconds, which is over a minute without a graphics card
 });
 
 test('chat goes to everyone, or only to your team, and the dead watch a team-mate', async ({ page }) => {
