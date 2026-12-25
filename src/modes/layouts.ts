@@ -1,39 +1,30 @@
 /** Which floor plan the current match is played on. */
-import * as dust from './dustLayout';
 import * as inferno from './infernoLayout';
-import * as sandgate from './sandgateLayout';
 import * as duneside from './dunesideLayout';
 import * as temple from './templeLayout';
 
-export type MapId = 'classic' | 'sandgate' | 'duneside' | 'temple';
+/** `classic` is Cinder Village, which only Bomb Defusal has. */
+export type MapId = 'classic' | 'duneside' | 'temple';
 
-/** The maps that both match modes offer besides their original one. */
-const EXTRA = { sandgate, duneside, temple } as const;
-const NAMES = { sandgate: 'Sandgate', duneside: 'Duneside', temple: 'Jungle Temple' } as const;
+/** The maps both match modes offer. */
+const SHARED = { duneside, temple } as const;
+type SharedId = keyof typeof SHARED;
+const NAMES = { classic: 'Cinder Village', duneside: 'Duneside', temple: 'Jungle Temple' } as const;
 
-export const mapId = (id: unknown): MapId => (typeof id === 'string' && Object.hasOwn(EXTRA, id) ? (id as MapId) : 'classic');
-
-export function mapName(mode: string, id: unknown): string {
-  const map = mapId(id);
-  if (map !== 'classic') return NAMES[map];
-  return mode === 'defuse' ? 'Cinder Village' : 'Dustbowl';
-}
+const isShared = (id: unknown): id is SharedId => typeof id === 'string' && Object.hasOwn(SHARED, id);
+/** Turns anything (a saved choice, a message, a map that is gone) into a map this mode has. */
+export const mapId = (id: unknown, mode?: string): MapId => (isShared(id) ? id : mode === 'ffa' ? 'duneside' : 'classic');
+export const mapName = (mode: string, id: unknown): string => NAMES[mapId(id, mode)];
 
 export function defuseLayout(id: unknown) {
-  const map = mapId(id);
-  return map === 'classic' ? { ...inferno, YAW: { t: -Math.PI / 2, ct: Math.PI / 2 } } : EXTRA[map];
+  return isShared(id) ? SHARED[id] : { ...inferno, YAW: { t: -Math.PI / 2, ct: Math.PI / 2 } };
 }
+export const ffaSpawns = (id: unknown) => SHARED[isShared(id) ? id : 'duneside'].FFA_SPAWNS;
 
-export function ffaSpawns(id: unknown) {
-  const map = mapId(id);
-  return map === 'classic' ? dust.SPAWNS : EXTRA[map].FFA_SPAWNS;
-}
-
-/** Ground height at a spawn point. Duneside and Jungle Temple have heights. */
-export const spawnHeight = (id: unknown, x: number, z: number): number =>
-  mapId(id) === 'duneside' ? duneside.floorAt(x, z) : mapId(id) === 'temple' ? temple.floorAt(x, z) : 0;
+/** Ground height at a spawn point. Cinder Village is flat. */
+export const spawnHeight = (id: unknown, x: number, z: number): number => (isShared(id) ? SHARED[id].floorAt(x, z) : 0);
 
 export function layoutFor(mode: string, id: unknown) {
-  const map = mapId(id);
-  return map !== 'classic' ? EXTRA[map] : mode === 'defuse' ? inferno : dust;
+  const map = mapId(id, mode);
+  return map === 'classic' ? inferno : SHARED[map];
 }

@@ -1,3 +1,4 @@
+import { mapId } from "../modes/layouts";
 import { MOVE } from "../game/movement";
 import { ffaClaim, ffaSpawnAll } from "../modes/ffa.js";
 import { S } from "../core/state.js";
@@ -173,7 +174,7 @@ window.__deadGround.net={
 $("startbtn").addEventListener("click",function(){
   if (NET.mode!=="solo") netLeaveSession(true);
   NET.mode="solo";
-  S.gameMode=S.menuMode; S.mapId=S.menuMap;
+  S.gameMode=S.menuMode; S.mapId=mapId(S.menuMap,S.gameMode);
   startGame();
 });
 $("restartbtn").addEventListener("click",netRestart);

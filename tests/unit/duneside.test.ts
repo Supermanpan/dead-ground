@@ -133,7 +133,6 @@ describe('Duneside', { timeout: 60_000 }, () => {
       expect(blocked(px(x + 0.5), px(y + 0.5), h), `clear ${x},${y}`).toBe(false);
     }
     for (const [x, y] of SPAWNS.ct) expect(spawnHeight('duneside', px(x), px(y))).toBeLessThan(up(-100));
-    expect(spawnHeight('sandgate', 0, 0)).toBe(0);
   });
 
   it('plants at A only up on the site', () => {

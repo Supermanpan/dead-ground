@@ -253,7 +253,7 @@ export function netGuestHandleMessage(msg){
         NET.myId=msg.yourId; NET.mySlot=msg.slot;
         NET.code=msg.code||NET.code;
         S.gameMode=["ffa","defuse"].indexOf(msg.mode)>=0?msg.mode:"zombies";
-        S.mapId=mapId(msg.map);
+        S.mapId=mapId(msg.map,S.gameMode);
         NET.welcomed=true; NET.connecting=false;
         netGuestAttemptDone(NET.via);
         netCloseManual();
@@ -305,14 +305,14 @@ export function netGuestHandleMessage(msg){
       }
       case "lobbyMode": {
         S.gameMode=["ffa","defuse"].indexOf(msg.mode)>=0?msg.mode:"zombies";
-        S.mapId=mapId(msg.map);
+        S.mapId=mapId(msg.map,S.gameMode);
         netRenderLobby();
         break;
       }
       case "start": {
         NET.joinWave=msg.wave||1;
         S.gameMode=["ffa","defuse"].indexOf(msg.mode)>=0?msg.mode:"zombies";
-        S.mapId=mapId(msg.map);
+        S.mapId=mapId(msg.map,S.gameMode);
         NET.lobby=true;
         startGame();
         if (msg.lateJoin&&msg.hostLevel>1){

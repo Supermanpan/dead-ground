@@ -4,20 +4,13 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { canvasTex, glowSprite } from "../render/textures.js";
 import { scene } from "../render/renderer.js";
 import * as inferno from "./infernoLayout";
-import * as sandgate from "./sandgateLayout";
 
-/* The town builder is shared; each map brings its floor plan and its dressing. */
+/* The dressing of the town. */
 var VILLAGE={
   plaster:["#d9a868","#c9805a","#dcc59a","#b98d6a","#cfae7c"], roof:0x9c4a32, roofTop:0xab5338,
   cobble:10, trim:0xc7a57c,
   arches:[[22,14,3,true],[9,16,3,true],[13,10,4,true],[8,20.5,4,false],[24,4.9,3,false],[24,29,3,false],[31,16,3,true]],
   lines:[[9,14,3],[15,20,3],[18,30,3],[31,18,3]], tower:[24,1]
-};
-var DESERT={
-  plaster:["#e0c48e","#cfa86f","#e9dcbd","#c99f72","#d8bd8a"], roof:0xb59469, roofTop:0xc7a878,
-  cobble:30, trim:0xd8bc8c,
-  arches:[[4,14,1,true],[18.5,12,2,true],[18,30,1,true],[13,16,2,false],[34,15,3,true],[12,8,5,false],[29.5,21,5,false]],
-  lines:[[7,17,3],[34,17,3],[24,28,3]], tower:[14,2]
 };
 var built={};
 
@@ -55,7 +48,6 @@ export function mergeStatic(group){
 }
 
 export function buildInferno(){ return buildTown("village",inferno,VILLAGE); }
-export function buildSandgate(){ return buildTown("sandgate",sandgate,DESERT); }
 
 function buildTown(key,L,theme){
   if (built[key]) return built[key];

@@ -63,7 +63,7 @@ Values reassigned from several modules live on `S` in `src/core/state.js`.
 
 ## Free for all
 
-Pick Free For All on the menu for a deathmatch on Dustbowl, a desert map. Up to 8 players, first to 25 kills or the best score after 10 minutes. Health regenerates and you respawn after 3 seconds. Host and invite friends the same way as co-op.
+Pick Free For All on the menu for a deathmatch on Duneside, a desert town, or Jungle Temple. Up to 8 players, first to 25 kills or the best score after 10 minutes. Health regenerates and you respawn after 3 seconds. Host and invite friends the same way as co-op.
 
 ## Co-op
 

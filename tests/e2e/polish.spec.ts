@@ -118,19 +118,25 @@ test('effects and dead zombies do not pile up on the graphics card', async ({ pa
   expect((await counts()).textures).toBeLessThanOrEqual(before.textures + 4);
 });
 
-for (const [mode, side] of [['ffa', 'Free For All'], ['defuse', 'Bomb Defusal']] as const) {
-  test(`${side} can be played on Sandgate`, async ({ page }) => {
-    await page.goto('/');
-    await page.locator(`.mode[data-mode="${mode}"]`).click();
-    await page.locator('#maprow button[data-map="sandgate"]').click();
-    await page.locator('#startbtn').click();
-    await expect.poll(async () => (await hooks(page)).locked, slow).toBe(true);
-    await page.waitForTimeout(4000);
-    await page.reload();
-    await page.locator(`.mode[data-mode="${mode}"]`).click();
-    await expect(page.locator('#maprow button[data-map="sandgate"]')).toHaveAttribute('aria-pressed', 'true');
-  });
-}
+test('only the maps that exist are offered, and a saved deleted map moves to a real one', async ({ page }) => {
+  await page.addInitScript(() => { if (!sessionStorage.getItem('set')) { sessionStorage.setItem('set', '1'); localStorage.setItem('dg_map', 'sandgate'); } });
+  await page.goto('/');
+  const shown = () => page.locator('#maprow button:visible').allTextContents();
+  await page.locator('.mode[data-mode="defuse"]').click();
+  expect(await shown()).toEqual(['Cinder Village', 'Duneside', 'Jungle Temple']);
+  await expect(page.locator('#maprow button[data-map="classic"]')).toHaveAttribute('aria-pressed', 'true');
+  await page.locator('.mode[data-mode="ffa"]').click();
+  expect(await shown()).toEqual(['Duneside', 'Jungle Temple']);
+  await expect(page.locator('#maprow button[data-map="duneside"]')).toHaveAttribute('aria-pressed', 'true');
+  await page.locator('#startbtn').click();
+  await expect.poll(async () => (await hooks(page)).locked, slow).toBe(true);
+  await page.reload();
+  await page.locator('.mode[data-mode="ffa"]').click();
+  await page.locator('#maprow button[data-map="temple"]').click();
+  await page.reload();
+  await page.locator('.mode[data-mode="defuse"]').click();
+  await expect(page.locator('#maprow button[data-map="temple"]')).toHaveAttribute('aria-pressed', 'true');
+});
 
 test('free for all can be played on Duneside', async ({ page }) => {
   await page.goto('/');

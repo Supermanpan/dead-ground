@@ -1,3 +1,4 @@
+import { mapId } from "../modes/layouts";
 import { placeSettings } from "../ui/menu.js";
 import { ffaSpawnAll } from "../modes/ffa.js";
 import { Peer } from "peerjs";
@@ -22,7 +23,7 @@ export function netHostGame(opts){
   if (!netRequireName()) return false;
   netLeaveSession(true);
   netReadName();
-  S.gameMode=S.menuMode; S.mapId=S.menuMap;
+  S.gameMode=S.menuMode; S.mapId=mapId(S.menuMap,S.gameMode);
   NET.mode="host"; NET.myId="p0"; NET.mySlot=0;
   NET.code=netRoomCode();
   NET.codeRestarts=0;

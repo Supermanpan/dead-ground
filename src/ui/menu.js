@@ -40,15 +40,17 @@ function showDifficulty(){
   $("diffnote").textContent=difficulty(S.difficulty).note+" In co-op the host's choice applies.";
 }
 function showMaps(){
+  var now=mapId(S.menuMap,S.menuMode);
   document.querySelectorAll("#maprow button").forEach(function(b){
     b.textContent=mapName(S.menuMode,b.dataset.map);
-    b.setAttribute("aria-pressed",String(b.dataset.map===S.menuMap));
+    b.classList.toggle("hidden",mapId(b.dataset.map,S.menuMode)!==b.dataset.map);   /* not every mode has every map */
+    b.setAttribute("aria-pressed",String(b.dataset.map===now));
   });
 }
 export function chooseMode(mode){
   $("diffrow").classList.toggle("hidden",mode!=="zombies");
   S.menuMode=mode;
-  if (canPick()){ S.gameMode=mode; S.mapId=S.menuMap; }
+  if (canPick()){ S.gameMode=mode; S.mapId=mapId(S.menuMap,mode); }
   $("maprow").classList.toggle("hidden",mode==="zombies");
   showMaps();
   document.querySelectorAll(".mode").forEach(function(b){

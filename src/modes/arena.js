@@ -5,8 +5,7 @@ import { S } from "../core/state.js";
 import { amb, hemi, moon, obstacles, renderer, scene } from "../render/renderer.js";
 import { PLATFORMS, RAMPS } from "../world/zones.js";
 import { ashPS } from "../render/particles.js";
-import { buildDust } from "./dustMap.js";
-import { buildInferno, buildSandgate } from "./infernoMap.js";
+import { buildInferno } from "./infernoMap.js";
 import { buildDuneside } from "./dunesideMap.js";
 import { buildTemple } from "./templeMap.js";
 import { WATER, inRiver, roofed } from "./templeLayout";
@@ -18,13 +17,9 @@ import { mapId } from "./layouts";
 var city=null, current=null;
 
 var MAPS={
-  ffa:{build:buildDust,sky:0x9cc3e6,fog:0xcdbb94,density:0.0035,ground:0x9a7c4c,sun:0xfff0cc},
   defuse:{build:buildInferno,sky:0xa9c6e2,fog:0xd8b891,density:0.0032,ground:0x8a6a52,sun:0xffdfae}
 };
-var SAND={build:buildSandgate,sky:0x8fbce8,fog:0xdcc9a0,density:0.003,ground:0xa8895a,sun:0xfff2d4};
-MAPS["ffa:sandgate"]=SAND;
-MAPS["defuse:sandgate"]=Object.assign({},SAND);
-var DUNE=Object.assign({},SAND,{build:buildDuneside});
+var DUNE={build:buildDuneside,sky:0x8fbce8,fog:0xdcc9a0,density:0.003,ground:0xa8895a,sun:0xfff2d4};
 MAPS["ffa:duneside"]=DUNE;
 MAPS["defuse:duneside"]=Object.assign({},DUNE);
 
@@ -70,7 +65,7 @@ export function arenaTick(dt){
   });
 }
 export function setArena(mode){
-  var id=mapId(S.mapId);
+  var id=mapId(S.mapId,mode);
   var map=(id==="classic"?MAPS[mode]:MAPS[mode+":"+id])||null;
   if (map===current) return;
   if (current) restoreCity();
