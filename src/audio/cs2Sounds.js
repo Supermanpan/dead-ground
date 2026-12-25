@@ -89,17 +89,9 @@ export var cs2Shot={
   }
 };
 
-/* Each step plays at a fraction of the gun's reload time. */
-var reloadSteps={
-  rifle:  [[0.12,1700,0.14],[0.5,1100,0.16],[0.56,2300,0.12],[0.78,2600,0.15],[0.84,1800,0.16]],
-  pistol: [[0.14,2900,0.12],[0.55,1700,0.14],[0.6,3000,0.09],[0.84,3400,0.14]],
-  smg:    [[0.08,2400,0.13],[0.34,1500,0.14],[0.6,2000,0.14],[0.82,3100,0.15],[0.86,2200,0.13]],
-  sniper: [[0.1,1500,0.13],[0.42,1000,0.16],[0.62,1900,0.13],[0.82,1400,0.15],[0.92,2300,0.14]],
-  lmg:    [[0.05,1800,0.13],[0.16,900,0.16],[0.34,2600,0.08],[0.52,700,0.18],[0.66,3800,0.08],[0.8,1600,0.15],[0.92,2400,0.15]],
-  launcher:[[0.15,1200,0.15],[0.55,800,0.14],[0.88,1500,0.16]]
-};
-export function reloadSound(kind,dur){
-  (reloadSteps[kind]||reloadSteps.rifle).forEach(function(s){
+/* steps: [fraction of the reload, pitch, loudness], timed to what the hands do. */
+export function reloadSound(steps,dur){
+  steps.forEach(function(s){
     mechClick(s[0]*dur,s[2],s[1]);
     N({delay:s[0]*dur,dur:0.05,peak:s[2]*0.35,type:"bandpass",freq:s[1]*0.45,q:1.3});
   });

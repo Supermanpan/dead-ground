@@ -3,34 +3,17 @@ import * as THREE from "three";
 import { S } from "../core/state.js";
 import { $, REDUCED, clamp, lerp, rand } from "../core/utils";
 import { camera } from "./renderer.js";
-import { akimboModel, dualModel, flashCore, flashLight, flashSprite, gunModels, handL, handR, viewmodel } from "./guns.js";
-import { reloadPose, window4 } from "./reloadAnim";
+import { akimboModel, dualModel, flashCore, flashLight, flashSprite, gunModels, viewmodel } from "./guns.js";
+import { reloadMove } from "./reloadMoves.js";
+import { buildHands, cameraKnock, poseParts, reloadOffset } from "./reloadRig.js";
 import { shape, sprintFeel } from "./sprintFeel";
 import { WEAPONS } from "../game/state.js";
 import { currentSpread } from "../combat/weapons.js";
 import { updateLaserSight } from "../game/meta.js";
 
-export var HAND_POS;
-
-var _hand=new THREE.Vector3(), _box=new THREE.Box3();
-/* Where a moving part is right now, in viewmodel space, just below it. */
-function handTarget(gm,p){
-  gm.group.updateMatrixWorld(true);
-  _box.setFromObject(p).getCenter(_hand);
-  viewmodel.worldToLocal(_hand);
-  _hand.x+=gm.anim.grab[0]; _hand.y+=gm.anim.grab[1]-0.025; _hand.z+=gm.anim.grab[2];
-  return _hand;
-}
-function animateParts(gm,pose,cycle,rp){
-  var a=gm.anim;
-  if (!a) return;
-  var m=a.mag, seat=m.userData.seat;
-  m.position.set(seat.x+a.drop[0]*pose.mag,seat.y+a.drop[1]*pose.mag,seat.z+a.drop[2]*pose.mag);
-  if (a.loose) m.visible=rp>0.05&&rp<0.82;           /* a shell only shows while being loaded */
-  else m.rotation.x=-pose.mag*0.35;
-  var k=Math.max(pose.action,cycle), home=a.action.userData.seat;
-  a.action.position.set(home.x+a.travel[0]*k,home.y+a.travel[1]*k,home.z+a.travel[2]*k);
-  if (a.swing) a.action.rotation.x=a.swing*k;
+function pumpStroke(p){       /* back, hold, forward */
+  function ease(v){ v=clamp(v,0,1); return v*v*(3-2*v); }
+  return ease((p-0.25)/0.25)*(1-ease((p-0.55)/0.3));
 }
 
 export function updateCameraAndGun(dt){
@@ -85,13 +68,12 @@ export function updateCameraAndGun(dt){
   /* reload, and the bolt or pump working between shots */
   var w=WEAPONS[S.G.weapon];
   var rp=S.G.reloadT>0&&S.G.reloadDur?1-S.G.reloadT/S.G.reloadDur:0;
-  var pose=reloadPose(w.like==="shotgun"&&!w.shellReload?"rifle":w.like||w.id,rp);
-  var cycle=0;
-  if (!rp&&S.G.cycleT>0){
-    var cp=1-S.G.cycleT/S.G.cycleDur;
-    cycle=window4(cp,0.25,0.5,0.55,0.85);
-  }
-  animateParts(gm,pose,cycle,rp);
+  var akimbo=w.id==="pistol"&&S.G.stats.akimbo>0, two=!!w.dual||akimbo, move=reloadMove(w.id,two);
+  if (!move) rp=0;
+  var cp=!rp&&S.G.cycleT>0?1-S.G.cycleT/S.G.cycleDur:0, cycle=cp&&!(move&&move.cycle)?pumpStroke(cp):0;
+  var pose=reloadOffset(move,S.G.weapon,rp,cp,S.G.shellLead||0,dt), kick=REDUCED?[0,0,0,0,0,0]:pose.kick, nod=REDUCED?[0,0,0]:cameraKnock();
+  var px0=pose.p[0]+kick[0], py0=pose.p[1]+kick[1], pz0=pose.p[2]+kick[2];
+  if (!S.spec){ camera.rotation.x+=nod[0]; camera.rotation.y+=nod[1]; camera.rotation.z+=nod[2]; }
   if (gm.kinds) Object.keys(gm.kinds).forEach(function(k){ gm.kinds[k].visible=k===S.G.nadeSel; });
   /* sprinting carries the gun lower and turned aside */
   var low=shape(S.G.gunDown||0)*(1-S.G.ads);
@@ -100,46 +82,25 @@ export function updateCameraAndGun(dt){
   if (w.scope) $("cross").style.visibility=S.G.ads>0.5?"hidden":"visible";
   S.swayX=lerp(S.swayX,0,dt*7); S.swayY=lerp(S.swayY,0,dt*7);
   gm.group.position.set(
-    base.x+S.swayX*(1-adsT)+bobX*0.55+pose.pos[0],
-    base.y+S.swayY*(1-adsT)+bobY*0.7-switchDip+pose.pos[1],
-    base.z+S.G.recoil*0.045+pose.pos[2]);
+    base.x+S.swayX*(1-adsT)+bobX*0.55+px0,
+    base.y+S.swayY*(1-adsT)+bobY*0.7-switchDip+py0,
+    base.z+S.G.recoil*0.045+pz0);
   var meleeSwingRot=S.G.meleeT>0?Math.sin((1-S.G.meleeT/0.32)*Math.PI):0;
-  gm.group.rotation.set(S.G.recoil*0.09*(1-adsT*0.85)+pose.rot[0]+cycle*0.05-meleeSwingRot*0.9,
-    S.swayX*1.6-meleeSwingRot*0.7+0.13*(1-adsT)+pose.rot[1],pose.rot[2]-meleeSwingRot*1.1);
+  gm.group.rotation.set(S.G.recoil*0.09*(1-adsT*0.85)+pose.r[0]+kick[3]+cycle*0.05-meleeSwingRot*0.9,
+    S.swayX*1.6-meleeSwingRot*0.7+0.13*(1-adsT)+pose.r[1]+kick[4],pose.r[2]+kick[5]-meleeSwingRot*1.1);
   if (WEAPONS[S.G.weapon].id==="katana") gm.group.rotation.z+=0.5;
-  /* akimbo left pistol */
-  var showAkimbo=WEAPONS[S.G.weapon].id==="pistol"&&S.G.stats.akimbo>0&&viewmodel.visible;
-  akimboModel.group.visible=!!showAkimbo;
-  if (showAkimbo){
-    akimboModel.group.position.set(-base.x+S.swayX,base.y+bobY*0.7-switchDip,base.z+S.G.recoil*0.045);
-    akimboModel.group.rotation.set(S.G.recoil*0.09,-S.swayX*1.6,0);
+  /* a second pistol mirrors the first; aiming only brings a pair closer */
+  var second=w.dual?dualModel:akimbo?akimboModel:null, shown=viewmodel.visible;
+  if (w.dual){ gm.group.position.x=0.13-0.05*adsT+px0; gm.group.position.y=-0.17+S.swayY+bobY*0.7-switchDip+py0; }
+  akimboModel.group.visible=akimbo&&shown; dualModel.group.visible=!!w.dual&&shown;
+  if (second){
+    second.group.rotation.order="YXZ";
+    second.group.position.set(-gm.group.position.x,gm.group.position.y,gm.group.position.z);
+    second.group.rotation.set(gm.group.rotation.x,-gm.group.rotation.y,-gm.group.rotation.z);
   }
   updateLaserSight(gm);
-  dualModel.group.visible=!!w.dual&&viewmodel.visible;
-  if (w.dual){      /* the other pistol mirrors the first; aiming only brings them closer */
-    gm.group.position.x=0.13-0.05*adsT; gm.group.position.y=-0.17+S.swayY+bobY*0.7-switchDip+pose.pos[1];
-    dualModel.group.position.set(-gm.group.position.x,gm.group.position.y,gm.group.position.z);
-    dualModel.group.rotation.set(gm.group.rotation.x,-gm.group.rotation.y,-gm.group.rotation.z);
-  }
-  var hp=HAND_POS[S.G.weapon]||HAND_POS[["rifle","shotgun","pistol","smg","sniper","lmg"].indexOf(w.like)];
-  handR.position.lerpVectors(hp.r,
-    new THREE.Vector3(hp.r.x-gm.hip.x+gm.ads.x,hp.r.y-gm.hip.y+gm.ads.y,hp.r.z),adsT);
-  handL.position.lerpVectors(hp.l,
-    new THREE.Vector3(hp.l.x-gm.hip.x+gm.ads.x,hp.l.y-gm.hip.y+gm.ads.y,hp.l.z),adsT);
-  handR.position.y+=bobY*0.7-switchDip+pose.pos[1]+narrow*0.05;
-  handL.position.y+=bobY*0.7-switchDip+pose.pos[1]+narrow*0.05;
-  handR.position.x*=1-narrow*0.58; handL.position.x*=1-narrow*0.58;
-  handR.position.z-=narrow*0.34; handL.position.z-=narrow*0.34;
-  /* the left hand leaves the fore-end to work the magazine or action */
-  if (gm.anim){
-    if (pose.toMag>0) handL.position.lerp(handTarget(gm,gm.anim.mag),pose.toMag);
-    var toAct=w.id==="shotgun"||w.pump?Math.max(cycle,pose.toAction):pose.toAction;
-    if (toAct>0) handL.position.lerp(handTarget(gm,gm.anim.action),toAct);
-  }
-  handR.visible=handL.visible=viewmodel.visible&&adsT<0.6;   /* arms stay out of the sight picture */
-  if (w.gear||w.recharge) handL.visible=false;
-  if (w.dual){ handR.position.copy(gm.group.position); handL.position.copy(dualModel.group.position);
-    [handR,handL].forEach(function(h){ h.position.y-=0.08; h.position.z+=0.05; }); }
+  poseParts(gm,move,{id:w.nade?"nade":w.id,gun:S.G.weapon,t:pose.t,rp:rp,cp:cp,pump:cycle,two:two,second:second,
+    show:shown&&adsT<0.6,left:!w.recharge});   /* arms stay out of the sight picture */
   /* muzzle flash decay */
   flashSprite.material.opacity=Math.max(0,flashSprite.material.opacity-dt*22);
   flashCore.material.opacity=Math.max(0,flashCore.material.opacity-dt*26);
@@ -160,16 +121,6 @@ export function initRenderCamera() {
 
 /* ============================== camera & viewmodel ============================== */
 camera.rotation.order="YXZ";
-HAND_POS = [
-  {r:new THREE.Vector3(0.215,-0.3,-0.3),l:new THREE.Vector3(0.205,-0.245,-0.84)},
-  {r:new THREE.Vector3(0.215,-0.3,-0.26),l:new THREE.Vector3(0.205,-0.24,-0.8)},
-  {r:new THREE.Vector3(0.2,-0.285,-0.32),l:new THREE.Vector3(0.17,-0.27,-0.36)},
-  {r:new THREE.Vector3(0.205,-0.29,-0.3),l:new THREE.Vector3(0.2,-0.24,-0.62)},
-  {r:new THREE.Vector3(0.215,-0.3,-0.3),l:new THREE.Vector3(0.205,-0.245,-0.8)},
-  {r:new THREE.Vector3(0.22,-0.31,-0.28),l:new THREE.Vector3(0.21,-0.25,-0.74)},
-  {r:new THREE.Vector3(0.215,-0.3,-0.26),l:new THREE.Vector3(0.205,-0.25,-0.66)},
-  {r:new THREE.Vector3(0.24,-0.32,-0.3),l:new THREE.Vector3(0.05,-0.34,-0.3)},
-  {r:new THREE.Vector3(0.21,-0.21,-0.31),l:new THREE.Vector3(0,-0.6,0)},
-  {r:new THREE.Vector3(0.21,-0.23,-0.33),l:new THREE.Vector3(0,-0.6,0)}
-];
+buildHands();
+gunModels.forEach(function(m){ m.group.rotation.order="YXZ"; });
 }

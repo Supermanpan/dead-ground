@@ -4,6 +4,7 @@ import { showArmorMark } from "../ui/armorMark.js";
 import { solidRay } from "../world/shotWorld.js";
 import { addBulletHole } from "../render/bulletHoles.js";
 import { shieldRay } from "./shield.js";
+import { reloadClicks } from "../render/reloadMoves.js";
 import { attachmentMods } from "../game/attachments";
 import { difficulty } from "../game/difficulty";
 import { isPvp } from "../core/state.js";
@@ -54,8 +55,8 @@ export function startReload(){
   var w=WEAPONS[i], mul=S.G.stats.reloadMul*gunReloadMul(S.G.stats["gun"+i]);
   /* the shotgun takes a moment to start, then loads one shell at a time */
   S.G.reloadT=(w.shellReload?w.reload+0.35:w.reload)*mul;
-  S.G.reloadDur=S.G.reloadT;
-  if (!w.shellReload) sfx.reload(w.like||w.id,S.G.reloadT);
+  S.G.reloadDur=S.G.reloadT; S.G.shellLead=w.shellReload?0.35*mul/S.G.reloadT:0;
+  if (!w.shellReload) sfx.reload(reloadClicks(w.id,w.dual||(w.id==="pistol"&&S.G.stats.akimbo>0)),S.G.reloadT);
   updateWeaponUI();
 }
 export function showReloadMsg(txt){

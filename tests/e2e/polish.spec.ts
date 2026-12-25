@@ -586,13 +586,14 @@ test('bullets leave holes that fade, and only where something is hit', async ({ 
   await page.evaluate(() => {
     const t = (window as any).__deadGround.test;
     t.killAll();
-    t.teleport(0, -47, 0, 0); // facing the warehouse wall
-    t.fire();
+    t.teleport(-6, -46, 0, 0); // facing the warehouse wall
   });
+  await expect.poll(() => page.evaluate(() => (window as any).__deadGround.test.camera()[2]), slow).toBeLessThan(-45); // the view has to get there first
+  await page.evaluate(() => (window as any).__deadGround.test.fire());
   const holes = () => page.evaluate(() => (window as any).__deadGround.test.holes());
   await expect.poll(async () => (await holes()).length, slow).toBeGreaterThan(0);
   const [x, , z] = (await holes())[0];
-  expect(Math.abs(x)).toBeLessThan(2);
+  expect(Math.abs(x + 6)).toBeLessThan(2);
   expect(z).toBeGreaterThan(-52.3);
   expect(z).toBeLessThan(-51);
   const left = await page.evaluate(() => {
@@ -634,4 +635,24 @@ test('turrets cannot see through walls and the shield covers only itself', async
     };
   });
   expect(r).toEqual({ behind: false, open: true, front: true, legs: false, side: false, back: false, head: false });
+});
+
+test('every kind of gun can be fired and reloaded, and the shotgun loads shell by shell', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto('/');
+  await page.locator('.mode[data-mode="ffa"]').click();
+  await page.locator('#startbtn').click();
+  await expect.poll(async () => (await hooks(page)).locked, slow).toBe(true);
+  for (const gun of [0, 1, 2, 4, 6, 11, 14, 20]) { // AK, Nova, USP, AWP, M79, dual pistols, R8, P90
+    await page.evaluate((i) => { const t = (window as any).__deadGround.test; t.unlock(i); t.switchTo(i); }, gun);
+    const ammo = async () => (await hooks(page)).ammo[gun];
+    const full = await ammo();
+    await expect.poll(async () => { await page.evaluate(() => (window as any).__deadGround.test.fire()); return ammo(); }, slow).toBeLessThan(full);
+    await expect.poll(async () => { await page.keyboard.press('r'); return (await hooks(page)).reloadT; }, slow).toBeGreaterThan(0);
+  }
+  await page.evaluate(() => (window as any).__deadGround.test.switchTo(1));
+  const before = (await hooks(page)).ammo[1];
+  await expect.poll(async () => { await page.keyboard.press('r'); return (await hooks(page)).ammo[1]; }, { timeout: 150_000 }).toBe(before + 1);
+  expect(errors).toEqual([]);
 });

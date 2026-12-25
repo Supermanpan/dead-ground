@@ -192,7 +192,7 @@ export function updatePlayer(dt){
       if (gun.shellReload){
         sfx.shell();
         if (need>1&&S.G.reserve[i]>0)
-          S.G.reloadT=S.G.reloadDur=gun.reload*st.reloadMul*gunReloadMul(st["gun"+i]);
+          S.G.shellLead=0, S.G.reloadT=S.G.reloadDur=gun.reload*st.reloadMul*gunReloadMul(st["gun"+i]);
       }
       updateWeaponUI();
     }

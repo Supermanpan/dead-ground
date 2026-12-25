@@ -340,9 +340,9 @@ sfx = {
     if (!claimVoice("dry", 1, 160, 200)) return;
     mechClick(0, 0.09, 3200); mechClick(0.035, 0.05, 2100);
   },
-  reload: function(kind,dur){
+  reload: function(steps,dur){
     if (!claimVoice("reload", 1, 300, 800)) return;
-    reloadSound(kind,dur);
+    reloadSound(steps,dur);
   },
   shell: function(){ shellSound(); },
   swap: function(){

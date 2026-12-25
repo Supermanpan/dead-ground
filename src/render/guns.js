@@ -44,7 +44,7 @@ function studioEnvironment(){
   return tex;
 }
 
-export var viewmodel, gunMetal, gunMetal2, gloveMat, sleeveMat, gunModels, akimboModel, dualModel, knuckleMat, handR, handL, muzzleFlash, flashSprite, flashCore, flashLight;
+export var viewmodel, gunMetal, gunMetal2, gloveMat, sleeveMat, gunModels, akimboModel, dualModel, knuckleMat, muzzleFlash, flashSprite, flashCore, flashLight;
 
 export function vmMesh(geo,mat,x,y,z,parent){
   var m=new THREE.Mesh(geo,mat); m.position.set(x,y,z);
@@ -81,24 +81,6 @@ function triggerGuard(g,z,y){
   profile([[z+0.045,y],[z+0.04,y-0.042],[z-0.035,y-0.042,z,y-0.052],[z-0.045,y],
     [z-0.037,y],[z-0.03,y-0.034],[z+0.032,y-0.034],[z+0.037,y]],0.008,gunMetal,g);
   profile([[z+0.008,y],[z-0.002,y-0.024,z-0.006,y-0.012],[z+0.006,y-0.022],[z+0.016,y]],0.006,steel,g);
-}
-export function makeHand(x,y,z,ry){
-  var g=new THREE.Group(); g.position.set(x,y,z); g.rotation.y=ry||0; viewmodel.add(g);
-  var palm=vmMesh(new THREE.SphereGeometry(0.04,16,12),gloveMat,0,0,0,g); palm.scale.set(0.95,0.9,1.3);
-  for (var f=0;f<4;f++){
-    var a=vmMesh(new THREE.CapsuleGeometry(0.0095,0.028,3,8),gloveMat,(f-1.5)*0.0195,-0.022,-0.026,g);
-    a.rotation.x=1.0;
-    var b=vmMesh(new THREE.CapsuleGeometry(0.0088,0.022,3,8),gloveMat,(f-1.5)*0.0195,-0.042,-0.04,g);
-    b.rotation.x=0.15;
-    vmMesh(new THREE.SphereGeometry(0.0105,8,6),knuckleMat,(f-1.5)*0.0195,0.001,-0.035,g);
-  }
-  var thumb=vmMesh(new THREE.CapsuleGeometry(0.0105,0.036,3,8),gloveMat,0.038,-0.004,-0.018,g);
-  thumb.rotation.z=0.75; thumb.rotation.x=0.85;
-  var cuff=vmMesh(new THREE.CylinderGeometry(0.033,0.036,0.035,14),knuckleMat,0.008,-0.022,0.062,g);
-  cuff.rotation.x=1.3; cuff.rotation.z=-0.2;
-  var arm=vmMesh(new THREE.CylinderGeometry(0.038,0.056,0.26,14),sleeveMat,0.033,-0.066,0.19,g);
-  arm.rotation.x=1.25; arm.rotation.z=-0.25;
-  return g;
 }
 function model(g,muzzle,hip,ads,anim){
   return {group:g,anim:anim||null,muzzle:new THREE.Vector3().fromArray(muzzle),
@@ -197,6 +179,7 @@ export function buildPistol(){
   [-0.0,0.022,0.044].forEach(function(o){ block(0.0345,0.004,0.042,rubber,g,0,-0.055-o*1.2,0.032+o*0.3); });
   triggerGuard(g,-0.045,-0.012);
   tube(0.011,0.036,-0.198,-0.215,steel,g);
+  tube(0.0105,0.036,-0.06,-0.215,steel,g);                                    /* barrel, seen when the slide is back */
   tube(0.0215,0.036,-0.212,-0.41,gunMetal,g);                                 /* suppressor */
   [-0.225,-0.245,-0.38,-0.398].forEach(function(z){ tube(0.0225,0.036,z,z-0.006,gunMetal2,g); });
   var sightFrom=g.children.length;
@@ -306,9 +289,11 @@ export function buildLauncher(){
   profile([[0.075,0.01],[0.15,-0.004,0.11,-0.012],[0.42,-0.04],[0.445,-0.045],[0.43,-0.165],[0.4,-0.162],[0.19,-0.095,0.29,-0.1],[0.12,-0.13],[0.07,-0.05]],0.046,woodMat,g);
   profile([[0.442,-0.043],[0.466,-0.05],[0.45,-0.17],[0.427,-0.167]],0.05,rubber,g);
   triggerGuard(g,0.025,-0.05);
+  var sights=g.children.length;
   [-0.016,0.016].forEach(function(x){ block(0.005,0.07,0.008,gunMetal,g,x,0.103,-0.22); });
   block(0.037,0.006,0.008,gunMetal,g,0,0.11,-0.22); block(0.037,0.006,0.008,gunMetal,g,0,0.138,-0.22);
   block(0.008,0.028,0.012,gunMetal,g,0,0.08,-0.47);
+  g.children.slice(sights).forEach(function(m){ act.add(m); m.position.sub(act.position); });   /* they sit on the barrel */
   var shell=shellPart(g,0,0.033);
   shell.userData.seat.set(0,0.022,-0.03); shell.position.copy(shell.userData.seat);
   return model(g,[0,0.022,-0.52],[0.2,-0.2,-0.42],[0,-0.11,-0.38],{mag:shell,loose:true,action:act,drop:[-0.05,-0.14,0.12],travel:[0,0,0],swing:-0.6,grab:[0,-0.03,0.04]});
@@ -411,13 +396,13 @@ gunModels = [buildRifle(),buildShotgun(),buildPistol(),buildSMG(),buildSniper(),
   var optic=part(g,from); optic.visible=false; gunModels[o[0]].optic=optic;
 });
 /* akimbo: second USP in the left hand */
-akimboModel = buildPistol();
+akimboModel = buildPistol(); akimboModel.mag=akimboModel.anim.mag; akimboModel.action=akimboModel.anim.action;
 akimboModel.group.visible=false;
 /* the left-hand Beretta */
-dualModel = {group:gunModels[gunIndex("dualies")].group.clone(true)};
+var pair=gunModels[gunIndex("dualies")];
+dualModel = {group:pair.group.clone(true)};
+["mag","action"].forEach(function(k){ dualModel[k]=dualModel.group.children[pair.group.children.indexOf(pair.anim[k])]; });
 viewmodel.add(dualModel.group); dualModel.group.visible=false;
-handR = makeHand(0.215,-0.26,-0.32,0);
-handL = makeHand(0.2,-0.235,-0.62,0.15);
 muzzleFlash = new THREE.Group(); viewmodel.add(muzzleFlash);
 flashSprite = glowSprite("rgba(255,180,70,.95)",0.42,0);
 muzzleFlash.add(flashSprite);
