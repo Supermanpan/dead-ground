@@ -75,6 +75,33 @@ test('running into a crouch slides', async ({ page }) => {
   expect(await fired).toBe(true);
 });
 
+test('a slide goes the way you move, not the way you look', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('.mode[data-mode="ffa"]').click();
+  await page.locator('#maprow button[data-map="temple"]').click();
+  await page.locator('#startbtn').click();
+  await expect.poll(async () => (await hooks(page)).locked, slow).toBe(true);
+  // on the south plaza, looking north and running east
+  await page.evaluate(() => (window as any).__deadGround.test.teleport(-10, 27.3, 2.4, 0));
+  await page.keyboard.down('d');
+  await expect.poll(async () => (await hooks(page)).speed, slow).toBeGreaterThan(5);
+  const path = page.evaluate(() => new Promise<{ x: number; z: number }>((done) => {
+    const d = (window as any).__deadGround;
+    let from: { x: number; z: number } | null = null;
+    const watch = () => {
+      const s = d.state();
+      if (s.slide > 0 && !from) from = { x: s.player.x, z: s.player.z };
+      if (from && s.slide <= 0) done({ x: s.player.x - from.x, z: s.player.z - from.z });
+      else requestAnimationFrame(watch);
+    };
+    watch();
+  }));
+  await page.keyboard.down('c');
+  const { x, z } = await path;
+  expect(x).toBeGreaterThan(2);
+  expect(Math.abs(z)).toBeLessThan(0.5);
+});
+
 test('effects and dead zombies do not pile up on the graphics card', async ({ page }) => {
   await deploy(page);
   await page.waitForTimeout(8000);

@@ -92,3 +92,12 @@ export function clipVelocity(vel: Velocity, pushX: number, pushZ: number) {
   vel.x -= nx * into;
   vel.z -= nz * into;
 }
+
+/** Starts a slide: at least `speed`, the way you are already moving, wherever you are looking. */
+export function slideBoost(vel: Velocity, speed: number) {
+  const now = Math.hypot(vel.x, vel.z);
+  if (now < 0.001) return;
+  const k = Math.max(now, speed) / now;
+  vel.x *= k;
+  vel.z *= k;
+}

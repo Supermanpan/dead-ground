@@ -19,7 +19,7 @@ import { joyVec, keys, touchFire } from "../input/input.js";
 import { collideCircle } from "../game/collision.js";
 import { damageZombie, tryFire, updateRecoil } from "../combat/weapons.js";
 import { updateHUD, updateWeaponUI } from "../ui/hud.js";
-import { CROUCH_FACTOR, MOVE, SLIDE_BOOST, SLIDE_TIME, SPRINT_FACTOR, airMove, clipVelocity, gravity, groundMove, jumpSpeed, runSpeed } from "../game/movement";
+import { CROUCH_FACTOR, MOVE, SLIDE_BOOST, SLIDE_TIME, SPRINT_FACTOR, airMove, clipVelocity, gravity, groundMove, jumpSpeed, runSpeed, slideBoost } from "../game/movement";
 import { NET } from "../net/common.js";
 import { netGoDown } from "../net/players.js";
 import { easeSprint, shape, sprintFeel } from "../render/sprintFeel";
@@ -70,19 +70,17 @@ export function updatePlayer(dt){
   if (S.holdStill){ fwd=0; str=0; }            /* buy time, planting, defusing */
   /* Shift = sprint (forward only). Aiming or firing drops you out of it, and
      crouching out of a sprint slides. */
-  var sin=Math.sin(S.player.yaw), cos=Math.cos(S.player.yaw);
   var busy=S.mouseDown||touchFire||S.mouseClicked||S.rmbHeld||S.touchAds;
   var wasSprinting=S.G.sprinting;
   /* Press crouch while running or sprinting. A press in the air slides on landing. */
   if (crouch&&!S.G.crouchHeld) S.G.slideBufferT=0.35;
   S.G.slideBufferT=Math.max(0,S.G.slideBufferT-dt);
   S.G.slideCd=Math.max(0,S.G.slideCd-dt);
-  var moving=Math.hypot(S.player.vel.x,S.player.vel.z)>fullSpeed()*0.75;
-  if (crouch&&S.G.slideBufferT>0&&(wasSprinting||moving)&&fwd>0.1&&S.player.grounded&&
+  var pace=Math.hypot(S.player.vel.x,S.player.vel.z), moving=pace>(wasSprinting?1:fullSpeed()*0.75);
+  if (crouch&&S.G.slideBufferT>0&&moving&&S.player.grounded&&
       S.G.slideT<=0&&S.G.slideCd<=0&&!NET.downed){
     S.G.slideT=SLIDE_TIME; S.G.slideBufferT=0; S.G.slideCd=SLIDE_TIME+0.35;
-    var boost=Math.max(Math.hypot(S.player.vel.x,S.player.vel.z),fullSpeed()*SLIDE_BOOST);
-    S.player.vel.x=-sin*boost; S.player.vel.z=-cos*boost;
+    slideBoost(S.player.vel,fullSpeed()*SLIDE_BOOST);
     sfx.land();
   }
   S.G.crouchHeld=!!crouch;
