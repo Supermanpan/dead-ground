@@ -1,3 +1,4 @@
+import { menuMusicSeek, menuMusicState } from "../audio/menuMusic.js";
 import { bulletHoles, updateBulletHoles } from "../render/bulletHoles.js";
 import { solidRay, wallBetween } from "../world/shotWorld.js";
 import { shielded } from "../combat/shield.js";
@@ -126,7 +127,7 @@ window.__deadGround.test={
   camera:function(){ return camera.position.toArray(); },
   renderer:renderer, scene:scene,
   holes:function(){ return bulletHoles().map(function(h){ return [h.x,h.y,h.z,h.t]; }); },
-  ageHoles:updateBulletHoles,
+  ageHoles:updateBulletHoles, music:menuMusicState, musicSeek:menuMusicSeek,
   ray:solidRay, wallBetween:wallBetween, companionTarget:pickCompanionTarget,
   shield:function(x,y,z,tx,ty,tz){          /* does the nearest armored zombie's shield cover that line? */
     var a=S.G.zombies.filter(function(q){ return q.type==="armored"&&!q.dead; })[0]; a.mesh.group.updateMatrixWorld(true);

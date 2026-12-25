@@ -676,3 +676,28 @@ test('the knife slashes with left click and stabs with right click', async ({ pa
   expect((await hooks(page)).ads).toBe(0); // no aiming down a knife
   expect(errors).toEqual([]);
 });
+
+test('the menu song plays on the title screen, stops in a match and comes back', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto('/');
+  const music = () => page.evaluate(() => (window as any).__deadGround.test.music());
+  await page.locator('.tabs button[data-tab="settings"]').click();
+  await page.locator('#mixbtn1').click();
+  await expect(page.locator('#mix-music')).toBeVisible();
+  await expect.poll(async () => (await music()).at, slow).toBeGreaterThan(1); // really moving along
+  // near its end the second player takes over from the start
+  const turn = (await music()).turn;
+  await page.evaluate(() => (window as any).__deadGround.test.musicSeek(162));
+  await expect.poll(async () => (await music()).turn, slow).not.toBe(turn);
+  expect((await music()).at).toBeLessThan(20);
+  await page.locator('#mixclose').click();
+  await page.locator('.tabs button[data-tab="play"]').click();
+  await page.locator('#startbtn').click();
+  await expect.poll(async () => (await music()).playing, slow).toBe(false);
+  await page.keyboard.press('p');
+  await page.locator('#exitbtn').click();
+  await page.locator('#exitbtn').click();
+  await expect.poll(async () => (await music()).playing, slow).toBe(true);
+  expect(errors).toEqual([]);
+});

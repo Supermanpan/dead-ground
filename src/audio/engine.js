@@ -252,8 +252,8 @@ MASTER_LEVEL = 0.85;
    on purpose; everything still ends at the master compressor and the
    per-effect voice caps, so boosting cannot stack into clipping.
    Mute (M) overrides the master strip; unmuting restores mixer levels. */
-MIXER_KEYS = ["master","guns","fx","zombies","ui"];
-mixer = {master:100, guns:100, fx:100, zombies:100, ui:100};
+MIXER_KEYS = ["master","guns","fx","zombies","ui","music"];
+mixer = {master:100, guns:100, fx:100, zombies:100, ui:100, music:100};
 try{
   _savedMix = JSON.parse(localStorage.getItem("deadground-mixer-v1") || "null");
   if (_savedMix) MIXER_KEYS.forEach(function(k){

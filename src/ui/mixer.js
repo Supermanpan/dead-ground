@@ -2,6 +2,7 @@ import { S } from "../core/state.js";
 import { $ } from "../core/utils";
 import { MIXER_KEYS, applyMixer, applyMute, audio, mixer, resetMixer, setMixer } from "../audio/engine.js";
 import { gunSoundSel, previewGun, sfx, syncMuteButtons } from "../audio/gunSounds.js";
+import { previewMenuMusic } from "../audio/menuMusic.js";
 import { toggleMute } from "../input/input.js";
 
 
@@ -42,7 +43,8 @@ export function mixerTest(key){
   } else if (key === "zombies"){
     sfx.groan(0.16);
     setTimeout(function(){ sfx.hit(); }, 280);
-  } else if (key === "ui"){
+  } else if (key === "music") previewMenuMusic();
+  else if (key === "ui"){
     sfx.pickup();
     setTimeout(function(){ sfx.xp(); }, 240);
   }

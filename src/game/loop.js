@@ -22,6 +22,7 @@ import { updateCoins } from "./coins.js";
 import { updatePlayer } from "../entities/player.js";
 import { updateZombies } from "../entities/zombieAI.js";
 import { updateDmgNumbers, updateHUD, updateWeaponUI } from "../ui/hud.js";
+import { menuMusicTick } from "../audio/menuMusic.js";
 import { updateExpansion } from "../ui/minimap.js";
 import { NET } from "../net/common.js";
 import { netUpdateSquadHUD } from "../net/players.js";
@@ -40,7 +41,7 @@ export function frame(now){
   tuneQuality(real);
   last=now; S.perfNow=now/1000;
   try{
-    updateCursorState(); buyMenuTick();
+    updateCursorState(); buyMenuTick(); menuMusicTick(Math.min(0.25,real));
     /* ambient world life */
     if (!isPvp()||S.inMenu) fireBarrels.forEach(function(fb){
       var fl=0.82+Math.sin(S.perfNow*11+fb.seed)*0.13+Math.sin(S.perfNow*23+fb.seed*2)*0.08;
