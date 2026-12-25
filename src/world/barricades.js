@@ -46,7 +46,7 @@ export function addBarricade(x,z,y,rot,id){
   if (rot) mesh.rotation.y=Math.PI/2;
   scene.add(mesh);
   var o=addObstacle(x,z,rot?0.27:1.12,rot?1.12:0.27,y+1.28,y);
-  o.barricade=true;
+  o.barricade=o.mover=true;
   var b={id:id||nextId++,x:x,y:y,z:z,rot:rot,hp:BARRICADE_HP,mesh:mesh,obstacle:o};
   barricades.push(b);
   return b;
@@ -84,7 +84,7 @@ export function canPlace(x,z){
 /* Place one from the local player's stock, two metres ahead. */
 export function placeBarricade(){
   if (!S.G||S.G.over||NET.downed||NET.dead) return;
-  if (S.G.barricadeStock<=0){ showKillPop("No barricades. Buy one in the shop (B)"); return; }
+  if (S.G.barricadeStock<=0){ showKillPop("No barricades. Buy one with B"); return; }
   var sin=Math.sin(S.player.yaw), cos=Math.cos(S.player.yaw);
   var x=S.player.pos.x-sin*1.9, z=S.player.pos.z-cos*1.9;
   var rot=Math.abs(cos)>=Math.abs(sin)?0:1;

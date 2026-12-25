@@ -1,17 +1,16 @@
-/* What each building is for: the gun dealer, and one service per landmark,
-   each with its own props and sign so they can be told apart. */
+/* What each building is for: one service per landmark, each with
+   its own props so they can be told apart. The gun stand has its own file. */
 import * as THREE from "three";
 import { S } from "../core/state.js";
 import { sfx } from "../audio/gunSounds.js";
 import { MAT, addObstacle, box, cyl, mesh, scene, sph } from "../render/renderer.js";
 import { glowSprite } from "../render/textures.js";
-import { gunModels } from "../render/guns.js";
 import { sparkPS, spawnParticles } from "../render/particles.js";
 import { showKillPop, updateHUD, updateWeaponUI } from "../ui/hud.js";
-import { openShop } from "../ui/shop.js";
 import { netSendStats } from "../net/common.js";
 import { canCarry } from "../combat/nades";
-import { addInteract, makeSign } from "./zones.js";
+import { addInteract } from "./zones.js";
+import { gunStand } from "./gunStand.js";
 
 /* Services shown on the minimap. */
 export var LANDMARKS=[];
@@ -48,42 +47,6 @@ function service(o){
       sfx.pickup(); updateHUD(); updateWeaponUI(); netSendStats();
       spawnParticles(sparkPS,this.x,1.3,this.z,24,0xffd75e,2.8,0.6,-1);
     }});
-}
-function person(x,z,ry){
-  var g=new THREE.Group(); g.position.set(x,0,z); g.rotation.y=ry; scene.add(g);
-  [-0.16,0.16].forEach(function(dx){ prop(box(0.22,0.95,0.26),0x3a4250,dx,0.48,0,g); });
-  prop(box(0.7,0.8,0.36),0x6b7a3a,0,1.36,0,g,0.25);
-  prop(box(0.5,0.34,0.4),0x2a2d22,0,1.36,0.02,g);             /* vest */
-  [-0.47,0.47].forEach(function(dx){ prop(box(0.19,0.42,0.22),0x4d5a28,dx,1.53,0,g); prop(box(0.14,0.36,0.16),0xd9a47a,dx,1.15,0.04,g,0.16); });
-  prop(sph(0.2,18),0xd9a47a,0,1.98,0,g,0.16);
-  prop(box(0.34,0.13,0.1),0x4a2c18,0,1.88,0.15,g);            /* beard */
-  prop(cyl(0.21,0.23,0.13,18),0xc0392b,0,2.16,0,g,0.3);        /* cap */
-  prop(box(0.24,0.04,0.2),0xc0392b,0,2.12,0.24,g,0.3);
-  addObstacle(x,z,0.45,0.35,2.2,0);
-}
-function gunShop(){
-  var cx=-66;
-  /* counter, dealer and his stock */
-  solid(6.4,1.05,0.8,0x6a4526,cx,15.2);
-  prop(box(6.7,0.1,1.0),0x2c2f33,cx,1.1,15.2);
-  person(cx,16.6,Math.PI);
-  prop(box(9,2.6,0.12),0x3a2a1c,cx,2.3,19.62);                /* display wall */
-  [[0,-2.8,2.9],[1,0,2.9],[3,2.8,2.9],[4,-2.8,1.9],[5,0,1.9],[6,2.8,1.9]].forEach(function(o){
-    var g=gunModels[o[0]].group.clone(true);
-    g.traverse(function(c){ if (c.isMesh){ c.visible=true; c.frustumCulled=true; } });
-    g.visible=true; g.position.set(cx+o[1],o[2],19.45); g.rotation.set(0,Math.PI/2,0); g.scale.setScalar(1.9);
-    scene.add(g);
-  });
-  [-2.4,-1.6,1.7,2.5].forEach(function(dx){ prop(box(0.55,0.3,0.4),0x46602f,cx+dx,1.3,15.2); });
-  solid(1.2,0.8,1.2,0x46602f,cx-4.8,17.6);
-  prop(box(1.0,0.5,1.0),0x46602f,cx-4.8,1.05,17.6);
-  makeSign("GUN DEALER",cx,4.05,19.5,Math.PI,"#ffd75e",9,"UPGRADES AND ATTACHMENTS","$");
-  var lamp=new THREE.PointLight(0xffe2b0,14,14,1.8); lamp.position.set(cx,3.9,13.8); scene.add(lamp);
-  beacon(cx,8.2,8,"rgba(255,215,94,.95)");
-  addInteract({kind:"dealer",local:true,x:cx,z:13.9,y:0,r:3.4,markerColor:"rgba(255,215,94,.95)",
-    label:function(){ return "<b>[E]</b> Gun dealer — upgrades and attachments"; },
-    action:function(){ openShop(true); }});
-  LANDMARKS.push({x:cx,z:14,letter:"$",color:"#ffd75e"});
 }
 function warehouseDepot(){
   /* armour bench, forklift and pallets */
@@ -137,7 +100,6 @@ function towers(){
   solid(3.2,1.1,0.7,0x1f3f8a,-46,-45.6);
   prop(box(0.5,0.22,0.35),0x2a6bff,-46.6,1.3,-45.6,null,2);
   prop(box(0.5,0.22,0.35),0xff2a2a,-45.4,1.3,-45.6,null,2);
-  makeSign("POLICE",-52,3.4,-47.4,0,"#5a8dff",8,"FREE GRENADES","P");
   service({name:"Police post",what:"grenade resupply",cost:0,wait:75,x:-46,z:-43.8,color:"rgba(90,141,255,.9)",
     use:function(){
       var got=0;
@@ -150,7 +112,6 @@ function towers(){
   solid(3.6,1.05,0.8,0xb03a48,46,-45.6);
   for (var i=0;i<6;i++) prop(box(0.65,0.1,1.6),i%2?0xf4f1ea:0xd0343f,44.4+i*0.65,2.7,-45.6,null,0.35);
   [44.6,46,47.4].forEach(function(x){ prop(cyl(0.28,0.1,0.75,12),0xc8ccd0,x,0.38,-44.4); });
-  makeSign("DINER",52,3.4,-47.4,0,"#ff7ad9",8,"HOT MEALS","D");
   service({name:"Diner",what:"hot meal: +40 health and a rush",cost:60,wait:45,x:46,z:-43,color:"rgba(255,122,217,.9)",
     use:function(){ S.player.hp=Math.min(S.player.maxhp,S.player.hp+40); S.G.overdriveT=Math.max(S.G.overdriveT,15); }});
   LANDMARKS.push({x:52,z:-52,letter:"D",color:"#ff7ad9"});
@@ -161,7 +122,6 @@ function towers(){
   for (var y=2;y<13;y+=2.2) prop(box(1.2-y*0.05,0.08,0.08),0xd0343f,-44.4,y,46);
   beacon(-44.4,14.3,46,"rgba(255,60,60,.95)");
   prop(sph(0.45,14),0xd8dde2,-46.4,1.7,45.6);
-  makeSign("RADIO",-52,3.4,47.4,Math.PI,"#9be33d",8,"SUPPLY DROPS","R");
   service({name:"Radio tower",what:"call an ammo and armor drop",cost:120,wait:60,x:-46,z:43.6,color:"rgba(155,227,61,.9)",
     use:function(){
       S.player.armor=Math.min(150,S.player.armor+25);
@@ -174,8 +134,8 @@ function towers(){
   solid(1.4,1.6,0.5,0xc0392b,46,45.8);
   prop(cyl(0.5,0.5,0.2,18),0xf0c419,46,1.0,45.4).rotation.x=Math.PI/2;
   prop(cyl(0.22,0.26,0.8,12),0xe02f2f,48,0.4,45,null,0.4);
-  [50,54].forEach(function(x){ prop(box(2.6,2.8,0.2),0xa82a22,x,1.4,47.55,null,0.3); });
-  makeSign("FIRE STATION",52,3.6,47.4,Math.PI,"#ff8a3d",8,"MOLOTOV · SMOKE","F");
+  [50,54].forEach(function(x){ prop(box(2.6,2.8,0.2),0x7c2a22,x,1.38,47.55,null,0.12).rotation.z=x>52?0.07:-0.03;
+    addObstacle(x,47.55,1.3,0.12,2.8,0); });
   service({name:"Fire station",what:"molotov and smoke",cost:50,wait:60,x:46,z:43.8,color:"rgba(255,138,61,.9)",
     use:function(){
       var got=0;
@@ -186,5 +146,5 @@ function towers(){
 }
 export function initWorldServices(){
   LANDMARKS.length=0;
-  gunShop(); warehouseDepot(); sentryWorkshop(); clinic(); towers();
+  gunStand(); warehouseDepot(); sentryWorkshop(); clinic(); towers();
 }

@@ -1,3 +1,4 @@
+import { clearBulletHoles } from "../render/bulletHoles.js";
 import { matchWeapons } from "./arsenal";
 import { mapId } from "../modes/layouts";
 import { difficulty } from "./difficulty";
@@ -79,6 +80,7 @@ export function newGame(){
   clearExpansionFx();
   barrels.forEach(function(b){ b.dead=isPvp(); b.hp=22; b.group.visible=!b.dead; });
   decals.forEach(function(d){ d.mesh.visible=false; });
+  clearBulletHoles();
   if (NET.mode==="guest"){
     S.G.wave=NET.joinWave||1;
     netClearGuestWorld();

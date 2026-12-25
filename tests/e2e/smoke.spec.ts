@@ -113,14 +113,15 @@ test('zombies drop coins and the shop sells for them', async ({ page }) => {
   await page.keyboard.press('b');
   await expect(page.locator('#buymenu')).toBeVisible();
   expect((await state()).paused).toBe(true);
-  await expect(page.locator('#buylist [data-id="smg"]')).toBeDisabled(); // no coins yet
+  await expect(page.locator('#buylist [data-id="turret"]')).toBeDisabled(); // no coins yet
+  await expect(page.locator('#buylist [data-id="smg"]')).toHaveCount(0); // guns are sold at the stand
   await page.evaluate(() => (window as any).__deadGround.test.addCoins(2000));
   await page.keyboard.press('b');
   await expect(page.locator('#buymenu')).toBeHidden();
   expect((await state()).paused).toBe(false);
   const bought = await page.evaluate(() => {
     const t = (window as any).__deadGround.test;
-    const remote = t.shopBuy('up:pistol'); // only the dealer does upgrades
+    const remote = t.shopBuy('up:pistol') || t.shopBuy('gun:smg'); // only at the stand
     t.atDealer();
     const ids = ['gun:smg', 'gun:rifle', 'up:rifle', 'turret', 'barricade', 'armor'];
     const sold = ids.map((id) => t.shopBuy(id));
@@ -239,10 +240,13 @@ test('a run starts with only the pistol, and the dealer points to the guns', asy
   await page.evaluate(() => {
     const t = (window as any).__deadGround.test;
     t.addCoins(500);
-    t.teleport(-66, 12.5);
+    t.teleport(-43.5, 2.7);
   });
   await page.keyboard.press('e');
-  await expect(page.locator('#shop')).toBeVisible();
+  await expect(page.locator('#buymenu')).toBeVisible();
+  await page.locator('#buyupgrades').click();
+  await expect(page.locator('#buymenu')).toBeHidden();
+  await expect(page.locator('#paused')).toBeHidden();
   await expect(page.locator('.shopitem[data-id="up:pistol"]')).toBeVisible();
   await page.locator('#shopguns').click();
   await expect(page.locator('#shop')).toBeHidden();

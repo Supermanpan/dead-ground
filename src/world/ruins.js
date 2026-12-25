@@ -39,20 +39,22 @@ function makeMaterials(){
     slab:lit(slab,0xa8a49c),
     dark:new THREE.MeshStandardMaterial({color:0x14110f,roughness:1}),
     rebar:new THREE.MeshStandardMaterial({color:0x4a2c1c,roughness:0.7,metalness:0.6}),
-    rust:new THREE.MeshStandardMaterial({map:texRust,roughness:0.9,metalness:0.3})
+    rust:new THREE.MeshStandardMaterial({map:texRust,roughness:0.9,metalness:0.3}),
+    wood:new THREE.MeshStandardMaterial({color:0x5c4630,roughness:0.95})
   };
+  Object.keys(mats).forEach(function(k){ mats[k].userData.metres=true; });   /* texture scale is in metres */
   bins={}; Object.keys(mats).forEach(function(k){ bins[k]=[]; });
 }
 var m4=new THREE.Matrix4(), q=new THREE.Quaternion(), eu=new THREE.Euler(), v=new THREE.Vector3(), one=new THREE.Vector3(1,1,1);
 /* queue a geometry at a position/rotation, optionally inside a parent transform */
-function put(key,geo,x,y,z,rx,ry,rz,parent){
+export function put(key,geo,x,y,z,rx,ry,rz,parent){
   var g=geo.index?geo.toNonIndexed():geo.clone();
   eu.set(rx||0,ry||0,rz||0); q.setFromEuler(eu); v.set(x,y,z);
   g.applyMatrix4(m4.compose(v,q,one));
   if (parent) g.applyMatrix4(parent);
   bins[key].push(g);
 }
-function boxG(w,h,d){ return new THREE.BoxGeometry(w,h,d); }
+export function boxG(w,h,d){ return new THREE.BoxGeometry(w,h,d); }
 
 /* The broken top edge of a wall: heights at points from left to right. */
 function jaggedTop(width,height,damage){
@@ -136,12 +138,24 @@ export function ruinedBuilding(x,z,width,depth,height,ry){
     if (Math.random()<0.6) put("dark",boxG(rand(2,width*0.4),FLOOR-0.3,0.3),rand(-width/4,width/4),y-FLOOR/2,-depth/4,0,0,0,parent);
   }
   for (var c=-width/2+2.5;c<width/2-1;c+=4.5) put("slab",boxG(0.45,height*rand(0.35,0.7),0.45),c,height*0.2,0,0,0,rand(-0.03,0.03),parent);
-  if (Math.random()<0.6) put("slab",boxG(rand(4,7),0.3,rand(2.5,4)),rand(-width/4,width/4),rand(1,2.4),depth/2+1.2,rand(0.4,0.9),rand(-0.3,0.3),rand(-0.2,0.2),parent);
+  if (Math.random()<0.6){                                      /* a floor that slid out into the street */
+    var sw=rand(4,7), sd=rand(2.5,4), sx=rand(-width/4,width/4), sy=rand(1,2.4), tilt=rand(0.4,0.9), turn=rand(-0.3,0.3);
+    put("slab",boxG(sw,0.3,sd),sx,sy,depth/2+1.2,tilt,turn,rand(-0.2,0.2),parent);
+    v.set(sx,0,depth/2+1.2).applyMatrix4(parent);
+    var rise=Math.sin(tilt)*sd/2+0.25;
+    addObstacle(v.x,v.z,sw/2-0.1,Math.cos(tilt)*sd/2,sy+rise,Math.max(0,sy-rise)).yaw=ry+turn;
+  }
 }
 
 var heapList=[];
-/* A mound of broken masonry. Visual only, unless a solid core is asked for. */
-export function rubbleHeap(x,z,radius,height,count){ heapList.push([x,z,radius,height,count]); }
+/* A mound of broken masonry. Low ones are only looks; you climb over or walk round the core of a tall one. */
+export function rubbleHeap(x,z,radius,height,count){
+  heapList.push([x,z,radius,height,count]);
+  if (height<0.9||Math.abs(x)>90||Math.abs(z)>90) return;
+  [[0.42,0.42,0],[0.24,0.72,0.8]].forEach(function(s){
+    var o=addObstacle(x,z,radius*s[0],radius*s[0],height*s[1]); o.yaw=s[2]; o.prop=true;
+  });
+}
 function buildRubble(){
   var chunk=new THREE.IcosahedronGeometry(0.5,0), plank=new THREE.BoxGeometry(1,0.16,0.62), rod=new THREE.CylinderGeometry(0.03,0.03,1,4);
   var total=heapList.reduce(function(n,h){ return n+h[4]; },0);
@@ -154,7 +168,7 @@ function buildRubble(){
       var r=Math.pow(Math.random(),0.7)*h[2], a=rand(0,6.283);
       var px=h[0]+Math.cos(a)*r, pz=h[1]+Math.sin(a)*r, py=h[3]*Math.pow(1-r/h[2],1.2)*rand(0.5,1);
       eu.set(rand(0,3),rand(0,3),rand(0,3)); q.setFromEuler(eu); v.set(px,py+0.05,pz);
-      var size=rand(0.18,0.95)*(1-0.45*r/h[2]);
+      var size=rand(0.18,0.95)*(1-0.45*r/h[2])*Math.min(1,0.3+h[3]*0.75);   /* low drifts are small stuff you wade through */
       chunks.setMatrixAt(n,m4.compose(v,q,s.set(size*rand(0.8,1.6),size*rand(0.5,1),size)));
       chunks.setColorAt(n,col.set(choice([0x6b625a,0x7a5345,0x857d72,0x524b47,0x8a6a55])));
       n++;
@@ -181,7 +195,8 @@ function skyline(){
     w.geo.applyMatrix4(m4.compose(v,q,one));
     geos.push(w.geo);
   }
-  scene.add(new THREE.Mesh(mergeGeometries(geos),new THREE.MeshBasicMaterial({color:0x17141a})));
+  var far=new THREE.Mesh(mergeGeometries(geos),new THREE.MeshBasicMaterial({color:0x17141a}));
+  far.userData.noShot=true; scene.add(far);
 }
 
 function fire(x,y,z,size){
@@ -205,8 +220,7 @@ function wreckedBus(x,z,ry){
   put("dark",boxG(10,1.35,2.2),0,2.15,0,0,0,0,parent);
   [-3.6,3.6].forEach(function(wx){ [-1.3,1.3].forEach(function(side){
     put("dark",new THREE.CylinderGeometry(0.55,0.55,0.4,14),wx,0.5,side,Math.PI/2,0,0,parent); }); });
-  var alongX=Math.abs(Math.cos(ry))>0.7;
-  addObstacle(x,z,alongX?5.4:1.5,alongX?1.5:5.4,3.2);
+  addObstacle(x,z,5.25,1.4,3.25).yaw=ry;
 }
 
 /* A free-standing stretch of broken wall, used for cover inside the arena. */
@@ -226,6 +240,19 @@ function rubbleLoose(x,z,len,ry){
   }
 }
 
+/* Ruined masonry for other builders. */
+export function ruinMat(key){ return mats[key]; }
+/* Turns everything queued so far into a handful of meshes. */
+export function flushRuins(){
+  if (heapList.length) buildRubble();
+  heapList.length=0;
+  Object.keys(bins).forEach(function(k){
+    if (!bins[k].length) return;
+    var m=new THREE.Mesh(mergeGeometries(bins[k]),mats[k]);
+    m.receiveShadow=true; scene.add(m);   /* moon shadows from here would double the triangle cost */
+    bins[k]=[];
+  });
+}
 /** Builds the whole ruined city. Called once by initWorldEnvironment(). */
 export function buildRuins(){
   makeMaterials();
@@ -250,19 +277,19 @@ export function buildRuins(){
   /* gutted shells standing in the corner lots: solid cover */
   [[72,36],[-72,36],[72,-36],[-72,-36]].forEach(function(p){
     ruinedBuilding(p[0],p[1],15,9,rand(11,17),p[1]>0?Math.PI:0);
-    addObstacle(p[0],p[1],7.8,4.8,11);
+    addObstacle(p[0],p[1],7.52,4.78,11);
     rubbleHeap(p[0]+rand(-7,7),p[1]+(p[1]>0?-6.5:6.5),3.5,1.3,55);
   });
   [[40,75],[-40,75],[40,-75],[-40,-75]].forEach(function(p){
     ruinedBuilding(p[0],p[1],10,11,rand(10,18),p[0]>0?-Math.PI/2:Math.PI/2);
-    addObstacle(p[0],p[1],5.8,5.3,10);
+    addObstacle(p[0],p[1],5.78,5.02,10);
     rubbleHeap(p[0]-Math.sign(p[0])*7,p[1]+rand(-4,4),3.2,1.4,55);
   });
 
   /* gutted towers on the four corners of the central block */
   [[52,52],[-52,52],[52,-52],[-52,-52]].forEach(function(p){
     ruinedBuilding(p[0],p[1],9,8,rand(15,22),p[1]>0?Math.PI:0);
-    addObstacle(p[0],p[1],4.8,4.3,13);
+    addObstacle(p[0],p[1],4.52,4.28,13);
     rubbleHeap(p[0]-Math.sign(p[0])*6,p[1]-Math.sign(p[1])*6,3,1.2,45);
   });
 
@@ -296,13 +323,7 @@ export function buildRuins(){
     put("rust",boxG(0.8,0.2,0.36),p[0]-Math.sin(p[2])*3.3,0.14,p[1]+Math.cos(p[2])*3.3,0,p[2],0);
   });
 
-  buildRubble();
-  Object.keys(bins).forEach(function(k){
-    if (!bins[k].length) return;
-    var m=new THREE.Mesh(mergeGeometries(bins[k]),mats[k]);
-    m.receiveShadow=true; scene.add(m);   /* moon shadows from here would double the triangle cost */
-    bins[k]=[];
-  });
+  flushRuins();
   skyline();
   [[-98,12,-60,9],[96,9,44,8],[30,7,98,7],[-70,5,97,6],[60,16,-99,10]].forEach(function(f){ fire(f[0],f[1],f[2],f[3]); });
 }

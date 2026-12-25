@@ -43,6 +43,9 @@ import { initFfaBuy } from "./modes/ffaBuy.js";
 import { initBuyMenu } from "./modes/buyMenu.js";
 import { initChat } from "./ui/chat.js";
 import { initGameLoop } from "./game/loop.js";
+import { useShotWorld } from "./world/shotWorld.js";
+import { initBulletHoles } from "./render/bulletHoles.js";
+import { standOnProps } from "./world/props.js";
 
 // Order matters: it is the order the original single script ran in.
 initAudioEngine();
@@ -51,16 +54,30 @@ initRenderTextures();
 initRenderRenderer();
 // Everything the world builders add is the city; free-for-all hides it.
 const beforeCity = scene.children.length;
+// The ruins are scattered at random, but the same way on every computer: in co-op the host
+// decides what a bullet hits, so everybody has to be looking at the same walls.
+const trueRandom = Math.random;
+let seed = 20261224;
+Math.random = () => {
+  seed = (seed + 0x6d2b79f5) | 0;
+  let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+};
 initWorldEnvironment();
 initWorldProps();
 initWorldZones();
+Math.random = trueRandom;
 S.cityObjects = scene.children.slice(beforeCity);
 initRenderParticles();
+initBulletHoles();
 initEntitiesZombies();
 initRenderGuns();
 const beforeServices = scene.children.length;
 initWorldServices();
 S.cityObjects = S.cityObjects.concat(scene.children.slice(beforeServices));
+standOnProps();
+useShotWorld(null);
 initGameState();
 initGameUpgrades();
 initInputInput();

@@ -8,6 +8,8 @@ import { sfx } from "../audio/gunSounds.js";
 import { glowSprite } from "../render/textures.js";
 import { MAT, box, cyl, mesh, scene, sph } from "../render/renderer.js";
 import { barrels } from "../world/props.js";
+import { solidRay } from "../world/shotWorld.js";
+import { addBulletHole } from "../render/bulletHoles.js";
 import { DOORS, FLOODS, INTERACT, groundHeightAt, warehouseLights } from "../world/zones.js";
 import { addDecal, bloodPS, fireArc, fireTracer, sparkPS, spawnParticles } from "../render/particles.js";
 import { removeZombie, animateZombie, buildZombieMesh } from "../entities/zombies.js";
@@ -602,6 +604,13 @@ export function netUpdateGuestWorld(dt){
   });
 }
 /* ---- fx + rewards on guests ---- */
+/* Where somebody else's tracer ends on a wall, leave the hole they made. */
+function markWall(from,to){
+  var dx=to[0]-from[0], dy=to[1]-from[1], dz=to[2]-from[2], len=Math.hypot(dx,dy,dz);
+  if (!(len>0.5)) return;
+  var hit=solidRay({x:from[0],y:from[1],z:from[2]},{x:dx/len,y:dy/len,z:dz/len},len+0.4);
+  if (hit&&hit.t>len-0.4) addBulletHole(from[0]+dx/len*hit.t,from[1]+dy/len*hit.t,from[2]+dz/len*hit.t,hit,0.07);
+}
 export function netApplyFx(fx){
   if (!S.G) return;
   var d=Math.hypot(S.player.pos.x-(fx.x||0),S.player.pos.z-(fx.z||0));
@@ -609,6 +618,7 @@ export function netApplyFx(fx){
     fireTracer(new THREE.Vector3(fx.from[0],fx.from[1],fx.from[2]),
       new THREE.Vector3(fx.to[0],fx.to[1],fx.to[2]),fx.color||0xffd98a,
       {width:fx.width||(isPvp()?2:1.4),life:isPvp()?0.24:0.16,opacity:0.92});
+    markWall(fx.from,fx.to);
   } else if (fx.kind==="arc"){
     var savedMode=NET.mode;
     fireArc(new THREE.Vector3(fx.from[0],fx.from[1],fx.from[2]),

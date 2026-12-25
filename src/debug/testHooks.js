@@ -1,3 +1,6 @@
+import { bulletHoles, updateBulletHoles } from "../render/bulletHoles.js";
+import { solidRay, wallBetween } from "../world/shotWorld.js";
+import { shielded } from "../combat/shield.js";
 import { mapId } from "../modes/layouts";
 import { MOVE } from "../game/movement";
 import { ffaClaim, ffaSpawnAll } from "../modes/ffa.js";
@@ -12,7 +15,7 @@ import { WEAPONS } from "../game/state.js";
 import { UPGRADES, unlockWeapon } from "../game/upgrades.js";
 import { keys, locked, requestLock, resumeGame, toggleMute, updateCursorState } from "../input/input.js";
 import { currentSpread, killZombie, switchWeapon } from "../combat/weapons.js";
-import { callOrbital, companionShots, decoys, deployDecoy, redeployTurrets, syncCompanions } from "../entities/companions.js";
+import { callOrbital, companionShots, decoys, deployDecoy, redeployTurrets, syncCompanions, pickCompanionTarget } from "../entities/companions.js";
 import { spawnZombie } from "../game/spawning.js";
 import { hurtPlayer } from "../entities/player.js";
 import { showKillPop, updateBuffBar } from "../ui/hud.js";
@@ -122,6 +125,12 @@ window.__deadGround.test={
   gainXP:gainXP, hurt:function(n,x,z){ hurtPlayer(n,x,z); },
   camera:function(){ return camera.position.toArray(); },
   renderer:renderer, scene:scene,
+  holes:function(){ return bulletHoles().map(function(h){ return [h.x,h.y,h.z,h.t]; }); },
+  ageHoles:updateBulletHoles,
+  ray:solidRay, wallBetween:wallBetween, companionTarget:pickCompanionTarget,
+  shield:function(x,y,z,tx,ty,tz){          /* does the nearest armored zombie's shield cover that line? */
+    var a=S.G.zombies.filter(function(q){ return q.type==="armored"&&!q.dead; })[0]; a.mesh.group.updateMatrixWorld(true);
+    return shielded(a,{x:x,y:y,z:z},{x:tx,y:ty,z:tz}); },
   keys:keys
 };
 

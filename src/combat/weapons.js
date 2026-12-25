@@ -1,6 +1,9 @@
 import { throwNade } from "./grenades.js";
 import { KNIFE_REACH } from "../modes/ffaRules";
 import { showArmorMark } from "../ui/armorMark.js";
+import { solidRay } from "../world/shotWorld.js";
+import { addBulletHole } from "../render/bulletHoles.js";
+import { shieldRay } from "./shield.js";
 import { attachmentMods } from "../game/attachments";
 import { difficulty } from "../game/difficulty";
 import { isPvp } from "../core/state.js";
@@ -13,7 +16,7 @@ import { S } from "../core/state.js";
 import { $, REDUCED, clamp, lerp, rand } from "../core/utils";
 import { sfx } from "../audio/gunSounds.js";
 import { glowSprite } from "../render/textures.js";
-import { camera, obstacles, scene } from "../render/renderer.js";
+import { camera, scene } from "../render/renderer.js";
 import { barrels } from "../world/props.js";
 import { addDecal, bloodPS, fireArc, fireTracer, sparkPS, spawnParticles } from "../render/particles.js";
 import { flashCore, flashLight, flashSprite, dualModel, gunModels, muzzleFlash } from "../render/guns.js";
@@ -23,7 +26,7 @@ import { coinValue, gunDamageMul, gunReloadMul } from "../game/economy";
 import { dropCoins } from "../game/coins.js";
 import { fullSpeed } from "../entities/player.js";
 import { keys, touchFire } from "../input/input.js";
-import { rayBox, raySegment, raySphere } from "../game/collision.js";
+import { raySegment, raySphere } from "../game/collision.js";
 import { pendingBooms } from "../entities/companions.js";
 import { spawnPickup } from "../game/pickups.js";
 import { showHitmarker, showKillPop, spawnDmgNumber, updateHUD, updateWeaponUI } from "../ui/hud.js";
@@ -186,28 +189,20 @@ function knifeStab(w){
     var yaw=S.player.yaw+[0,-0.16,0.16][i];
     _shootDir.set(-Math.sin(yaw)*Math.cos(S.player.pitch),Math.sin(S.player.pitch),-Math.cos(yaw)*Math.cos(S.player.pitch));
     var reach=KNIFE_REACH;
-    obstacles.forEach(function(o){
-      if (o.barrel) return;
-      var t=rayBox(_origin,_shootDir,o);
-      if (t>0.05&&t<reach) reach=t;
-    });
+    var wall=solidRay(_origin,_shootDir,reach);
+    if (wall) reach=wall.t;
     if (ffaTrace(_origin,_shootDir,reach)) break;
   }
   ffaFlush(w);
 }
 var _head=new THREE.Vector3();
+function holeSize(w){ return w.pellets>1?0.05:w.bolt||w.id==="sniper"||w.id==="deagle"?0.1:0.07; }
 export function shootRay(origin,dir,w){
   var st=S.G.stats;
   var predict=(NET.mode==="guest");
   var summary={hits:0,head:false,kill:false,dmg:0,point:null};
   /* world blockers */
-  var blockT=w.reach||140;
-  if (dir.y<-0.001) blockT=Math.min(blockT,Math.max(0.5,-origin.y/dir.y));
-  for (var i=0;i<obstacles.length;i++){
-    if (obstacles[i].barrel) continue;
-    var t=rayBox(origin,dir,obstacles[i]);
-    if (t>0.4&&t<blockT) blockT=t;
-  }
+  var wall=solidRay(origin,dir,w.reach||140), blockT=wall?wall.t:w.reach||140;
   /* barrels */
   var hitBarrel=null, barrelT=Infinity;
   barrels.forEach(function(b){
@@ -230,7 +225,9 @@ export function shootRay(origin,dir,w){
     var ht=raySphere(origin,dir,headC,(low?0.3:z.boss?0.23:0.2)*s);
     var bt=raySegment(origin,dir,z.pos.x,z.pos.z,z.pos.y+(low?0.05:0.15),z.pos.y+(low?0.7:1.56)*s,(low?0.6:0.36)*s*((z.type==="brute"||z.type==="armored"||z.type==="bloater")?1.3:1));
     /* a ray through the head counts, even where the wide chest volume starts first */
-    if (ht>0&&(bt<0||ht<bt+0.7*s)) hits.push({z:z,t:ht,head:true});
+    var head=ht>0&&(bt<0||ht<bt+0.7*s), guard=shieldRay(z,origin,dir);
+    if (guard>0&&guard<(head?ht:bt>0?bt+0.5:1e9)) hits.push({z:z,t:guard,head:false,shield:true});
+    else if (head) hits.push({z:z,t:ht,head:true});
     else if (bt>0) hits.push({z:z,t:bt,head:false});
   });
   hits.sort(function(a,b){ return a.t-b.t; });
@@ -243,8 +240,7 @@ export function shootRay(origin,dir,w){
     _hitPoint.copy(origin).addScaledVector(dir,hit.t);
     if (predict){
       spawnParticles(bloodPS,_hitPoint.x,_hitPoint.y,_hitPoint.z,7,0x6e120c,2.4,0.5,7);
-      var ry=hit.z.mesh.group.rotation.y;
-      if (hit.z.type==="armored"&&!NET.currentOwner&&-(dir.x*Math.sin(ry)+dir.z*Math.cos(ry))>0.35) showArmorMark();
+      if (hit.shield&&!NET.currentOwner) showArmorMark();
       summary.hits++; summary.head=summary.head||hit.head;
       summary.point=[_hitPoint.x,_hitPoint.y,_hitPoint.z];
       continue;
@@ -257,7 +253,7 @@ export function shootRay(origin,dir,w){
     if (hit.head) dmg*=st.headMul;
     if (crit) dmg*=2.5;
     S.G.hits++;
-    damageZombie(hit.z,dmg,{head:hit.head,crit:crit,point:_hitPoint.clone(),
+    damageZombie(hit.z,dmg,{head:hit.head,shield:hit.shield,crit:crit,point:_hitPoint.clone(),
       dir:dir.clone(),elemental:true,ownerId:NET.currentOwner||null});
     summary.hits++; summary.head=summary.head||hit.head;
     summary.kill=summary.kill||hit.z.dead; summary.dmg+=dmg;
@@ -283,8 +279,9 @@ export function shootRay(origin,dir,w){
       hitBarrel.hp-=w.dmg*st.dmgMul*gunDamageMul(st["gun"+WEAPONS.indexOf(w)]);
       if (hitBarrel.hp<=0) explodeBarrel(hitBarrel);
     }
-  } else if (dealt===0&&blockT<(w.reach||140)){
+  } else if (dealt===0&&wall){
     _hitPoint.copy(origin).addScaledVector(dir,blockT);
+    addBulletHole(_hitPoint.x,_hitPoint.y,_hitPoint.z,wall,holeSize(w));
     spawnParticles(bloodPS,_hitPoint.x,_hitPoint.y,_hitPoint.z,5,0x8a8d88,1.6,0.4,6);
     spawnParticles(sparkPS,_hitPoint.x,_hitPoint.y,_hitPoint.z,3,0xffd98a,2.2,0.22,5);
     endT=blockT;
@@ -383,8 +380,8 @@ export function damageZombie(z,dmg,opts){
   if (z.type==="armored"&&opts.dir){
     var fx=Math.sin(z.mesh.group.rotation.y), fz=Math.cos(z.mesh.group.rotation.y);
     var frontal=-(opts.dir.x*fx+opts.dir.z*fz);
-    if (frontal>0.35){
-      dmg*=opts.head?0.55:0.22;
+    if (opts.shield){
+      dmg*=0.22;
       var apt=opts.point||new THREE.Vector3(z.pos.x,z.pos.y+1.3,z.pos.z);
       spawnParticles(sparkPS,apt.x,apt.y,apt.z,7,0xffd98a,3,0.3,5);
       sfx.clank();

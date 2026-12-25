@@ -39,16 +39,18 @@ var open=false, category=0, shop=null, shops={}, face="", bought=[], previous=[]
 
 export function buyMenuOpen(){ return open; }
 /* One shop per game mode: categories, items, card, buy, money, clock, color, blocked, and optionally
-   extras (auto-buy, re-buy and gifts), hint, opened and closed. */
+   extras (auto-buy, re-buy and gifts), upgrades, hint, opened and closed. */
 export function registerShop(mode,s){ shops[mode]=s; }
 function inCategory(cat){ return shop.items().filter(function(i){ return i.cat===cat.id; }); }
 
-export function openBuyMenu(){
-  shop=shops[S.gameMode];
+/* which: a shop other than the one this mode opens with B. */
+export function openBuyMenu(which){
+  shop=shops[which||S.gameMode];
   open=S.buyOpen=true; category=0; clearKeys();
   S.mouseDown=false; S.mouseClicked=false; S.rmbHeld=false;
   if (shop.opened) shop.opened();
   ["buyagain","buyauto"].forEach(function(id){ $(id).classList.toggle("hidden",!shop.extras); });
+  $("buyupgrades").classList.toggle("hidden",!shop.upgrades);
   $("buylist").style.setProperty("--cols",shop.categories().length);
   $("buymenu").classList.remove("hidden");
   hint(); renderBuyMenu(); exitLock();
@@ -59,10 +61,10 @@ export function closeBuyMenu(relock){
   if (shop.closed) shop.closed(relock);
   if (relock) requestLock();
 }
-export function toggleBuyMenu(){
+export function toggleBuyMenu(which){
   if (open){ closeBuyMenu(true); return; }
-  var why=shops[S.gameMode].blocked();
-  if (why===false) openBuyMenu(); else if (why) showKillPop(why);
+  var why=shops[which||S.gameMode].blocked();
+  if (why===false) openBuyMenu(which); else if (why) showKillPop(why);
 }
 /* Called every frame: shuts the menu when the run ends underneath it. */
 export function buyMenuTick(){
@@ -162,5 +164,6 @@ function drawFace(){
 export function initBuyMenu(){
   $("buyauto").addEventListener("click",function(){ shop.auto(); });
   $("buyagain").addEventListener("click",rebuy);
+  $("buyupgrades").addEventListener("click",function(){ shop.upgrades(); });
   $("buyback").addEventListener("click",function(){ closeBuyMenu(true); });
 }

@@ -2,9 +2,23 @@ import * as THREE from "three";
 import { rand } from "../core/utils";
 import { glowSprite, texRust } from "../render/textures.js";
 import { standingWall } from "./ruins.js";
-import { MAT, addObstacle, box, cyl, mesh, scene } from "../render/renderer.js";
+import { PLATFORMS } from "./zones.js";
+import { MAT, addObstacle, box, cyl, mesh, obstacles, scene } from "../render/renderer.js";
 
 export var barrels, fireBarrels;
+/* A collision box turned with its prop. ox, oz: offset from the prop's centre, in its own directions. */
+export function propBox(x,z,ry,hw,hd,h,y0,ox,oz){
+  ox=ox||0; oz=oz||0;
+  var c=Math.cos(ry), s=Math.sin(ry), o=addObstacle(x+ox*c+oz*s,z-ox*s+oz*c,hw,hd,h,y0||0);
+  o.yaw=ry; o.prop=true;
+  return o;
+}
+/* You can stand on anything you can jump onto, instead of sinking into it. */
+export function standOnProps(){
+  obstacles.forEach(function(o){
+    if (o.prop&&!o.mover&&o.h-(o.y0||0)<2.2) PLATFORMS.push({x:o.x,z:o.z,hw:o.hw,hd:o.hd,y:o.h,yaw:o.yaw});
+  });
+}
  /* ambient burning barrels */
 /* A side view ([x,y] points) extruded across the width. Four-value points are curves [x,y,ctrlX,ctrlY]. */
 function sideShape(points,width,bevel,mat,parent){
@@ -50,8 +64,8 @@ export function makeCar(x,z,ry,color,burnt,y){
     if (burnt) w.scale.y=0.86;
   });
   if (burnt) g.rotation.z=rand(-0.03,0.03);
-  var alongX=Math.abs(Math.cos(ry))>0.7;
-  addObstacle(x,z, alongX?2.35:1.15, alongX?1.15:2.35, (y||0)+1.55, y||0);
+  y=y||0;
+  propBox(x,z,ry,2.33,0.94,y+1,y); propBox(x,z,ry,1.2,0.82,y+1.55,y+1,-0.28);     /* body, then cabin */
   return g;
 }
 export function makeCrate(x,z,y,s,ry){
@@ -63,6 +77,7 @@ export function makeCrate(x,z,y,s,ry){
       mesh(box(s,t,t), MAT.wood, 0,a,b,g); mesh(box(t,s,t), MAT.wood, a,0,b,g); mesh(box(t,t,s), MAT.wood, a,b,0,g);
     });
   });
+  propBox(x,z,ry||0,s/2,s/2,y+s,y);
   [-1,1].forEach(function(f){
     mesh(box(s*1.18,t*0.8,t*0.4), MAT.wood, 0,0,f*s*0.48,g).rotation.z=Math.PI/4*f;
   });
@@ -74,8 +89,7 @@ export function makeBarrier(x,z,ry){
   var inner=new THREE.Group(); inner.rotation.y=Math.PI/2; g.add(inner);
   sideShape([[-0.36,0],[0.36,0],[0.36,0.1],[0.2,0.34],[0.12,1.02],[-0.12,1.02],[-0.2,0.34],[-0.36,0.1]],2.6,0.03,MAT.concrete,inner);
   var stripe=mesh(box(2.62,0.14,0.32), MAT.cone, 0,0.66,0,g); stripe.castShadow=false;
-  var alongX=Math.abs(Math.cos(ry))>0.7;
-  addObstacle(x,z, alongX?1.35:0.45, alongX?0.45:1.35, 1.05);
+  propBox(x,z,ry,1.31,0.3,1.03);
 }
 export function makeDumpster(x,z,ry){
   var g=new THREE.Group(); g.position.set(x,0,z); g.rotation.y=ry; scene.add(g);
@@ -86,8 +100,7 @@ export function makeDumpster(x,z,ry){
   [[-0.95,0.45],[0.95,0.45],[-0.95,-0.45],[0.95,-0.45]].forEach(function(wp){
     mesh(cyl(0.13,0.13,0.09,10), MAT.tire, wp[0],0.13,wp[1],g).rotation.x=Math.PI/2;
   });
-  var alongX=Math.abs(Math.cos(ry))>0.7;
-  addObstacle(x,z, alongX?1.25:0.75, alongX?0.75:1.25, 1.45);
+  propBox(x,z,ry,1.17,0.62,1.42);
 }
 export function makeBarrel(x,z,explosive,burning,y){
   y=y||0;
@@ -110,7 +123,8 @@ export function makeBarrel(x,z,explosive,burning,y){
     pl.position.set(x,y+1.7,z); scene.add(pl);
     fireBarrels.push({x:x,z:z,y:y,light:pl,glow:fl,seed:rand(0,9)});
   }
-  var ob=addObstacle(x,z,0.42,0.42,y+0.98,y); ob.barrel=true;
+  var ob=addObstacle(x,z,0.32,0.32,y+0.96,y); ob.barrel=true; ob.group=g;
+  if (explosive) g.userData.noShot=true;                      /* these are shot by their own rule */
   return g;
 }
 
@@ -131,7 +145,7 @@ fireBarrels = [];
   makeCar(-6,30,Math.PI/2+0.35,0x585049,false);
 
   makeBarrier(6.5,-14,0); makeBarrier(-6.5,14,0);
-  makeBarrier(-14,0,Math.PI/2); makeBarrier(14,0,Math.PI/2);
+  makeBarrier(-14,-3.6,Math.PI/2); makeBarrier(14,0,Math.PI/2);
   makeBarrier(20,2,0.0); makeBarrier(-20,-2,Math.PI/2);
   makeBarrier(9,22,Math.PI/2); makeBarrier(-9,-22,Math.PI/2);
 
@@ -143,14 +157,12 @@ fireBarrels = [];
     makeCrate(p[0],p[1],0,1.15,rand(0,0.4));
     makeCrate(p[0]+1.25,p[1]+0.3,0,1.0,rand(0,0.4));
     if (Math.random()<0.8) makeCrate(p[0]+0.3,p[1]-0.2,1.15,0.9,rand(0,0.5));
-    addObstacle(p[0]+0.6,p[1],1.35,0.85,2.1);
   });
 
   /* ruined interior walls (cover) */
   function ruinWall(x,z,len,ry,h){
     standingWall(x,z,len,ry,h);
-    var alongX=Math.abs(Math.cos(ry))>0.7;
-    addObstacle(x,z, alongX?len/2:0.4, alongX?0.4:len/2, h+0.6);
+    propBox(x,z,ry,len/2,0.24,h+0.6);
   }
   ruinWall(-26,26,7,0,2.6); ruinWall(-29.5,22.5,7,Math.PI/2,2.2);
   ruinWall(26,-26,7,0,2.8); ruinWall(29.5,-22.5,7,Math.PI/2,2.0);
@@ -187,7 +199,7 @@ fireBarrels = [];
         limbs(joint,len*rand(0.58,0.76),r*0.56,depth-1);
       }
     })(g,2.6,0.24,4);
-    addObstacle(p[0],p[1],0.4,0.4,3.6);
+    addObstacle(p[0],p[1],0.24,0.24,3.6);
   });
   /* perimeter wreck ring so arena edge reads as blocked */
   for (var e=-40;e<=40;e+=8){

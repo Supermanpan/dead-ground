@@ -95,7 +95,8 @@ var HOLDS={
   pistol:{at:[0.05,0.47,0.42],fore:[-0.03,-0.08,-0.02]},
   blade:{at:[0.2,0.36,0.36],free:[-0.14,0.36,0.3]}
 };
-function gunParts(i){
+/* A gun as a few merged meshes, muzzle towards +z. */
+export function gunParts(i){
   if (guns[i]) return guns[i];
   var model=gunModels[i], src=(model.kinds?model.kinds.he:model.group).clone(true), list=[];
   src.visible=true; src.position.set(0,0,0); src.rotation.set(0,Math.PI,0); src.updateMatrixWorld(true);
@@ -123,7 +124,7 @@ function aim(out,dir,ref){
   return out.setFromRotationMatrix(basis.makeBasis(ax,ay,az));
 }
 /* Bends an arm so its palm lands on a point given from the hips. */
-function reach(arm,to,hint,palm){
+export function reach(arm,to,hint,palm){
   var s=arm.sh.position, a=0.28, b=0.31;
   u.copy(to).sub(s); var l=Math.min(Math.max(u.length(),0.12),0.588); u.normalize();
   var c=(a*a+l*l-b*b)/(2*a*l);

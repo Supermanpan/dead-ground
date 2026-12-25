@@ -1,5 +1,5 @@
 import { ATTACHMENTS, add, fits, has } from "../game/attachments";
-/* Coins: the zombie buy menu (press B) and the dealer's workshop. */
+/* Coins: supplies from the buy menu anywhere (press B); guns, upgrades and attachments at the gun stand. */
 import { isPvp } from "../core/state.js";
 import { S } from "../core/state.js";
 import { $ } from "../core/utils";
@@ -14,7 +14,7 @@ import { switchWeapon } from "../combat/weapons.js";
 import { exitLock, playActive, requestLock, showPause } from "../input/input.js";
 import { NET, netSendStats } from "../net/common.js";
 import { BUY_CATEGORIES, BUY_ITEMS } from "../modes/defuseRules";
-import { registerShop, renderBuyMenu, toggleBuyMenu } from "../modes/buyMenu.js";
+import { closeBuyMenu, registerShop, renderBuyMenu, toggleBuyMenu } from "../modes/buyMenu.js";
 import { updateBuffBar, updateHUD, updateWeaponUI } from "./hud.js";
 
 function upgradeById(id){ return UPGRADES.find(function(u){ return u.id===id; }); }
@@ -78,8 +78,9 @@ export function shopOffers(){
   });
   return out;
 }
-/* The dealer works on guns you own; everything else is in the buy menu, anywhere (B). */
-function dealerOnly(o){ return o.cat==="Gun upgrades"||o.cat==="Scopes"||o.cat.indexOf("Attachments")===0; }
+/* Everything to do with guns is sold at the stand only. */
+function dealerOnly(o){ return o.cat==="Guns"||workshop(o); }
+function workshop(o){ return o.cat==="Gun upgrades"||o.cat==="Scopes"||o.cat.indexOf("Attachments")===0; }
 function onSale(){ return shopOffers().filter(function(o){ return S.atDealer||!dealerOnly(o); }); }
 export function buyShop(id){
   if (!S.G||S.G.over||NET.downed||NET.dead) return false;
@@ -96,7 +97,7 @@ export function buyShop(id){
   return true;
 }
 export function renderShop(){
-  var root=$("shopitems"), offers=onSale().filter(dealerOnly), cats=[];
+  var root=$("shopitems"), offers=onSale().filter(workshop), cats=[];
   $("shopcoins").textContent=S.G.coins;
   offers.forEach(function(o){ if (cats.indexOf(o.cat)<0) cats.push(o.cat); });
   root.textContent="";
@@ -134,23 +135,33 @@ export function closeShop(resume){
   if (NET.mode==="solo") S.paused=false;
   if (resume) requestLock();
 }
-export function shopToBuyMenu(){ closeShop(false); toggleBuyMenu(); }
+export function shopToBuyMenu(){ closeShop(false); openGunShop(); }
+/* The rack at the gun stand. */
+export function openGunShop(){ toggleBuyMenu("stand"); }
+var toWorkshop=false;
 /* Esc cannot re-lock the mouse, so it lands on the pause menu. */
 export function escapeShop(){ closeShop(false); showPause(); }
 
-/* The columns of the zombie buy menu. Guns share the match modes' columns. */
-var ZOMBIE_CATEGORIES=[{id:"supplies",name:"Supplies"},{id:"tech",name:"Tech"}]
-  .concat(BUY_CATEGORIES.filter(function(c){ return ["pistols","smgs","midtier","rifles"].indexOf(c.id)>=0; }),[{id:"special",name:"Special"}]);
+/* The columns of the two zombie menus. Guns share the match modes' columns. */
+var SUPPLY_CATEGORIES=[{id:"supplies",name:"Supplies"},{id:"tech",name:"Tech"},{id:"grenades",name:"Grenades"}];
+var GUN_CATEGORIES=BUY_CATEGORIES.filter(function(c){ return ["pistols","smgs","midtier","rifles"].indexOf(c.id)>=0; }).concat([{id:"special",name:"Special"}]);
 var SUPPLIES=["barricade","medkit","ammo","armor","maxhp","regen","stim"];
-function zombieItems(){
-  var offers={}; shopOffers().forEach(function(o){ offers[o.id]=o; });
+function offersById(){ var out={}; shopOffers().forEach(function(o){ out[o.id]=o; }); return out; }
+function supplyItems(){
+  var offers=offersById();
   var out=SHOP_ITEMS.filter(function(i){ return offers[i.id]; }).map(function(i){
     return {id:i.id,name:i.name,desc:i.desc,cat:SUPPLIES.indexOf(i.id)>=0?"supplies":"tech",offer:offers[i.id]}; });
   out.sort(function(a,b){ return SUPPLIES.indexOf(a.id)-SUPPLIES.indexOf(b.id); });
+  BUY_ITEMS.forEach(function(i){
+    if (i.nade) out.push({id:i.id,name:i.name,cat:"grenades",nade:i.nade,offer:offers["nade:"+i.nade],desc:NADE_DESC[i.nade]});
+  });
+  return out;
+}
+function gunItems(){
+  var offers=offersById(), out=[];
   function gun(i,cat){ var o=offers["gun:"+WEAPONS[i].id]; out.push({id:WEAPONS[i].id,name:WEAPONS[i].name,cat:cat,gun:i,offer:o,desc:o&&o.desc}); }
   BUY_ITEMS.forEach(function(i){
-    if (i.nade) out.push({id:i.id,name:i.name,cat:"special",nade:i.nade,offer:offers["nade:"+i.nade],desc:NADE_DESC[i.nade]});
-    else if (i.gun!==undefined) gun(i.gun,i.id==="pistol"?"pistols":i.cat==="equipment"?"special":i.cat);
+    if (i.gun!==undefined) gun(i.gun,i.id==="pistol"?"pistols":i.cat==="equipment"?"special":i.cat);
   });
   gun(6,"special"); gun(7,"special");
   return out;
@@ -158,9 +169,7 @@ function zombieItems(){
 export function initUiShop(){
   $("shopclose").addEventListener("click",function(){ closeShop(true); });
   $("shopguns").addEventListener("click",shopToBuyMenu);
-  registerShop("zombies",{
-    categories:function(){ return ZOMBIE_CATEGORIES; },
-    items:zombieItems,
+  var both={
     card:function(item){
       var o=item.offer;
       if (!o) return {label:"Owned",owned:true,off:true};
@@ -171,10 +180,20 @@ export function initUiShop(){
     buy:function(item){ if (item.offer) buyShop(item.offer.id); },
     money:function(){ return "● "+S.G.coins+" coins"; },
     clock:function(){ return [NET.mode==="solo"?"The game is paused while you shop":"The horde does not stop while you shop",""]; },
-    hint:"Upgrades, scopes and attachments: visit the gun dealer ($ on the map).",
     color:function(){ return (NET.players[NET.myId]||{}).color||"#e08a2a"; },
     blocked:function(){ return S.shopOpen||!playActive()||S.leveling||NET.pauseOverlay||NET.downed||NET.dead?"":false; },
     opened:function(){ if (NET.mode==="solo") S.paused=true; },
-    closed:function(relock){ if (NET.mode==="solo") S.paused=false; if (!relock&&!S.G.over&&!S.inMenu) showPause(); }
-  });
+    closed:function(relock){ if (NET.mode==="solo") S.paused=false; if (!relock&&!toWorkshop&&!S.G.over&&!S.inMenu) showPause(); }
+  };
+  registerShop("zombies",Object.assign({},both,{
+    categories:function(){ return SUPPLY_CATEGORIES; }, items:supplyItems,
+    hint:"Guns, upgrades and attachments are sold at the gun shop, at the mouth of the alley ($ on the map)."
+  }));
+  registerShop("stand",Object.assign({},both,{
+    categories:function(){ return GUN_CATEGORIES; }, items:gunItems,
+    hint:"Bought guns are yours for the rest of the run.",
+    opened:function(){ both.opened(); S.atDealer=true; },
+    closed:function(relock){ S.atDealer=false; both.closed(relock); },
+    upgrades:function(){ toWorkshop=true; closeBuyMenu(false); toWorkshop=false; openShop(true); }
+  }));
 }

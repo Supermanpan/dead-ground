@@ -51,7 +51,7 @@ export function buildInferno(){ return buildTown("village",inferno,VILLAGE); }
 
 function buildTown(key,L,theme){
   if (built[key]) return built[key];
-  var CELL=L.CELL, PROPS=L.PROPS, PROP_SIZE=L.PROP_SIZE, SITES=L.SITES, SIZE=L.SIZE,
+  var CELL=L.CELL, PROPS=L.PROPS, PROP_BOXES=L.PROP_BOXES, SITES=L.SITES, SIZE=L.SIZE,
     cellX=L.cellX, cellZ=L.cellZ, isOpen=L.isOpen, wallRects=L.wallRects;
   var marks=new THREE.Group();   /* bomb site paint, hidden outside defusal */
   var group=new THREE.Group(), obstacles=[], platforms=[], ramps=[];
@@ -165,11 +165,13 @@ function buildTown(key,L,theme){
     var w=cyl(0.42,0.42,0.3,0x141414,x,0.42,dz,g); w.rotation.z=Math.PI/2; }); }); }
 
   PROPS.forEach(function(p){
-    var kind=p[0], s=PROP_SIZE[kind], x=cellX(p[1]), z=cellZ(p[2]);
+    var kind=p[0], x=cellX(p[1]), z=cellZ(p[2]);
     var g=new THREE.Group(); g.position.set(x,0,z); group.add(g);
     BUILD[kind](g);
-    collide(x,z,s[0],s[1],s[2]);
-    if (s[2]<=1.2) platforms.push({x:x,z:z,hw:s[0]/2+0.1,hd:s[1]/2+0.1,y:s[2]});
+    PROP_BOXES[kind].forEach(function(b){
+      collide(x+b[0],z+b[1],b[2],b[3],b[4],b[5]);
+      if (b[4]<=1.7&&b[2]>0.3&&b[3]>0.3) platforms.push({x:x+b[0],z:z+b[1],hw:b[2]/2,hd:b[3]/2,y:b[4]});
+    });
   });
 
   /* arches over the chokepoints: [col,row,cells wide,runs east-west] */

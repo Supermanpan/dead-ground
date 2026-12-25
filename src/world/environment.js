@@ -101,6 +101,7 @@ ARENA = 88;
     v.set(cx+rand(-0.3,0.3),0.12,cz+rand(-0.3,0.3)); sc.set(1,rand(0.4,1.4),1);
     weed.setMatrixAt(k,m4.compose(v,q,sc));
   }
+  paper.userData.noShot=weed.userData.noShot=true;
   paper.receiveShadow=true; weed.receiveShadow=true; scene.add(paper); scene.add(weed);
 
   /* sidewalks */
@@ -116,7 +117,7 @@ ARENA = 88;
       var gr=g.createRadialGradient(64,64,4,64,64,63);
       gr.addColorStop(0,"rgba(255,170,80,.22)"); gr.addColorStop(0.6,"rgba(255,140,60,.07)"); gr.addColorStop(1,"rgba(0,0,0,0)");
       g.fillStyle=gr; g.fillRect(0,0,128,128); })});
-  var lampPos=[[-16,-16],[16,-16],[-16,16],[16,16],[0,-30],[0,30],[-30,0],[30,0],[0,-47],[47,0],[0,47],[-47,0],[64,-64],[-64,64]];
+  var lampPos=[[-16,-16],[16,-16],[-16,16],[16,16],[0,-30],[0,30],[-30,0],[30,0],[0,-47],[47,0],[0,47],[-49.5,-5],[64,-64],[-64,64]];
   lampPos.forEach(function(p,i){
     var g=new THREE.Group(); g.position.set(p[0],0,p[1]); scene.add(g);
     var toward=Math.atan2(-p[1],-p[0]); g.rotation.y=-toward;
@@ -137,7 +138,7 @@ ARENA = 88;
       pl.position.set(p[0]+Math.cos(toward)*2.05, 6.2, p[1]+Math.sin(toward)*2.05);
       scene.add(pl); window.__lampLights.push(pl);
     }
-    addObstacle(p[0],p[1],0.32,0.32,6.4);
+    addObstacle(p[0],p[1],0.17,0.17,6.4);
   });
 
   /* power poles + sagging wires */
@@ -147,7 +148,7 @@ ARENA = 88;
     var cross=mesh(box(2.4,0.14,0.14), MAT.woodDark, p[0],8.5,p[1]);
     cross.rotation.y=rand(0,1);
     poleTops.push(new THREE.Vector3(p[0],8.6,p[1]));
-    addObstacle(p[0],p[1],0.34,0.34,9);
+    addObstacle(p[0],p[1],0.17,0.17,9);
   });
   var wireMat=new THREE.LineBasicMaterial({color:0x05070a,transparent:true,opacity:0.85});
   [[0,2],[1,3],[0,1],[2,3]].forEach(function(pair){

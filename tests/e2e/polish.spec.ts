@@ -463,16 +463,22 @@ test('free for all buy menu: everything is free, any time, and kept after dying'
   expect(errors).toEqual([]);
 });
 
-test('zombie buy menu sells every gun for coins, and the keys follow the order bought', async ({ page }) => {
+test('the gun stand sells every gun and B sells the rest, and the keys follow the order bought', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await deploy(page);
   await page.evaluate(() => (window as any).__deadGround.test.addCoins(20000));
   await page.keyboard.press('b');
-  await expect(page.locator('#buylist .buycol')).toHaveCount(7);
-  const ids = await page.locator('#buylist .buycard').evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.id));
-  for (const id of ['famas', 'zeus', 'katana', 'launcher', 'barricade', 'turret', 'molotov']) expect(ids).toContain(id);
-  for (const id of ['famas', 'zeus', 'barricade', 'armor', 'molotov']) await page.locator(`#buylist [data-id="${id}"]`).click();
+  await expect(page.locator('#buylist .buycol')).toHaveCount(3);
+  const ids = () => page.locator('#buylist .buycard').evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.id));
+  expect(await ids()).not.toContain('famas');
+  for (const id of ['barricade', 'armor', 'molotov']) await page.locator(`#buylist [data-id="${id}"]`).click();
+  await page.keyboard.press('b');
+  await expect.poll(async () => (await hooks(page)).paused, slow).toBe(false);
+  await page.evaluate(() => { const t = (window as any).__deadGround.test; t.killAll(); t.teleport(-43.5, 2.7); t.interact(); });
+  await expect(page.locator('#buylist .buycol')).toHaveCount(5);
+  for (const id of ['famas', 'zeus', 'katana', 'launcher']) expect(await ids()).toContain(id);
+  for (const id of ['famas', 'zeus']) await page.locator(`#buylist [data-id="${id}"]`).click();
   const s = await hooks(page);
   expect(s.barricadeStock).toBe(1);
   expect(s.nades.molotov).toBe(1);
@@ -570,4 +576,61 @@ test('free for all can be played in Jungle Temple, and a guest gets the same map
     await page.waitForTimeout(400);
   }
   expect(errors).toEqual([]);
+});
+
+test('bullets leave holes that fade, and only where something is hit', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await deploy(page);
+  await page.evaluate(() => {
+    const t = (window as any).__deadGround.test;
+    t.killAll();
+    t.teleport(0, -47, 0, 0); // facing the warehouse wall
+    t.fire();
+  });
+  const holes = () => page.evaluate(() => (window as any).__deadGround.test.holes());
+  await expect.poll(async () => (await holes()).length, slow).toBeGreaterThan(0);
+  const [x, , z] = (await holes())[0];
+  expect(Math.abs(x)).toBeLessThan(2);
+  expect(z).toBeGreaterThan(-52.3);
+  expect(z).toBeLessThan(-51);
+  const left = await page.evaluate(() => {
+    const t = (window as any).__deadGround.test;
+    t.ageHoles(18);
+    const at18 = t.holes().length;
+    t.ageHoles(12);
+    return [at18, t.holes().length];
+  });
+  expect(left[0]).toBeGreaterThan(0);
+  expect(left[1]).toBe(0);
+  expect(errors).toEqual([]);
+});
+
+test('turrets cannot see through walls and the shield covers only itself', async ({ page }) => {
+  await deploy(page);
+  const r = await page.evaluate(() => {
+    const t = (window as any).__deadGround.test;
+    t.killAll();
+    t.spawn('walker', 0, -60); // inside the warehouse
+    const behind = t.companionTarget(0, 1.05, -48, 34, 0, null);
+    t.killAll();
+    t.spawn('walker', 0, -40);
+    const open = t.companionTarget(0, 1.05, -30, 34, 0, null);
+    t.killAll();
+    const a = t.spawn('armored', 10, 0);
+    a.mesh.group.rotation.y = 0; // looks towards +z
+    a.mesh.group.position.set(10, 0, 0);
+    a.mesh.group.updateMatrixWorld(true);
+    const s = a.mesh.group.scale.y;
+    const chest = a.mesh.torsoG.localToWorld(a.mesh.group.position.clone().set(0, 0.12, 0.46));
+    return {
+      behind: !!behind, open: !!open,
+      front: t.shield(chest.x, chest.y, 5, chest.x, chest.y, 0),
+      legs: t.shield(10, 0.4 * s, 5, 10, 0.4 * s, 0),
+      side: t.shield(15, chest.y, 0, 10, chest.y, 0),
+      back: t.shield(10, chest.y, -5, 10, chest.y, -0.1),
+      head: t.shield(10, 1.75 * s, 5, 10, 1.75 * s, 0),
+    };
+  });
+  expect(r).toEqual({ behind: false, open: true, front: true, legs: false, side: false, back: false, head: false });
 });

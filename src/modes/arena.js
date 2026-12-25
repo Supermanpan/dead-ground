@@ -13,6 +13,7 @@ import { jungleStop, jungleTick, splash } from "../audio/jungle.js";
 import { placed } from "../audio/placed.js";
 import { NET } from "../net/common.js";
 import { mapId } from "./layouts";
+import { useShotWorld } from "../world/shotWorld.js";
 
 var city=null, current=null;
 
@@ -33,7 +34,7 @@ function restoreCity(){
   fill(obstacles,city.obstacles); fill(PLATFORMS,city.platforms); fill(RAMPS,city.ramps);
   S.cityObjects.forEach(function(o,i){ o.visible=city.visible[i]; });
   ashPS.points.visible=true;
-  current.build().group.visible=false;
+  current.build().group.visible=false; useShotWorld(null);
   if (current.jungle) jungleStop();
   scene.background=city.background;
   scene.fog.color.setHex(city.fogColor); scene.fog.density=city.fogDensity;
@@ -81,7 +82,7 @@ export function setArena(mode){
   fill(obstacles,built.obstacles); fill(PLATFORMS,built.platforms); fill(RAMPS,built.ramps);
   S.cityObjects.forEach(function(o){ o.visible=false; });
   ashPS.points.visible=false;
-  built.group.visible=true;
+  built.group.visible=true; useShotWorld(built.group);
   if (built.marks) built.marks.visible=mode==="defuse";
   scene.background=new THREE.Color(map.sky);
   scene.fog.color.setHex(map.fog); scene.fog.density=map.density;

@@ -3,14 +3,15 @@ import { S } from "../core/state.js";
 import { REDUCED, clamp, lerp, rand } from "../core/utils";
 import { sfx } from "../audio/gunSounds.js";
 import { glowSprite } from "../render/textures.js";
-import { MAT, box, camera, cyl, mesh, obstacles, scene, sph } from "../render/renderer.js";
+import { MAT, box, camera, cyl, mesh, scene, sph } from "../render/renderer.js";
 import { ARENA } from "../world/environment.js";
 import { barrels } from "../world/props.js";
 import { groundHeightAt } from "../world/zones.js";
+import { wallBetween } from "../world/shotWorld.js";
+import { shielded } from "../combat/shield.js";
 import { addDecal, bloodPS, fireArc, fireTracer, sparkPS, spawnParticles } from "../render/particles.js";
 import { flashLight } from "../render/guns.js";
 import { playActive } from "../input/input.js";
-import { rayBox } from "../game/collision.js";
 import { _origin, _shootDir, applyElementals, damageZombie, explodeBarrel, explodeZombie, makeAcidPoolMesh } from "../combat/weapons.js";
 import { showKillPop, updateHUD } from "../ui/hud.js";
 import { NET, netFx, netHurtAllInRadius, netHurtPlayerById, netNearestPlayerDist, netSend, netSendStats, netWithGuestCtx } from "../net/common.js";
@@ -49,11 +50,18 @@ export function turretTracerColor(st){
 }
 /* sticky nearest-target pick: finish the current zombie if it is still
    alive, in range and visible; otherwise nearest visible of the closest 10 */
+/* Chest if it can be seen, else the head. 0 when a wall is in the way of both. */
+function aimHeight(z,ox,oy,oz){
+  var s=z.mesh.group.scale.x, low=z.type==="crawler"?0.4:1;
+  if (!wallBetween(ox,oy,oz,z.pos.x,z.pos.y+1.25*s*low,z.pos.z,true)) return 1.25*s*low;
+  if (!wallBetween(ox,oy,oz,z.pos.x,z.pos.y+1.65*s*low,z.pos.z,true)) return 1.65*s*low;
+  return 0;
+}
 export function pickCompanionTarget(ox,oy,oz,range,groundY,current){
   function visible(z){
     return z&&!z.dead&&Math.abs(z.pos.y-groundY)<8&&
       Math.hypot(z.pos.x-ox,z.pos.z-oz)<=range+3&&
-      losClear(ox,oy,oz,z.pos.x,z.pos.y+1.3,z.pos.z);
+      aimHeight(z,ox,oy,oz)>0;
   }
   if (visible(current)) return current;
   var sorted=S.G.zombies.filter(function(z){
@@ -78,34 +86,6 @@ export function clearCompanions(){
   projectiles=[];
   pendingStrikes.forEach(function(st){ scene.remove(st.ring); });
   pendingStrikes=[]; pendingBooms=[];
-}
-export function losClear(x0,y0,z0,x1,y1,z1){
-  var o={x:x0,y:y0,z:z0};
-  var dx=x1-x0, dy=y1-y0, dz=z1-z0;
-  var len=Math.hypot(dx,dy,dz)||1;
-  var d={x:dx/len,y:dy/len,z:dz/len};
-  for (var i=0;i<obstacles.length;i++){
-    var ob=obstacles[i];
-    if (ob.barrel) continue;
-    /* companions shoot over cars/crates/counters and past lamp posts:
-       only real walls, buildings, doors and the train block them */
-    if ((ob.h-(ob.y0||0))<2.2) continue;
-    if (ob.hw<0.45&&ob.hd<0.45) continue;
-    var t=rayBox(o,d,ob);
-    if (t>1.0&&t<len-1.0) return false;
-  }
-  return true;
-}
-/* Is there anything solid on the straight line between two points? */
-export function wallBetween(x0,y0,z0,x1,y1,z1){
-  var dx=x1-x0, dy=y1-y0, dz=z1-z0, len=Math.hypot(dx,dy,dz);
-  if (len<1e-4) return false;
-  var o={x:x0,y:y0,z:z0}, d={x:dx/len,y:dy/len,z:dz/len};
-  return obstacles.some(function(ob){
-    if (ob.barrel) return false;
-    var t=rayBox(o,d,ob);
-    return t>=0&&t<len;
-  });
 }
 export function nearestZombie(x,z,range,y){
   var best=null,bd=range*range;
@@ -396,7 +376,9 @@ export function updateCompanionSet(dt){
         t.lock.position.set(t.target.pos.x,t.target.pos.y+1.85,t.target.pos.z);
         t.lock.visible=true;
       }
-      if (t.fireT<=0&&Math.abs(dy)<0.5){
+      var high=t.fireT<=0&&Math.abs(dy)<0.5?aimHeight(t.target,t.x,t.y+1.05,t.z):0;
+      if (t.fireT<=0&&Math.abs(dy)<0.5&&!high) t.target=null;      /* it went behind a wall */
+      if (high){
         t.fireT=1/(4.2*st.turretRateMul*genRate);
         t.firingT=0.4; companionShots++;
         t.barrelSide*=-1;
@@ -404,7 +386,7 @@ export function updateCompanionSet(dt){
         var mz=t.z+Math.cos(t.yaw)*1.02-Math.sin(t.yaw)*0.15*t.barrelSide;
         var my=t.y+0.98;
         var pt=new THREE.Vector3(t.target.pos.x+rand(-0.14,0.14),
-          t.target.pos.y+rand(1.05,1.55),t.target.pos.z+rand(-0.14,0.14));
+          t.target.pos.y+high+rand(-0.15,0.15),t.target.pos.z+rand(-0.14,0.14));
         var tc=turretTracerColor(st);
         fireTracer(new THREE.Vector3(mx,my,mz),pt.clone(),tc[0],
           {width:2.2,life:0.19,opacity:0.95});
@@ -423,7 +405,7 @@ export function updateCompanionSet(dt){
         var dmg=17*st.turretDmgMul*genBoost*(0.75+0.5*st.dmgMul)*(st.evoNetwork?1.45:1);
         if (NET.mode==="host") netFx({kind:"tracer",
           from:[mx,my,mz],to:[pt.x,pt.y,pt.z],color:tc[0],width:2.2});
-        damageZombie(t.target,dmg,{point:pt,companion:true,source:"Turret",
+        damageZombie(t.target,dmg,{point:pt,companion:true,source:"Turret",shield:shielded(t.target,{x:mx,y:my,z:mz},pt),
           dir:{x:Math.sin(t.yaw),z:Math.cos(t.yaw)},
           ownerId:NET.currentOwner||null});
         if (st.turretElem&&!t.target.dead)
@@ -487,11 +469,13 @@ export function updateCompanionSet(dt){
         d.lock.position.set(d.target.pos.x,d.target.pos.y+1.85,d.target.pos.z);
         d.lock.visible=true;
       }
-      if (d.fireT<=0){
+      var dh=d.fireT<=0?aimHeight(d.target,p.x,p.y,p.z):0;
+      if (d.fireT<=0&&!dh) d.target=null;
+      if (dh){
         d.fireT=1/(3.4*st.droneRateMul);
         d.firingT=0.4; d.recoilT=1; companionShots++;
         var pt2=new THREE.Vector3(d.target.pos.x+rand(-0.15,0.15),
-          d.target.pos.y+rand(1.0,1.5),d.target.pos.z+rand(-0.15,0.15));
+          d.target.pos.y+dh+rand(-0.15,0.15),d.target.pos.z+rand(-0.15,0.15));
         var dc=st.droneZap>0?0xbfe6ff:0x57d7ff;
         fireTracer(new THREE.Vector3(gx,gy,gz),pt2.clone(),dc,
           {width:1.9,life:0.18,opacity:0.95});
@@ -506,7 +490,7 @@ export function updateCompanionSet(dt){
         if (NET.mode==="host") netFx({kind:"tracer",
           from:[gx,gy,gz],to:[pt2.x,pt2.y,pt2.z],color:dc,width:1.9});
         damageZombie(d.target,13*st.droneDmgMul*(0.75+0.5*st.dmgMul)*(st.evoNetwork?1.45:1),
-          {point:pt2,companion:true,source:"Drone",
+          {point:pt2,companion:true,source:"Drone",shield:shielded(d.target,{x:gx,y:gy,z:gz},pt2),
            dir:{x:Math.sin(yaw),z:Math.cos(yaw)},
            ownerId:NET.currentOwner||null});
       }

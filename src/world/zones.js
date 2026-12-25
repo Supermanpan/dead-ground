@@ -3,9 +3,11 @@ import * as THREE from "three";
 import { S } from "../core/state.js";
 import { $, clamp, lerp, rand } from "../core/utils";
 import { sfx } from "../audio/gunSounds.js";
-import { canvasTex, glowSprite, texConcrete, texRust } from "../render/textures.js";
+import { glowSprite } from "../render/textures.js";
 import { MAT, addObstacle, box, cyl, mesh, scene, sph } from "../render/renderer.js";
-import { makeBarrel, makeBarrier, makeCar, makeCrate, makeDumpster } from "./props.js";
+import { ruinMat } from "./ruins.js";
+import { wearWalls } from "./decay.js";
+import { propBox, makeBarrel, makeBarrier, makeCar, makeCrate, makeDumpster } from "./props.js";
 import { sparkPS, spawnParticles } from "../render/particles.js";
 import { isTouch, playActive } from "../input/input.js";
 import { showKillPop, updateHUD, updateWeaponUI } from "../ui/hud.js";
@@ -42,60 +44,19 @@ export function zoneOf(x,z,y){
   return "Outer Streets";
 }
 /* A bolted street sign: a coloured icon panel, the name, and what you get there. */
-export function signTex(text,color,sub,icon){
-  return canvasTex(1024,256,function(g,w,h){
-    var bg=g.createLinearGradient(0,0,0,h);
-    bg.addColorStop(0,"#1b222c"); bg.addColorStop(1,"#0a0d12");
-    g.fillStyle=bg; g.fillRect(0,0,w,h);
-    g.strokeStyle=color; g.lineWidth=10; g.strokeRect(9,9,w-18,h-18);
-    g.textBaseline="middle";
-    var left=34;
-    if (icon){
-      g.fillStyle=color; g.fillRect(26,26,204,204);
-      g.fillStyle="#0a0d12"; g.textAlign="center";
-      g.font="900 140px Arial, sans-serif"; g.fillText(icon,128,136);
-      left=250;
-    }
-    var mid=(left+w-26)/2, room=w-26-left-24;
-    g.textAlign="center";
-    g.fillStyle="#ffffff"; g.font="900 112px Arial, sans-serif";
-    g.fillText(text,mid,sub?102:h/2+4,room);
-    if (sub){
-      g.fillStyle=color; g.font="800 52px Arial, sans-serif";
-      g.fillText(sub,mid,196,room);
-    }
-    g.fillStyle="#9aa4b0";
-    [[30,30],[w-30,30],[30,h-30],[w-30,h-30]].forEach(function(p){
-      g.beginPath(); g.arc(p[0],p[1],7,0,Math.PI*2); g.fill();
-    });
-  },1,1);
-}
-export function makeSign(text,x,y,z,ry,color,w,sub,icon){
-  w=w||9;
-  var t=signTex(text,color||"#ffb04e",sub,icon);
-  var m=new THREE.Mesh(new THREE.PlaneGeometry(w,w*0.25),
-    new THREE.MeshStandardMaterial({map:t,emissive:0xffffff,emissiveMap:t,
-      emissiveIntensity:0.85,roughness:0.6}));
-  m.position.set(x,y,z); m.rotation.y=ry||0; scene.add(m);
-  var back=new THREE.Mesh(new THREE.BoxGeometry(w+0.3,w*0.25+0.3,0.16),
-    new THREE.MeshStandardMaterial({color:0x22262c,roughness:0.5,metalness:0.7}));
-  back.position.z=-0.1; m.add(back);
-  /* readable from behind too: gates are approached from both sides */
-  var rear=new THREE.Mesh(m.geometry,m.material);
-  rear.position.z=-0.2; rear.rotation.y=Math.PI; m.add(rear);
-  return m;
-}
+var walls=[];
 export function wallBox(x,z,w,d,h,mat,y0){
   y0=y0||0;
+  var wm=mat||MAT.darkConc, per=wm.userData.metres?1:6;
+  walls.push({x:x,z:z,w:w,d:d,h:h,y0:y0});
   /* own geometry with UVs in metres, so long walls do not stretch the texture */
   var geo=new THREE.BoxGeometry(w,h,d), uv=geo.attributes.uv;
   var faces=[[d,h],[d,h],[w,d],[w,d],[w,h],[w,h]];
   for (var i=0;i<uv.count;i++){
     var f=faces[Math.floor(i/4)];
-    uv.setXY(i,uv.getX(i)*f[0]/6,uv.getY(i)*f[1]/6);
+    uv.setXY(i,uv.getX(i)*f[0]/per,uv.getY(i)*f[1]/per);
   }
-  var wm=mat||MAT.darkConc;
-  if (wm.map&&!wm.emissiveMap){   /* lift walls facing away from the moon out of pure black */
+  if (wm.map&&!wm.emissiveMap&&per===6){   /* lift walls facing away from the moon out of pure black */
     wm.emissive.setHex(0x262b34); wm.emissiveMap=wm.map; wm.needsUpdate=true;
   }
   var m=mesh(geo,wm,x,y0+h/2,z);
@@ -114,12 +75,12 @@ export function addInteract(o){
 }
 export function lootCrate(x,z,y){
   y=y||0;
-  var g=new THREE.Group(); g.position.set(x,y,z); g.rotation.y=rand(0,0.6); scene.add(g);
+  var g=new THREE.Group(), ry=rand(0,0.6); g.position.set(x,y,z); g.rotation.y=ry; scene.add(g);
   mesh(box(1.05,0.72,1.05),MAT.woodDark,0,0.36,0,g);
   var trim=new THREE.MeshStandardMaterial({color:0x37e0c8,emissive:0x1a8a7a,emissiveIntensity:1.6,roughness:0.4});
   var lid=mesh(box(1.12,0.14,1.12),trim,0,0.78,0,g);
   mesh(box(1.12,0.1,0.16),trim,0,0.4,0.5,g).castShadow=false;
-  addObstacle(x,z,0.62,0.62,y+0.85,y);
+  propBox(x,z,ry,0.56,0.56,y+0.85,y);
   var glow=glowSprite("rgba(55,224,200,.85)",2.6,0.55);
   glow.position.set(0,1.1,0); g.add(glow);
   return addInteract({kind:"loot",x:x,z:z,y:y,r:3.1,group:g,lid:lid,glow:glow,trim:trim,
@@ -167,7 +128,7 @@ export function station(x,z,y,kind,ry){
   }
   var lamp=glowSprite(kind==="ammo"?"rgba(255,176,78,.9)":"rgba(255,90,80,.9)",1.9,0.6);
   lamp.position.set(0,1.9,0); g.add(lamp);
-  addObstacle(x,z,0.68,0.5,y+1.85,y);
+  propBox(x,z,ry||0,0.62,0.4,y+1.84,y);
   return addInteract({kind:kind+"station",x:x,z:z,y:y,r:3.2,faceMat:faceMat,lamp:lamp,
     markerColor:kind==="ammo"?"rgba(255,176,78,.9)":"rgba(255,90,80,.9)",
     label:function(){
@@ -202,7 +163,8 @@ export function makeDoor(x,z,w,ry,label,gate){
     var win=mesh(box(w*0.4,0.7,0.2),MAT.glass,-w*0.18,2.1,0,g); win.castShadow=false;
   }
   var alongX=Math.abs(Math.cos(ry||0))>0.7;
-  var ob=addObstacle(x,z,alongX?w/2:0.32,alongX?0.32:w/2,3.3,0);
+  var ob=addObstacle(x,z,alongX?w/2:0.1,alongX?0.1:w/2,3.3,0);
+  ob.mover=true; ob.door=!gate; g.userData.noShot=true;
   var door={group:g,obstacle:ob,open:0,target:0,closedX:x,closedZ:z,
     slideX:alongX?w*0.92:0,slideZ:alongX?0:w*0.92};
   DOORS.push(door);
@@ -220,7 +182,7 @@ export function floodSwitch(x,z,y,group,label){
   mesh(box(0.55,1.25,0.4),MAT.steel,0,0.62,0,g);
   var lampMat=new THREE.MeshStandardMaterial({color:0xff5147,emissive:0xaa1408,emissiveIntensity:1.6});
   mesh(sph(0.09,10),lampMat,0,1.42,0,g).castShadow=false;
-  addObstacle(x,z,0.4,0.35,y+1.3,y);
+  propBox(x,z,0,0.28,0.2,y+1.5,y);
   return addInteract({kind:"switch",x:x,z:z,y:y,r:3.1,lampMat:lampMat,group:group,
     state:{on:false},
     label:function(){ return "<b>[E]</b> "+label+(this.state.on?" — ON (turn off)":" — turn on floodlights"); },
@@ -242,15 +204,13 @@ export function shelfUnit(x,z,ry){
       if (Math.random()<0.85) mesh(box(rand(0.55,0.85),rand(0.4,0.7),rand(0.6,0.9)),
         Math.random()<0.5?MAT.wood:MAT.woodDark,-1.7+i*1.1+rand(-0.12,0.12),y+0.32,rand(-0.12,0.12),g);
   });
-  var alongX=Math.abs(Math.cos(ry||0))>0.7;
-  addObstacle(x,z,alongX?2.4:0.7,alongX?0.7:2.4,3.1,0);
+  addObstacle(x,z,2.3,0.58,3.1,0).yaw=ry||0;
 }
 export function crateStack(x,z,y){
   y=y||0;
   makeCrate(x,z,y,1.15,rand(0,0.4));
   makeCrate(x+1.25,z+0.3,y,1.0,rand(0,0.4));
   makeCrate(x+0.3,z-0.2,y+1.15,0.9,rand(0,0.5));
-  addObstacle(x+0.6,z,1.35,0.85,y+2.1,y);
 }
 export function nearestInteract(){
   var best=null,bd=1e9;
@@ -356,7 +316,7 @@ export function updateZone(dt){
         "Parking Garage":"Sentry workshop, ramp to the roof",
         "Garage Rooftop":"High ground — loot + ammo station",
         "Subway Concourse":"Clinic, health station, gate",
-        "Back Alley":"Gun dealer, floodlight switch",
+        "Back Alley":"Storeroom, floodlight switch",
         "Central Block":"The swarm's front yard",
         "Outer Streets":"Corner lots — check for loot crates"};
       showZoneToast(z,subs[z]||"");
@@ -382,9 +342,9 @@ DOORS = [];
 FLOODS = {alley:[],garage:[],subway:[]};
 warehouseLights = [];
 (function buildZones(){
-  var wallMat=new THREE.MeshStandardMaterial({map:texConcrete,color:0x9aa0a4,roughness:0.95});
-  var brickMat=new THREE.MeshStandardMaterial({map:texRust,color:0xb08a72,roughness:0.95});
-  var tealMat=new THREE.MeshStandardMaterial({map:texConcrete,color:0x7fa8a4,roughness:0.9});
+  var wallMat=ruinMat("plaster"), slabMat=ruinMat("slab");
+  var brickMat=ruinMat("brick");
+  var tealMat=ruinMat("plaster").clone(); tealMat.color.setHex(0xa9c4bb); tealMat.userData.metres=true;
   /* outer boundary ring */
   for (var e=-84;e<=84;e+=8){
     makeBarrier(e,-86.5,0); makeBarrier(e,86.5,0);
@@ -394,10 +354,6 @@ warehouseLights = [];
   [[0,-41.5],[0,41.5],[-41.5,0],[41.5,0]].forEach(function(p){
     markerSprite(p[0],3.4,p[1],"rgba(255,176,78,.85)");
   });
-  makeSign("WAREHOUSE",0,5.9,-44.6,Math.PI,"#ffb04e",11,"ARMOR BENCH","A");
-  makeSign("PARKING",44.6,5.9,0,-Math.PI/2,"#7df0dd",11,"TURRET WORKSHOP","T");
-  makeSign("SUBWAY",0,5.9,44.6,0,"#57d7ff",11,"CLINIC","+");
-  makeSign("ALLEY",-44.6,5.9,0,Math.PI/2,"#ff8a80",11,"BACK STREET","»");
 
   /* ---------- NORTH: warehouse interior ---------- */
   wallBox(0,-84,52,0.7,7.5,brickMat);
@@ -481,10 +437,9 @@ warehouseLights = [];
     mesh(box(0.9,deckY-0.36,0.9),MAT.darkConc,x,(deckY-0.36)/2,z);
     addObstacle(x,z,0.55,0.55,deckY-0.36,0);
   });});
-  wallBox(84.3,0,0.7,48,deckY,MAT.darkConc);          /* east wall under deck */
-  wallBox(69,-24.3,30,0.7,deckY,MAT.darkConc);
-  wallBox(69,24.3,30,0.7,deckY,MAT.darkConc);
-  makeSign("ROOFTOP DECK",69,6.2,-23.6,0,"#7df0dd",12);
+  wallBox(84.3,0,0.7,48,deckY,slabMat);          /* east wall under deck */
+  wallBox(69,-24.3,30,0.7,deckY,slabMat);
+  wallBox(69,24.3,30,0.7,deckY,slabMat);
   /* parapets on deck (gap at ramp mouth, west z -5..5) */
   wallBox(69,-23.8,30,0.45,1.05,MAT.concrete,deckY);
   wallBox(69,23.8,30,0.45,1.05,MAT.concrete,deckY);
@@ -543,7 +498,7 @@ warehouseLights = [];
   [-6,-3,0,3,6].forEach(function(x){
     mesh(box(0.5,1.05,1.7),MAT.steel,x,0.52,57);
     mesh(box(0.9,0.08,0.08),MAT.cone,x,0.95,57);
-    addObstacle(x,57,0.4,0.95,1.1,0);
+    propBox(x,57,0,0.26,0.86,1.06);
   });
   /* dead train along the east wall */
   var trainG=new THREE.Group(); trainG.position.set(20.5,0,68); scene.add(trainG);
@@ -583,9 +538,7 @@ warehouseLights = [];
   wallBox(-66,8,3.4,0.6,1.3,wallMat,3.3);
   mesh(box(13,0.35,13),MAT.darkConc,-66,4.8,14);
   addObstacle(-66,14,6.5,6.5,5,4.6);
-  makeDoor(-66,8,3.4,0,"shop door",false);
-  var shopLight=new THREE.PointLight(0xffd9a0,26,20,1.8);
-  shopLight.position.set(-66,3.6,14); scene.add(shopLight);
+  makeDoor(-66,8,3.4,0,"storeroom door",false);
   lootCrate(-70,10.5);
   station(-61.5,18.5,0,"health",Math.PI);
   /* alley dressing */
@@ -605,6 +558,8 @@ warehouseLights = [];
     bulb.castShadow=false;
   });
   floodSwitch(-54.5,-4.5,0,"alley","Alley switch");
+
+  wearWalls(walls); walls=[];
 
   /* ---------- corner lots ---------- */
   makeCar(62,-62,0.4,0x5a2a24,false); makeCar(-62,-64,1.2,0x2e4256,true);

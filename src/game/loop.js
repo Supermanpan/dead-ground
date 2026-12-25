@@ -9,6 +9,8 @@ import { $, rand } from "../core/utils";
 import { camera, renderer, scene } from "../render/renderer.js";
 import { fireBarrels } from "../world/props.js";
 import { updateInteractables, updateZone } from "../world/zones.js";
+import { keeperTick } from "../world/gunStand.js";
+import { updateBulletHoles } from "../render/bulletHoles.js";
 import { bloodPS, sparkPS, spawnParticles, updateArcs, updateAsh, updateDecals, updateParticles, updateTracers } from "../render/particles.js";
 import { animateZombie } from "../entities/zombies.js";
 import { viewmodel } from "../render/guns.js";
@@ -55,7 +57,7 @@ export function frame(now){
     if (!isPvp()||S.inMenu) updateAsh(dt);
     updateTracers(dt);
     updateArcs(dt);
-    updateDecals(dt);
+    updateDecals(dt); updateBulletHoles(dt);
     S.tempGlows=S.tempGlows.filter(function(g){
       g.t+=dt;
       g.sprite.material.opacity=Math.max(0,0.92*(1-g.t/g.life));
@@ -102,7 +104,7 @@ export function frame(now){
             updateCompanions(dt);
           }
           updateCoins(dt);
-          updateInteractables(dt);
+          updateInteractables(dt); keeperTick(dt);
           updateZone(dt);
           updatePickups(dt);
           updateExpansion(dt);

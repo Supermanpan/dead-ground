@@ -13,6 +13,7 @@ export function collideCircle(pos,radius,footY){
   pos.z=clamp(pos.z,-ARENA+radius,ARENA-radius);
   for (var i=0;i<obstacles.length;i++){
     var o=obstacles[i];
+    if (o.group&&!o.group.visible) continue;  /* a barrel that blew up */
     if (o.h<=footY+0.55) continue;          /* low enough to step/jump over */
     if ((o.y0||0)>footY+1.7) continue;      /* overhead: deck slab, lintel, roof */
     if (o.yaw){ pushTurned(pos,radius,o); continue; }

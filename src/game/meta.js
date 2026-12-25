@@ -5,14 +5,16 @@ import { S } from "../core/state.js";
 import { $, REDUCED, choice, clamp, fmtTime, rand } from "../core/utils";
 import { sfx } from "../audio/gunSounds.js";
 import { glowSprite } from "../render/textures.js";
-import { MAT, amb, box, camera, cyl, hemi, mesh, obstacles, scene, sph } from "../render/renderer.js";
+import { MAT, amb, box, camera, cyl, hemi, mesh, scene, sph } from "../render/renderer.js";
 import { groundHeightAt, markerSprite } from "../world/zones.js";
 import { addDecal, bloodPS, sparkPS, spawnParticles } from "../render/particles.js";
 import { flashLight, viewmodel } from "../render/guns.js";
 import { WEAPONS } from "./state.js";
 import { refillMags } from "./upgrades.js";
 import { isTouch } from "../input/input.js";
-import { collideCircle, rayBox, raySegment } from "./collision.js";
+import { collideCircle, raySegment } from "./collision.js";
+import { solidRay } from "../world/shotWorld.js";
+import { shielded } from "../combat/shield.js";
 import { _muzzleWorld, _origin, _shootDir, damageZombie } from "../combat/weapons.js";
 import { aimLaser, makeLaser, spitProjectile } from "../entities/companions.js";
 import { farGates, spawnCluster, spawnZombie } from "./spawning.js";
@@ -124,8 +126,9 @@ export function meleeSwing(w){
     var d=Math.hypot(dx,dz);
     if (d<3.1+z.radius&&Math.abs(z.pos.y-S.player.pos.y)<2.6&&(dx*fx+dz*fz)/(d||1)>0.35){
       hitAny=true;
+      var chest=new THREE.Vector3(z.pos.x,z.pos.y+1.3,z.pos.z);
       damageZombie(z,w.dmg*S.G.stats.dmgMul*gunDamageMul(S.G.stats["gun7"])*rand(0.95,1.15),
-        {point:new THREE.Vector3(z.pos.x,z.pos.y+1.3,z.pos.z),
+        {point:chest,shield:shielded(z,{x:S.player.pos.x,y:S.player.pos.y+1.4,z:S.player.pos.z},chest),
          dir:{x:fx,z:fz},knock:5,elemental:true,ownerId:NET.currentOwner||null});
       if (!NET.currentOwner) showHitmarker(z.dead?"kill":"");
     }
@@ -178,12 +181,7 @@ export function updateLaserSight(gm){
   }
   camera.getWorldPosition(_origin);
   camera.getWorldDirection(_shootDir);
-  var endT=60;
-  for (var i=0;i<obstacles.length;i++){
-    if (obstacles[i].barrel) continue;
-    var t=rayBox(_origin,_shootDir,obstacles[i]);
-    if (t>0.5&&t<endT) endT=t;
-  }
+  var wall=solidRay(_origin,_shootDir,60), endT=wall?wall.t:60;
   S.G.zombies.forEach(function(z){
     if (z.dead) return;
     var t=raySegment(_origin,_shootDir,z.pos.x,z.pos.z,z.pos.y,z.pos.y+1.8*z.mesh.scale,0.42*z.mesh.scale);

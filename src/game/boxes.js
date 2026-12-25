@@ -43,3 +43,12 @@ export function rayBox(o,d,b){
   }
   return tmin;
 }
+/* Which way the face nearest to a point on the box looks, as [x, y, z]. */
+export function boxNormal(b,x,y,z){
+  var yaw=b.yaw||0, l=yaw?localTo(b,x-b.x,z-b.z):{x:x-b.x,z:z-b.z};
+  var ex=b.hw-Math.abs(l.x), ez=b.hd-Math.abs(l.z), up=b.h-y, down=y-(b.y0||0), least=Math.min(ex,ez,up,down);
+  if (least===up) return [0,1,0];
+  if (least===down) return [0,-1,0];
+  var nx=least===ex?Math.sign(l.x):0, nz=least===ex?0:Math.sign(l.z), c=Math.cos(yaw), s=Math.sin(yaw);
+  return [nx*c+nz*s,0,-nx*s+nz*c];
+}

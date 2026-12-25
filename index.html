@@ -26,7 +26,7 @@
       <div class="stat"><div class="lab">Health</div><div class="num" id="h-hp">100</div>
         <div id="hpbarwrap"><div id="hpfill"></div></div></div>
       <div class="stat" id="armorstat"><div class="lab">Armor</div><div class="num" id="h-armor">0</div></div>
-      <div class="stat" id="coinstat"><div class="lab">Coins · B shop</div><div class="num" id="h-coins">0</div></div>
+      <div class="stat" id="coinstat"><div class="lab">Coins · B supplies</div><div class="num" id="h-coins">0</div></div>
     </div>
     <div id="slots"></div>
     <canvas id="minimap" width="148" height="148" aria-label="Minimap"></canvas>
@@ -105,7 +105,7 @@
         <h2 class="steph">1 · Pick a mode</h2>
         <div class="modes">
           <button type="button" class="mode" data-mode="zombies" aria-pressed="true">
-            <b>Zombie Survival</b><span>Fight waves in the ruined city. Start with a pistol and buy guns with coins (B).</span></button>
+            <b>Zombie Survival</b><span>Fight waves in the ruined city. Start with a pistol and buy guns at the gun shop.</span></button>
           <button type="button" class="mode" data-mode="ffa" aria-pressed="false">
             <b>Free For All</b><span>Deathmatch. Up to 8 players, first to 25 kills.</span></button>
           <button type="button" class="mode" data-mode="defuse" aria-pressed="false">
@@ -299,7 +299,7 @@
           <div><b>Health</b>Comes back on its own if you stay out of trouble for a few seconds.</div>
           <div><b>Matches</b><kbd>B</kbd> buy menu (free in Free-for-all), <kbd>1</kbd> main gun, <kbd>2</kbd> pistol, <kbd>3</kbd> knife, <kbd>4</kbd> grenades (again for the next kind),
             <kbd>5</kbd> second main gun. Walk over a dropped gun to take it; <kbd>E</kbd> swaps if you carry two.</div>
-          <div><b>Zombie Survival</b><kbd>B</kbd> buy menu (upgrades: visit the dealer, <b class="in">$</b> on the map), <kbd>V</kbd> build, <kbd>E</kbd> use and revive,
+          <div><b>Zombie Survival</b><kbd>B</kbd> supplies, tech and grenades. Guns and upgrades: the gun shop at the alley, <b class="in">$</b> on the map. <kbd>V</kbd> build, <kbd>E</kbd> use and revive,
             <kbd>T</kbd> turrets, <kbd>X</kbd> decoy, <kbd>F</kbd> orbital strike. Every 5th wave is a boss.</div>
           <div><b>Callouts (co-op)</b><kbd>H</kbd> <kbd>J</kbd> <kbd>K</kbd> <kbd>L</kbd></div>
           <div><b>Chat</b><kbd>Enter</kbd> talks to everyone. In Bomb Defusal, <kbd>U</kbd> talks to your team.</div>
@@ -366,9 +366,9 @@
 
   <div class="overlay hidden" id="shop">
     <div class="panel">
-      <h2>Shop</h2>
+      <h2>Upgrades and attachments</h2>
       <div class="shopbar"><span>● <b id="shopcoins">0</b> coins</span>
-        <span><button class="ghost" id="shopguns" type="button">Guns and supplies (B)</button> <button class="ghost" id="shopclose" type="button">Close</button></span></div>
+        <span><button class="ghost" id="shopguns" type="button">Back to guns (B)</button> <button class="ghost" id="shopclose" type="button">Close</button></span></div>
       <p class="tag" id="shopnote" style="font-size:13px"></p>
       <div id="shopitems"></div>
     </div>
@@ -381,6 +381,7 @@
     </div>
     <div id="buyface" aria-hidden="true"></div>
     <div class="buyfoot"><span id="buyhint"></span>
+      <button type="button" id="buyupgrades">Upgrades and attachments</button>
       <button type="button" id="buyagain">[F4] Re-buy previous</button>
       <button type="button" id="buyauto">[F3] Auto-buy</button>
       <button type="button" id="buyback">[Esc] Back</button></div>
