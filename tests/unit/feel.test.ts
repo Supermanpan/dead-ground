@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { aimSpread, recoilKick } from '../../src/combat/ballistics';
+import { aimSpread, recoilKick, settled } from '../../src/combat/ballistics';
 import { MOVE, airMove, clipVelocity, groundMove, runSpeed, type Velocity } from '../../src/game/movement';
 
 const run = (vel: Velocity, wishX: number, seconds: number, max = runSpeed('rifle')) => {
@@ -64,6 +64,14 @@ describe('ballistics', () => {
   it('is loose from the hip and tight down the sights, even on the move', () => {
     expect(aimSpread('rifle', stance)).toBeGreaterThan(0.02);
     expect(aimSpread('rifle', { ...stance, ads: 1, speed: 1 })).toBeLessThan(0.006);
+  });
+  it('puts the first shot from the hip within 5% of the full cone, and loosens in a burst', () => {
+    for (const id of ['rifle', 'pistol', 'smg', 'lmg']) {
+      const loose = aimSpread(id, stance);
+      expect(aimSpread(id, { ...stance, settled: 1 })).toBeCloseTo(loose * 0.05);
+      expect(aimSpread(id, { ...stance, settled: settled(0.1) })).toBe(loose); // still firing
+    }
+    expect(settled(0.5)).toBe(1);
   });
   it('recoil climbs, is steadier aimed, and repeats exactly', () => {
     expect(recoilKick('rifle', 3, 0).pitch).toBeGreaterThan(0);

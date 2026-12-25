@@ -701,3 +701,174 @@ test('the menu song plays on the title screen, stops in a match and comes back',
   await expect.poll(async () => (await music()).playing, slow).toBe(true);
   expect(errors).toEqual([]);
 });
+
+test('you can jump onto a log in Jungle Temple from a standstill', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('.mode[data-mode="ffa"]').click();
+  await page.locator('#maprow button[data-map="temple"]').click();
+  await page.locator('#startbtn').click();
+  await expect.poll(async () => (await hooks(page)).locked, slow).toBe(true);
+  await page.evaluate(() => (window as any).__deadGround.test.teleport(56 - 36, 26.05 - 39, 2.4, -0.2)); // right against it, facing it
+  await page.waitForTimeout(3000);
+  expect((await hooks(page)).player.y).toBeCloseTo(2.4, 1);
+  await page.keyboard.down('w');
+  await page.keyboard.down(' ');
+  await expect.poll(async () => { const p = (await hooks(page)).player; return p.grounded && p.y > 3.3; }, { timeout: 60_000, intervals: [100] }).toBe(true);
+  await page.keyboard.up(' ');
+  await page.keyboard.up('w');
+});
+
+test('a failed objective makes the next wave harder, once', async ({ page }) => {
+  test.setTimeout(400_000);
+  await deploy(page);
+  const run = (code: string) => page.evaluate((c) => new Function('t', c)((window as any).__deadGround.test), code);
+  await run("t.objective('hold'); t.failObjective();");
+  expect((await hooks(page)).hardWave).toBe(2);
+  await run('t.killAll(); t.nextWave();');
+  await expect(page.locator('#killfeed')).toContainText('Punishment wave');
+  const hard = (await hooks(page)).waveSize;
+  const brute = "return t.zombies().filter(function(z){ return z[0]==='brute'; })";
+  expect(await run(brute + '.length')).toBeGreaterThanOrEqual(2);
+  const tough = await run(brute + '[0][1]');
+  await run('t.failObjective && 0; t.killAll(); t.nextWave();'); // the new wave has its own objective, still open
+  await run("t.spawn('brute')");
+  expect((await hooks(page)).wave).toBe(3);
+  expect((await hooks(page)).waveSize).toBeLessThan(hard * 1.4);
+  expect(await run(brute + '[0][1]')).toBeLessThan(tough);
+});
+
+test('armour lies on the ground in free for all, refills you and comes back later', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('.mode[data-mode="ffa"]').click();
+  await page.locator('#coopname').fill('Host');
+  await page.evaluate(() => {
+    const w = window as any, net = w.__deadGround.net;
+    net.blockTransports({ peerjs: true, mqtt: true });
+    net.host(); w.guest = net.mockGuest('Ann'); net.startCoop();
+  });
+  const armor = () => page.evaluate(() => (window as any).__deadGround.test.armor());
+  await expect.poll(async () => (await armor()).length, slow).toBeGreaterThan(3);
+  const all = await armor(), [a, b] = all;
+  expect((await hooks(page)).armor).toBe(0);
+  await page.evaluate(([x, y, z]) => (window as any).__deadGround.test.teleport(x, z, y), a);
+  await expect.poll(async () => (await hooks(page)).armor, slow).toBe(100);
+  await expect.poll(async () => (await armor()).length, slow).toBe(all.length - 1);
+  // a guest takes one as well, and hears about it
+  await expect.poll(async () => page.evaluate(([x, y, z]) => {
+    const g = (window as any).guest;
+    const me = (Object.values((window as any).__deadGround.net.state().players) as any[]).find((p) => p.name === 'Ann');
+    const d = Math.hypot(x - me.x, z - me.z), k = Math.min(1, 20 / (d || 1)); // the host refuses longer leaps
+    g.send({ t: 'input', x: me.x + (x - me.x) * k, y, z: me.z + (z - me.z) * k, yaw: 0, pitch: 0, weapon: 0, hp: 100, maxhp: 100, grounded: true });
+    return g.sent.some((m: { t: string }) => m.t === 'ffaArmor');
+  }, b), slow).toBe(true);
+  const state = await page.evaluate(() => (window as any).guest.sent.filter((m: { t: string }) => m.t === 'ffaState').pop().ar);
+  expect(state.length).toBe(all.length);
+});
+
+test('other players can be heard running, and not when they crouch', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto('/');
+  await page.locator('.mode[data-mode="ffa"]').click();
+  await page.locator('#coopname').fill('Host');
+  await page.evaluate(() => {
+    const w = window as any, net = w.__deadGround.net;
+    net.blockTransports({ peerjs: true, mqtt: true });
+    net.host(); w.guest = net.mockGuest('Ann'); net.startCoop();
+  });
+  await expect.poll(async () => (await hooks(page)).ffa !== null, slow).toBe(true);
+  const heard = () => page.evaluate(() => (window as any).__deadGround.test.steps());
+  // stand next to Ann: the host refuses guests who leap across the map
+  await page.evaluate(() => {
+    const g = (window as any).__deadGround, ann = g.net.state().players.find((p: { name: string }) => p.name === 'Ann');
+    g.test.teleport(ann.x, ann.z + 3, ann.y);
+  });
+  await page.waitForTimeout(4000);
+  const walk = (crouch: boolean) => page.evaluate((low) => {
+    const w = window as any, p = w.__deadGround.state().player;
+    clearInterval(w.walker);
+    const time = () => w.__deadGround.state().ffa.time, t0 = time();
+    w.walker = setInterval(() => {
+      const d = (t0 - time()) * (low ? 2 : 5.5); // by the game's own clock, which is slow without a GPU
+      w.guest.send({ t: 'input', x: p.x - 4 + (d % 8), y: p.y, z: p.z + 3, yaw: 0, pitch: 0, weapon: 0, hp: 100, maxhp: 100, grounded: true, crouch: low });
+    }, 30);
+  }, crouch);
+  await walk(true);
+  await page.waitForTimeout(35000);
+  const quiet = await heard();
+  await walk(false);
+  await expect.poll(heard, { timeout: 120_000 }).toBeGreaterThan(quiet);
+  expect(quiet).toBe(0);
+  expect(errors).toEqual([]);
+});
+
+test('paintball marks are chosen in the settings, and shots throw out empty cases', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('[role="tab"]', { hasText: 'Settings' }).click();
+  await expect(page.locator('[data-marks="holes"]')).toHaveAttribute('aria-pressed', 'true');
+  await page.locator('[data-marks="paint"]').click();
+  await page.reload();
+  await expect(page.locator('[data-marks="paint"]')).toHaveAttribute('aria-pressed', 'true');
+  await page.locator('#startbtn').click();
+  await expect.poll(async () => (await hooks(page)).locked, slow).toBe(true);
+  await page.evaluate(() => { const t = (window as any).__deadGround.test; t.killAll(); t.teleport(-6, -46, 0, 0); });
+  await expect.poll(() => page.evaluate(() => (window as any).__deadGround.test.camera()[2]), slow).toBeLessThan(-45);
+  await page.evaluate(() => (window as any).__deadGround.test.fire());
+  await expect.poll(() => page.evaluate(() => (window as any).__deadGround.test.cases().length), slow).toBeGreaterThan(0);
+  const marks = await page.evaluate(() => (window as any).__deadGround.test.marks());
+  expect(marks.length).toBeGreaterThan(0);
+  expect(marks[0]).toBeGreaterThan(0);
+});
+
+test('after a match everyone is back in the lobby and the host can start another mode', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto('/');
+  await page.locator('.mode[data-mode="ffa"]').click();
+  await page.locator('#coopname').fill('Host');
+  await page.evaluate(() => {
+    const w = window as any, net = w.__deadGround.net;
+    net.blockTransports({ peerjs: true, mqtt: true });
+    net.host(); w.guest = net.mockGuest('Ann'); net.startCoop();
+  });
+  await expect.poll(async () => (await hooks(page)).ffa !== null, slow).toBe(true);
+  await page.evaluate(() => (window as any).__deadGround.test.endMatch());
+  await expect(page.locator('#ffaover')).toBeVisible(slow);
+  await expect(page.locator('#ffaover .lobbynote')).toContainText('back to the lobby in');
+  await page.evaluate(() => (document.querySelector('#ffaover .tolobby') as HTMLElement).click()); // the browser's own click is slower than the countdown
+  await expect(page.locator('#start')).toBeVisible(slow);
+  await expect(page.locator('#ffaover')).toBeHidden();
+  await expect(page.locator('#lobby')).toBeVisible();
+  await expect(page.locator('#lobbyplayers')).toContainText('Ann');
+  expect(await page.evaluate(() => (window as any).guest.sent.some((m: { t: string }) => m.t === 'toLobby'))).toBe(true);
+
+  // another mode, same people; and this time nobody presses anything at the end
+  await page.locator('.mode[data-mode="zombies"]').click();
+  await page.locator('#coopstartbtn').click();
+  await expect.poll(async () => (await hooks(page)).mode, slow).toBe('zombies');
+  const start = await page.evaluate(() => (window as any).guest.sent.filter((m: { t: string }) => m.t === 'start').pop());
+  expect(start.mode).toBe('zombies');
+  await expect(page.locator('#hud')).toBeVisible();
+  await page.evaluate(() => (window as any).__deadGround.test.endMatch());
+  await expect(page.locator('#lobbyplayers')).toBeVisible({ timeout: 120_000 });
+  await expect(page.locator('#lobbyplayers')).toContainText('Ann');
+  await expect(page.locator('#gameover')).toBeHidden();
+  expect(errors).toEqual([]);
+});
+
+test('hitboxes follow the model: the head counts, the air beside it does not', async ({ page }) => {
+  await deploy(page);
+  const r = await page.evaluate(() => {
+    const t = (window as any).__deadGround.test;
+    t.killAll();
+    const z = t.spawn('walker', 0, 0);
+    const at = z.mesh.headG.getWorldPosition(z.pos.clone());
+    const shoot = (dx: number, dy: number) => t.bodyHit(z, { x: at.x + dx, y: at.y + dy, z: at.z + 6 }, { x: 0, y: 0, z: -1 });
+    return { head: shoot(0, 0), beside: shoot(0.2, 0), above: shoot(0, 0.25), chest: shoot(0, -0.4), wide: shoot(0.45, -0.9) };
+  });
+  expect(r.head.head).toBe(true);
+  expect(r.beside).toBeNull();
+  expect(r.above).toBeNull();
+  expect(r.chest.head).toBe(false);
+  expect(r.wide).toBeNull();
+});

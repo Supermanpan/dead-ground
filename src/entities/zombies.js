@@ -1,3 +1,4 @@
+import { warmHit } from "../combat/bodyHit.js";
 import * as THREE from "three";
 import { S } from "../core/state.js";
 import { REDUCED, choice, clamp, lerp, rand, randi } from "../core/utils";
@@ -299,7 +300,7 @@ export function prewarmZombies(){
     /* kept, never disposed: that keeps the compiled shaders alive between waves */
     jobs.push(function(){
       var m=buildZombieMesh(type);
-      renderer.compile(scene,camera);
+      renderer.compile(scene,camera); warmHit(type,m,m.shield?[m.shield]:[]);
       scene.remove(m.group);
     });
   });
@@ -490,7 +491,7 @@ export function buildZombieMesh(type){
   var casters=[];
   g.traverse(function(o){ if (o.isMesh&&o.castShadow) casters.push(o); });
   return {casters:casters,fine:[gore,fineMesh],group:g,hips:hips,torsoG:torsoG,neckG:neckG,headG:headG,
-    armL:armL,armR:armR,legL:legL,legR:legR,extra:extra,
+    armL:armL,armR:armR,legL:legL,legR:legR,extra:extra,shield:shield,
     mats:{skin:skin,shirt:shirt,pants:pants},scream:scream,hpBg:hpBg,hpFg:hpFg,scale:scale};
 }
 /* On all fours: torso level, knees and hands on the ground, head up at you. */

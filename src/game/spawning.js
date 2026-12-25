@@ -12,7 +12,7 @@ import { addCoins, bankCoins } from "./coins.js";
 import { isTouch } from "../input/input.js";
 import { collideCircle } from "./collision.js";
 import { showKillPop, updateHUD } from "../ui/hud.js";
-import { spawnBoss, startObjective } from "./meta.js";
+import { spawnBoss, startObjective, feedItem } from "./meta.js";
 import { NET, netAllPlayerPositions, netPlayerCount, netRewardGuests } from "../net/common.js";
 import { netOnNewWave } from "../net/session.js";
 
@@ -110,17 +110,23 @@ export function spawnZombie(forceType,gate){
   if (type==="crawler"){ z.hp=z.maxhp=22*hpMul; z.speed=rand(2.4,3.0)+sp*0.05; z.dmg=6; z.xp=2; z.radius=0.3; }
   if (type==="bloater"){ z.hp=z.maxhp=240*hpMul; z.speed=1.25+sp*0.03; z.dmg=22; z.xp=12; z.radius=0.66; }
   z.speed*=diff.speed; z.dmg*=diff.damage;
+  if (punished()){ z.hp=z.maxhp*=HARD.hp; z.speed*=HARD.speed; z.dmg*=HARD.damage; }
   z.pos.y=groundHeightAt(z.pos.x,z.pos.z,z.pos.y+0.1);
   collideCircle(z.pos,z.radius,z.pos.y);
   m.group.position.copy(z.pos);
   if (S.G) S.G.zombies.push(z);
   return z;
 }
+/* The price of a failed objective: the wave after it. */
+export var HARD={count:1.4,hp:1.25,speed:1.1,damage:1.2,elites:2};
+export function punished(){ return !!S.G&&S.G.hardWave===S.G.wave; }
 export function nextWave(first){
   S.G.wave++; S.G.waveT=0;
   if (NET.mode==="host"&&!first) netOnNewWave(S.G.wave);
   var b=$("wavebanner");
-  b.innerHTML="Wave "+S.G.wave+"<small>"+waveFlavor(S.G.wave)+"</small>";
+  var hard=punished();
+  b.innerHTML="Wave "+S.G.wave+(hard?" · Punishment":"")+"<small>"+(hard?"You failed the objective. More of them, faster and tougher":waveFlavor(S.G.wave))+"</small>";
+  if (hard){ feedItem("Punishment wave: +"+Math.round(HARD.count*100-100)+"% zombies, faster and tougher","boss"); sfx.scream(); }
   b.style.opacity=1;
   setTimeout(function(){ b.style.opacity=0; },2300);
   if (!first){
@@ -137,11 +143,12 @@ export function nextWave(first){
     showKillPop("Wave bonus ● "+bonus+" · ammo resupplied");
   }
   /* a few to open with; the rest trickle in (updateZombies) */
-  S.G.waveSize=Math.max(1,Math.round(waveSize(S.G.wave,squadScale())*difficulty(S.difficulty).count));
+  S.G.waveSize=Math.max(1,Math.round(waveSize(S.G.wave,squadScale())*difficulty(S.difficulty).count*(hard?HARD.count:1)));
   S.G.toSpawn=S.G.waveSize;
   S.G.spawnT=first?2.5:1.5; S.G.clearT=0; S.G.surged=false;
   var opening=Math.min(S.G.toSpawn,first?6:2+batchSize(S.G.wave));
   spawnCluster(opening,farGates(3)); S.G.toSpawn-=opening;
+  if (hard) for (var hi=0;hi<HARD.elites;hi++) spawnZombie(S.G.wave>=6?"armored":"brute");
   if (S.G.wave%5===0) spawnBoss();
   else if (S.G.wave>=2) startObjective();
   var intro={2:["crawler",3],3:["screamer",1],4:["spitter",2],5:["exploder",2],6:["leaper",2],

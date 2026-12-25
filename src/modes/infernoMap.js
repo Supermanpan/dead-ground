@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { canvasTex, glowSprite } from "../render/textures.js";
 import { scene } from "../render/renderer.js";
+import { standOn } from "../world/props.js";
 import * as inferno from "./infernoLayout";
 
 /* The dressing of the town. */
@@ -217,6 +218,7 @@ function buildTown(key,L,theme){
   mergeStatic(group);
   mergeStatic(marks); group.add(marks);
   group.visible=false; scene.add(group);
+  standOn(obstacles,platforms);
   built[key]={group:group,marks:marks,obstacles:obstacles,platforms:platforms,ramps:ramps};
   return built[key];
 }

@@ -196,7 +196,7 @@ export function poseParts(gm,move,o){
     moveAction(a,a.action,move,act,o.pump);
     var out=busy&&!move.shells&&t>=move.magOut&&t<move.magIn;
     a.mag.visible=!a.loose&&!out;
-    if (o.second&&o.second.mag){ o.second.mag.visible=!out; moveAction(a,o.second.action,move,act,0); }
+    if (o.second&&o.second.mag){ o.second.mag.visible=!out; moveAction(a,o.second.action,move,act,o.pump2||0); }
     if (busy){
       var spare=sparesOf(gm,o.gun), old=spare[0], fresh=spare[1], seat=a.mag.userData.seat;
       old.visible=o.show&&move.old.length>0&&t>=move.magOut&&t<move.magGone;

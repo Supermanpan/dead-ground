@@ -18,7 +18,7 @@ import { closeSoundLab } from "../ui/soundLab.js";
 import { closeMixer } from "../ui/mixer.js";
 import { escapeShop, shopToBuyMenu } from "../ui/shop.js";
 import { buyMenuKey, toggleBuyMenu } from "../modes/buyMenu.js";
-import { slotKey, slotWheel } from "../modes/slots.js";
+import { nadeKey, slotKey, slotWheel } from "../modes/slots.js";
 import { placeSettings } from "../ui/menu.js";
 import { closeChat, openChat } from "../ui/chat.js";
 import { placeBarricade } from "../world/barricades.js";
@@ -219,7 +219,7 @@ renderer.domElement.addEventListener("mousedown", function(e){
   /* The click that locks the mouse does not also fire. */
   if (usesMouse()&&!locked){ requestLock(); return; }
   if (e.button===0){ S.mouseDown=true; S.mouseClicked=true; }
-  if (e.button===2) S.rmbHeld=true;
+  if (e.button===2){ S.rmbHeld=true; if (WEAPONS[S.G.weapon].nade) S.mouseClicked=true; }   /* either button throws */
 });
 window.addEventListener("mouseup", function(e){
   if (e.button===0) S.mouseDown=false;
@@ -273,11 +273,11 @@ window.addEventListener("keydown", function(e){
   if (S.buyOpen){ if (!e.repeat) buyMenuKey(k); return; }
   if (k==="b"){ if (!e.repeat) toggleBuyMenu(); return; }
   if (isPvp()){ if (!e.repeat&&slotKey(k)) return; }
-  else if (k>="1"&&k<="9"&&gunRack()[k-1]!==undefined) switchWeapon(gunRack()[k-1]);
+  else if (k==="4"){ if (!e.repeat) nadeKey(); }
+  else if (k>="1"&&k<="9"){ var gun=gunRack()[k>"4"?k-2:k-1]; if (gun!==undefined) switchWeapon(gun); }
   if (k==="q") switchWeapon(S.G.prevWeapon);
   if (k==="r") startReload();
   if (isPvp()){    /* no shop, building or gadgets in a match */
-    if (k==="g"&&!e.repeat) throwNade();
     if (k==="z"&&!e.repeat) cycleNade();
     if (k==="p"&&!e.repeat) togglePause();
     if (k==="escape"&&!(NET.mode==="solo"?S.paused:NET.pauseOverlay)) togglePause();
@@ -286,7 +286,6 @@ window.addEventListener("keydown", function(e){
   if (k==="e") tryInteract();
   if (k==="t") redeployTurrets();
   if (k==="v"&&!e.repeat) placeBarricade();
-  if (k==="g"&&!e.repeat) throwNade();
   if (k==="z"&&!e.repeat) cycleNade();
   if (k==="x") deployDecoy();
   if (k==="f") callOrbital();

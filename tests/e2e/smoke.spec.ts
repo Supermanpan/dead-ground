@@ -170,10 +170,21 @@ test('exit to menu ends the run and a new one can start', async ({ page }) => {
 });
 
 test('a thrown grenade leaves the bag', async ({ page }) => {
+  test.setTimeout(300_000);
   await deploy(page);
   expect((await hooks(page)).nades.he).toBe(1);
-  await page.keyboard.press('g');
+  await page.keyboard.press('g'); // G does nothing any more
+  await page.keyboard.press('4');
+  await expect.poll(async () => { const s = await hooks(page); return s.weapon === 'nade' && s.switchT <= 0; }, { timeout: 60_000 }).toBe(true);
+  expect((await hooks(page)).nades.he).toBe(1);
+  await page.mouse.click(400, 300, { button: 'right' });
   await expect.poll(async () => (await hooks(page)).nades.he).toBe(0);
+  /* throw whatever is left: with an empty bag you are holding a gun again */
+  await expect.poll(async () => {
+    const t = await hooks(page);
+    if (t.weapon === 'nade' && t.switchT <= 0) await page.mouse.click(400, 300);
+    return [t.weapon, Object.values(t.nades as Record<string, number>).reduce((n, k) => n + k, 0)];
+  }, { timeout: 90_000 }).toEqual(['pistol', 0]);
 });
 
 test('the Nova reloads one shell at a time', async ({ page }) => {

@@ -1,3 +1,4 @@
+import { paintball, setPaintball } from "../render/bulletHoles.js";
 import { SPRINT_FEELS, sprintFeel } from "../render/sprintFeel";
 import { difficulty } from "../game/difficulty";
 import { mapId, mapName } from "../modes/layouts";
@@ -6,7 +7,7 @@ import { OUTLINE_COLORS, outlineSetting, setOutline } from "../render/outline.js
 import { S } from "../core/state.js";
 import { $ } from "../core/utils";
 import { buildMetaUI, meta, saveMeta } from "../game/meta.js";
-import { exitToMenu, startGame } from "../game/flow.js";
+import { exitToMenu, startGame, toLobby } from "../game/flow.js";
 import { netStartCoop } from "../net/session.js";
 import { NET, netBroadcast, netBroadcastRoster } from "../net/common.js";
 import { netRenderLobby, netStatus } from "../net/lobby.js";
@@ -110,6 +111,14 @@ export function initUiMenu() {
       b.setAttribute("aria-pressed",String((b.dataset.sprint==="toggle")===S.toggleSprint));
     });
   }
+  function showMarks(){
+    document.querySelectorAll("[data-marks]").forEach(function(b){
+      b.setAttribute("aria-pressed",String((b.dataset.marks==="paint")===paintball())); });
+  }
+  document.querySelectorAll("[data-marks]").forEach(function(b){
+    b.addEventListener("click",function(){ setPaintball(b.dataset.marks==="paint"); showMarks(); });
+  });
+  showMarks();
   var feels=$("sprintfeel");
   SPRINT_FEELS.forEach(function(f){
     var b=document.createElement("button");
@@ -148,6 +157,7 @@ export function initUiMenu() {
     });
   });
   $("ffa-menu").addEventListener("click",exitToMenu);
+  document.querySelectorAll(".tolobby").forEach(function(b){ b.addEventListener("click",toLobby); });
   $("ffa-again").addEventListener("click",function(){
     if (NET.mode==="host") netStartCoop();
     else if (NET.mode==="solo") startGame();

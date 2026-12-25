@@ -353,6 +353,9 @@
   .coopbtn.wide{width:100%}
   .coopbtn:disabled{opacity:.45;cursor:wait}
   .step{display:flex;gap:14px;margin:18px 0;align-items:flex-start}
+#hoststeps.again{display:flex;flex-direction:column}
+#hoststeps.again #hoststep3{order:-1}
+#hoststeps.again .stepnum{display:none}
   .stepnum{flex:none;width:38px;height:38px;border-radius:50%;background:#0e5a74;
     border:2px solid #57d7ff;color:#fff;font-size:19px;font-weight:900;
     display:flex;align-items:center;justify-content:center;margin-top:2px}

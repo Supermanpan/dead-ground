@@ -15,15 +15,17 @@ export function refillMags(){ for (var i=0;i<WEAPONS.length;i++) S.G.ammo[i]=mag
 /* Zombie Survival: the guns you own in the order you got them, which is also their number key. */
 export function gunRack(){
   var G=S.G; if (!G.rack) G.rack=[];
-  WEAPONS.forEach(function(w,i){ if (G.unlocked[i]&&G.rack.indexOf(i)<0) G.rack.push(i); });
+  WEAPONS.forEach(function(w,i){ if (G.unlocked[i]&&!w.nade&&G.rack.indexOf(i)<0) G.rack.push(i); });
   return G.rack.filter(function(i){ return G.unlocked[i]; });
 }
+/* The key for a place in the rack. 4 belongs to grenades. */
+export function rackKey(n){ return n<3?n+1:n<8?n+2:null; }
 export function unlockWeapon(i){
   if (!S.G||S.G.unlocked[i]) return;
   S.G.unlocked[i]=true;
   S.G.ammo[i]=magSize(i);
   if (S.G.reserve[i]!==Infinity) S.G.reserve[i]=Math.max(S.G.reserve[i],WEAPONS[i].reserve);
-  showKillPop("New weapon: "+WEAPONS[i].name+(gunRack().length<10?" — press "+gunRack().length:" — scroll to it"));
+  showKillPop("New weapon: "+WEAPONS[i].name+(gunRack().length<9?" — press "+rackKey(gunRack().length-1):" — scroll to it"));
   feedItem("Weapon unlocked: "+WEAPONS[i].name,"obj");
   updateWeaponUI();
 }

@@ -8,6 +8,9 @@ export const SPAWN_SHIELD = 1.5;
 export const REGEN_DELAY = 4;
 export const REGEN_PER_SECOND = 45;
 export const MAX_HP = 100;
+/** Armour on the ground: how close you have to be, and how long until the next set. */
+export const ARMOR_REACH = 1.3;
+export const ARMOR_SECONDS = 25;
 
 interface Damage {
   near: number;

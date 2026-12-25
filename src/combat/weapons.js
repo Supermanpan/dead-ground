@@ -9,9 +9,11 @@ import { attachmentMods } from "../game/attachments";
 import { difficulty } from "../game/difficulty";
 import { isPvp } from "../core/state.js";
 import { runSpeed } from "../game/movement";
-import { aimSpread, recoilKick } from "./ballistics";
+import { hitBody } from "./bodyHit.js";
+import { aimSpread, recoilKick, settled } from "./ballistics";
 import { ffaFlush, ffaTrace } from "../modes/ffa.js";
 import { spawnZombie } from "../game/spawning.js";
+import { kickGun } from "../render/gunKick.js";
 import * as THREE from "three";
 import { S } from "../core/state.js";
 import { $, REDUCED, clamp, lerp, rand } from "../core/utils";
@@ -27,7 +29,7 @@ import { coinValue, gunDamageMul, gunReloadMul } from "../game/economy";
 import { dropCoins } from "../game/coins.js";
 import { fullSpeed } from "../entities/player.js";
 import { keys, touchFire } from "../input/input.js";
-import { raySegment, raySphere } from "../game/collision.js";
+import { raySegment } from "../game/collision.js";
 import { pendingBooms } from "../entities/companions.js";
 import { spawnPickup } from "../game/pickups.js";
 import { showHitmarker, showKillPop, spawnDmgNumber, updateHUD, updateWeaponUI } from "../ui/hud.js";
@@ -67,7 +69,7 @@ export function currentSpread(){
   var w=WEAPONS[S.G.weapon], st=S.G.stats;
   if (w.melee) return 0;
   var spread=aimSpread(w.id,{ads:S.G.ads,speed:Math.hypot(S.player.vel.x,S.player.vel.z)/runSpeed(w.id),
-    air:!S.player.grounded,crouch:!!(keys["control"]||keys["c"]),bloom:S.G.spreadBloom});
+    air:!S.player.grounded,crouch:!!(keys["control"]||keys["c"]),bloom:S.G.spreadBloom,settled:w.pellets>1?0:settled(S.G.sinceShot)});
   if (st.laser) spread*=0.55;
   spread*=1-(1-gunMods(w).hipSpread)*(1-S.G.ads);   /* the laser helps the hip, not the sights */
   return spread;
@@ -130,10 +132,12 @@ export function fireWeapon(w){
   camera.getWorldPosition(_origin);
   /* This shot leaves along the current aim, then kicks the view for the next. */
   var off={yaw:S.G.punchYaw,pitch:S.G.punchPitch};
+  var spread=currentSpread();                    /* before this shot unsettles the gun */
   var kick=recoilKick(w.id,Math.floor(S.G.recoilIdx),S.G.ads), mods=gunMods(w);
   S.G.punchYaw+=kick.yaw*mods.kickSide; S.G.punchPitch=Math.min(0.3,S.G.punchPitch+kick.pitch*mods.kickUp);
   S.G.recoilIdx+=1; S.G.sinceShot=0;
   S.G.recoil=Math.min(1,S.G.recoil+w.kick*9);
+  if (!w.melee) kickGun(w,!!w.dual&&!S.G.leftShot);
   /* muzzle flash */
   var gm=gunModels[S.G.weapon];
   S.G.leftShot=!!w.dual&&!S.G.leftShot;          /* a pair fires in turn */
@@ -166,7 +170,6 @@ export function fireWeapon(w){
     } else { launchGrenade(w); netBroadcastShotFx(w,_muzzleWorld,null); }
     return;
   }
-  var spread=currentSpread();
   S.G.spreadBloom=Math.min(0.02,S.G.spreadBloom+w.kick*0.2);
   var pellets=w.pellets+((w.id==="pistol"&&st.akimbo)?1:0);
   var dirs=[], landed=false;
@@ -196,11 +199,12 @@ function knifeStab(w){
     var reach=KNIFE_REACH;
     var wall=solidRay(_origin,_shootDir,reach);
     if (wall) reach=wall.t;
-    if (ffaTrace(_origin,_shootDir,reach)) break;
+    if (ffaTrace(_origin,_shootDir,reach,0.14)) break;
   }
   ffaFlush(w);
 }
-var _head=new THREE.Vector3();
+/* A riot shield has its own test; the rest of an armored zombie is body. */
+function notFlesh(z){ return z.mesh.shield?[z.mesh.shield]:[]; }
 function holeSize(w){ return w.pellets>1?0.05:w.bolt||w.id==="sniper"||w.id==="deagle"?0.1:0.07; }
 export function shootRay(origin,dir,w){
   var st=S.G.stats;
@@ -222,18 +226,9 @@ export function shootRay(origin,dir,w){
   var hits=[];
   S.G.zombies.forEach(function(z){
     if (z.dead) return;
-    var s=z.mesh.group.scale.x;          /* bosses are drawn larger than built */
-    var fx=Math.sin(z.mesh.group.rotation.y), fz=Math.cos(z.mesh.group.rotation.y);
-    var low=z.type==="crawler";          /* on all fours: head forward and low */
-    var headC={x:z.pos.x+fx*(low?0.72:0.17)*s,y:z.pos.y+(low?0.66:1.7)*s,z:z.pos.z+fz*(low?0.72:0.17)*s};
-    if (z.mesh.headG) z.mesh.headG.getWorldPosition(headC=_head);   /* where the head is posed right now */
-    var ht=raySphere(origin,dir,headC,(low?0.3:z.boss?0.23:0.2)*s);
-    var bt=raySegment(origin,dir,z.pos.x,z.pos.z,z.pos.y+(low?0.05:0.15),z.pos.y+(low?0.7:1.56)*s,(low?0.6:0.36)*s*((z.type==="brute"||z.type==="armored"||z.type==="bloater")?1.3:1));
-    /* a ray through the head counts, even where the wide chest volume starts first */
-    var head=ht>0&&(bt<0||ht<bt+0.7*s), guard=shieldRay(z,origin,dir);
-    if (guard>0&&guard<(head?ht:bt>0?bt+0.5:1e9)) hits.push({z:z,t:guard,head:false,shield:true});
-    else if (head) hits.push({z:z,t:ht,head:true});
-    else if (bt>0) hits.push({z:z,t:bt,head:false});
+    var on=hitBody(z.type,z.mesh,origin,dir,{skip:notFlesh(z)}), guard=shieldRay(z,origin,dir);
+    if (guard>0&&guard<(on?on.head?on.t:on.t+0.5:1e9)) hits.push({z:z,t:guard,head:false,shield:true});
+    else if (on) hits.push({z:z,t:on.t,head:on.head});
   });
   hits.sort(function(a,b){ return a.t-b.t; });
   var maxHits=1+st.pierce+(w.pierce||0), dealt=0, endT=Math.min(blockT,barrelT);
@@ -275,6 +270,7 @@ export function shootRay(origin,dir,w){
     spawnParticles(bloodPS,_hitPoint.x,_hitPoint.y,_hitPoint.z,8,0x8a0f0a,2.4,0.45,7);
     S.G.hits++; summary.hits++; summary.head=summary.head||enemy.head;
     showHitmarker(enemy.head?"head":"");
+    if (enemy.head) sfx.headshot(); else sfx.hit();
   }
   if (hitBarrel&&barrelT<=blockT&&(dealt===0||barrelT<endT)){
     endT=barrelT;
@@ -286,9 +282,9 @@ export function shootRay(origin,dir,w){
     }
   } else if (dealt===0&&wall){
     _hitPoint.copy(origin).addScaledVector(dir,blockT);
-    addBulletHole(_hitPoint.x,_hitPoint.y,_hitPoint.z,wall,holeSize(w));
-    spawnParticles(bloodPS,_hitPoint.x,_hitPoint.y,_hitPoint.z,5,0x8a8d88,1.6,0.4,6);
-    spawnParticles(sparkPS,_hitPoint.x,_hitPoint.y,_hitPoint.z,3,0xffd98a,2.2,0.22,5);
+    var paint=addBulletHole(_hitPoint.x,_hitPoint.y,_hitPoint.z,wall,holeSize(w));
+    spawnParticles(bloodPS,_hitPoint.x,_hitPoint.y,_hitPoint.z,paint?9:5,paint||0x8a8d88,1.6,0.4,6);
+    if (!paint) spawnParticles(sparkPS,_hitPoint.x,_hitPoint.y,_hitPoint.z,3,0xffd98a,2.2,0.22,5);
     endT=blockT;
   }
   _hitPoint.copy(origin).addScaledVector(dir,Math.min(endT,120));
@@ -413,8 +409,7 @@ export function damageZombie(z,dmg,opts){
   }
   if (dmg>=8) spawnDmgNumber(pt,Math.round(dmg),opts);
   if (opts.elemental) applyElementals(z,pt,dmg,opts);
-  sfx.hit();
-  if (opts.head) sfx.headshot();
+  if (opts.head) sfx.headshot(); else sfx.hit();
   if (z.hp<=0){
     killZombie(z,opts);
     if (opts.companion){

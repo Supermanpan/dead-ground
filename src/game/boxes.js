@@ -5,11 +5,12 @@ function localTo(o,dx,dz){
   var c=Math.cos(o.yaw), s=Math.sin(o.yaw);
   return {x:dx*c-dz*s, z:dx*s+dz*c};
 }
-/* Is this spot over the box's footprint? */
-export function overBox(o,x,z){
+/* Is this spot over the box's footprint, or within `pad` of it? */
+export function overBox(o,x,z,pad){
+  pad=pad||0;
   var dx=x-o.x, dz=z-o.z;
   if (o.yaw){ var l=localTo(o,dx,dz); dx=l.x; dz=l.z; }
-  return Math.abs(dx)<=o.hw&&Math.abs(dz)<=o.hd;
+  return Math.abs(dx)<=o.hw+pad&&Math.abs(dz)<=o.hd+pad;
 }
 /* Same push as the straight case, done in the box's directions and turned back. */
 export function pushTurned(pos,radius,o){

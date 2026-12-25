@@ -136,9 +136,6 @@ export function gunshot(kind, variantIdx){
     noiseBurst({delay:0.46, dur:0.09, peak:0.18*M("mechP"), buf:"pink",
       type:"lowpass", freq:900, freqEnd:380, bus:gunBus});
   }
-  /* spent casing tink on concrete, sometimes */
-  if (Math.random() < 0.55)
-    mechClick(rand(0.16,0.34), 0.018, rand(4600,5800));
   /* wall echoes (indoor / alley / movie profiles) */
   if (prof.echo) prof.echo.forEach(function(e){
     noiseBurst({delay:e[0], dur:base.bodyD*1.1, peak:base.bodyP*e[1]*v, buf:"pink",
@@ -358,8 +355,11 @@ sfx = {
   },
   headshot: function(){
     if (!claimVoice("headshot", 2, 80, 250)) return;
-    noiseBurst({dur:0.04, peak:0.12, type:"highpass", freq:1600, bus:hitBus});
-    oscHit({dur:0.09, peak:0.12, type:"sine", freq:180, freqEnd:80, bus:hitBus});
+    /* a bright metal ping on top of a crack: nothing like the dull thud of a body hit */
+    noiseBurst({dur:0.03, peak:0.20, type:"highpass", freq:3200, bus:hitBus});
+    oscHit({dur:0.30, peak:0.13, type:"sine", freq:2350*rand(0.98,1.02), bus:hitBus, send:0.12});
+    oscHit({dur:0.20, peak:0.07, type:"sine", freq:3720, bus:hitBus});
+    oscHit({dur:0.05, peak:0.14, type:"triangle", freq:900, freqEnd:380, bus:hitBus});
   },
   kill: function(){
     if (!claimVoice("kill", 2, 90, 320)) return;
@@ -473,6 +473,23 @@ sfx = {
     noiseBurst({dur:0.07, peak:run ? 0.055 : 0.032, type:"lowpass",
       freq:420*rand(0.85,1.15), freqEnd:160, bus:ambBus, attack:0.008});
     oscHit({dur:0.06, peak:0.025, type:"sine", freq:72, freqEnd:48, bus:ambBus});
+  },
+  /* an empty case on the floor: brass rings, a shotgun shell clacks */
+  casing: function(shell,bounce){
+    if (!claimVoice("casing", 4, 25, 160)) return;
+    var v=bounce>1?0.5:1;
+    if (shell){ noiseBurst({dur:0.04, peak:0.05*v, type:"bandpass", freq:1500*rand(0.9,1.1), q:2, bus:gunBus}); return; }
+    var f=rand(4300,5600);
+    oscHit({dur:0.09, peak:0.022*v, type:"sine", freq:f, bus:gunBus});
+    oscHit({dur:0.05, peak:0.014*v, type:"sine", freq:f*1.53, bus:gunBus});
+  },
+  /* somebody else walking: heel, then grit. Heard from where they are (placed.js). */
+  stepOther: function(run){
+    if (!claimVoice("stepother", 6, 30, 260)) return;
+    var v=run?1:0.62;
+    noiseBurst({dur:0.085, peak:0.34*v, type:"lowpass", freq:620*rand(0.85,1.15), freqEnd:170, bus:ambBus, attack:0.004});
+    noiseBurst({delay:0.02, dur:0.05, peak:0.10*v, type:"bandpass", freq:2400*rand(0.85,1.15), q:0.9, bus:ambBus});
+    oscHit({dur:0.08, peak:0.20*v, type:"sine", freq:92, freqEnd:50, bus:ambBus});
   },
   turret: function(vol){
     if (!claimVoice("turret", 4, 45, 220)) return;

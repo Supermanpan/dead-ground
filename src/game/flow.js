@@ -17,8 +17,9 @@ import { exitLock, hideLockHint, requestLock, } from "../input/input.js";
 import { spawnZombie } from "./spawning.js";
 import { dmgNums, updateHUD, updateWeaponUI } from "../ui/hud.js";
 import { buildMetaUI, endObjective, meta, saveMeta, setBlackout } from "./meta.js";
-import { NET } from "../net/common.js";
-import { netLeaveSession, netOnRunStart } from "../net/session.js";
+import { NET, netBroadcast } from "../net/common.js";
+import { showTab } from "../ui/menu.js";
+import { netBackToLobby, netLeaveSession, netOnRunStart } from "../net/session.js";
 import { clearCompanions } from "../entities/companions.js";
 import { clearNades } from "../combat/grenades.js";
 import { clearCoins } from "./coins.js";
@@ -80,9 +81,10 @@ export function startGame(){
   requestLock();
 }
 /* Leave the run (or the death screen) and go back to the title screen. */
-export function exitToMenu(){
+/* stay: keep the friends you are playing with and only leave the match (toLobby). */
+export function exitToMenu(stay){
   closeShop(false);
-  if (NET.mode!=="solo") netLeaveSession(true);
+  if (NET.mode!=="solo"&&stay!==true) netLeaveSession(true);
   if (S.G){
     if (!S.G.coresBanked&&S.G.coresRun>0){ meta.cores+=S.G.coresRun; saveMeta(); }
     S.G.zombies.forEach(function(z){ removeZombie(z.mesh); });
@@ -105,6 +107,37 @@ export function exitToMenu(){
   $("start").classList.remove("hidden");
   buildMetaUI();
   if (!menuZombies.length) spawnMenuZombies();
+}
+/* The match is over: everybody back to the lobby, still connected, where the host picks what comes next. */
+export var LOBBY_SECONDS=15;
+var lobbyClock=null;
+export function toLobby(){
+  clearInterval(lobbyClock); lobbyClock=null;
+  if (NET.mode==="solo"||!NET.lobby||(S.inMenu&&!NET.started&&NET.mode==="host")) return;
+  if (NET.mode==="host") netBroadcast({t:"toLobby"});
+  if (!S.inMenu) exitToMenu(true);
+  netBackToLobby();
+  showTab("play");
+  if (NET.mode==="host") document.querySelector(".mode").scrollIntoView({block:"center"});
+  else $("coopbox").scrollIntoView({block:"nearest"});
+}
+/* Results are on screen: count down to the lobby. Everyone sees it, the host's clock decides. */
+export function lobbyCountdown(){
+  clearInterval(lobbyClock); lobbyClock=null;
+  var together=NET.mode!=="solo", host=NET.mode==="host", left=LOBBY_SECONDS, G=S.G;
+  document.querySelectorAll(".tolobby").forEach(function(b){ b.classList.toggle("hidden",!host); });
+  document.querySelectorAll(".lobbynote").forEach(function(p){ p.classList.toggle("hidden",!together); });
+  if (!together) return;
+  function show(){
+    document.querySelectorAll(".lobbynote").forEach(function(p){
+      p.textContent="Everyone goes back to the lobby in "+Math.max(0,left)+(host?". Pick the next game there.":". The host picks the next game there."); });
+  }
+  show();
+  lobbyClock=setInterval(function(){
+    if (S.G!==G||!G.over||NET.mode==="solo"){ clearInterval(lobbyClock); lobbyClock=null; return; }
+    left--; show();
+    if (left<=0&&host) toLobby();
+  },1000);
 }
 export function gameOver(){
   if (isPvp()) return;
@@ -136,6 +169,7 @@ export function gameOver(){
     "The horde claims another.","You held the block as long as anyone could.",
     "Somewhere out there, a zombie is wearing your vest now.",
     "Dead Ground keeps its name.","Wave "+S.G.wave+" was one wave too many."]);
+  lobbyCountdown();
   setTimeout(function(){
     if (S.inMenu) return;   /* already left for the menu */
     $("gameover").classList.remove("hidden");

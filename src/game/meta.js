@@ -1,3 +1,4 @@
+import { hitBody } from "../combat/bodyHit.js";
 import { difficulty } from "./difficulty";
 import { gunDamageMul } from "./economy";
 import * as THREE from "three";
@@ -184,8 +185,8 @@ export function updateLaserSight(gm){
   var wall=solidRay(_origin,_shootDir,60), endT=wall?wall.t:60;
   S.G.zombies.forEach(function(z){
     if (z.dead) return;
-    var t=raySegment(_origin,_shootDir,z.pos.x,z.pos.z,z.pos.y,z.pos.y+1.8*z.mesh.scale,0.42*z.mesh.scale);
-    if (t>0.5&&t<endT) endT=t;
+    var on=hitBody(z.type,z.mesh,_origin,_shootDir,{skip:z.mesh.shield?[z.mesh.shield]:[]});
+    if (on&&on.t>0.5&&on.t<endT) endT=on.t;
   });
   _muzzleWorld.copy(gm.muzzle); gm.group.localToWorld(_muzzleWorld);
   aimLaser(laserLine,_muzzleWorld.x,_muzzleWorld.y,_muzzleWorld.z,
@@ -403,7 +404,7 @@ export function startObjective(forceKind){
     setBlackout(true);
   }
   S.G.objective=o;
-  announce("OBJECTIVE: "+o.title,o.desc+" · reward ◆ cores + supplies");
+  announce("OBJECTIVE: "+o.title,o.desc+" · fail and the next wave is harder");
   feedItem("Objective: "+o.title,"obj");
   updateObjectiveHUD();
   return o;
@@ -445,8 +446,9 @@ export function endObjective(success,silent){
     feedItem("Objective complete +"+cores+" cores","obj");
     sfx.level();
   } else {
-    announce("OBJECTIVE FAILED",o.title+" — no reward");
-    feedItem("Objective failed: "+o.title,"boss");
+    S.G.hardWave=S.G.wave+1;
+    announce("OBJECTIVE FAILED","Wave "+S.G.hardWave+" will be harder: more zombies, faster and tougher");
+    feedItem("Objective failed: "+o.title+". Next wave is harder","boss");
     sfx.horn();
   }
   updateHUD(); updateWeaponUI();

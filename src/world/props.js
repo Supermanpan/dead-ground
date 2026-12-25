@@ -14,9 +14,12 @@ export function propBox(x,z,ry,hw,hd,h,y0,ox,oz){
   return o;
 }
 /* You can stand on anything you can jump onto, instead of sinking into it. */
-export function standOnProps(){
-  obstacles.forEach(function(o){
-    if (o.prop&&!o.mover&&o.h-(o.y0||0)<2.2) PLATFORMS.push({x:o.x,z:o.z,hw:o.hw,hd:o.hd,y:o.h,yaw:o.yaw});
+export function standOnProps(){ standOn(obstacles,PLATFORMS); }
+export function standOn(boxes,tops){
+  boxes.forEach(function(o){
+    if (o.mover||o.h-(o.y0||0)>=2.2||Math.min(o.hw,o.hd)<0.1) return;
+    if (tops.some(function(t){ return Math.abs(t.y-o.h)<0.05&&Math.abs(t.x-o.x)<0.05&&Math.abs(t.z-o.z)<0.05; })) return;
+    tops.push({x:o.x,z:o.z,hw:o.hw,hd:o.hd,y:o.h,yaw:o.yaw,group:o.group});
   });
 }
  /* ambient burning barrels */

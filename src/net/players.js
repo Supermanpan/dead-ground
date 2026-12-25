@@ -4,7 +4,10 @@ import * as THREE from "three";
 import { S } from "../core/state.js";
 import { Track } from "./motion";
 import { $, clamp, lerp, rand } from "../core/utils";
+import { warmHit } from "../combat/bodyHit.js";
 import { sfx } from "../audio/gunSounds.js";
+import { placedStep } from "../audio/placed.js";
+import { wading } from "../modes/arena.js";
 import { glowSprite } from "../render/textures.js";
 import { scene } from "../render/renderer.js";
 import { CHARACTERS } from "../render/characters.js";
@@ -64,6 +67,7 @@ export function netBuildAvatar(pl,character){
     new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:0.85,
       blending:THREE.AdditiveBlending,depthWrite:false}));
   ring.rotation.x=Math.PI/2; ring.position.y=0.05; g.add(ring);
+  warmHit("man:"+character,av,[gunG]);
   Object.assign(av,{accent:accent,team:null,flash:flash,ring:ring,
     plate:netNameplate(pl),animT:rand(0,9),weapon:-1});
   g.add(av.plate.sprite);
@@ -98,6 +102,21 @@ function bend(joint,x,z,dt){
   var k=Math.min(1,dt*8), r=joint.rotation;
   r.set(lerp(r.x,x,k),lerp(r.y,0,k),lerp(r.z,z,k));
 }
+/* What you hear of other players: running and sprinting, and landing from a jump. Crouching is silent. */
+export var heardSteps=0;
+function stepsOf(av,pl,spd,dt){
+  var p=av.group.position, landed=pl.grounded&&av.wasUp;
+  av.wasUp=!pl.grounded;
+  if (pl.dead||pl.downed||spd>20){ av.stride=1; return; }      /* spawning is not running */
+  var sprint=spd>7, moved=spd*dt, play=function(){ sfx.stepOther(sprint||landed); };
+  if (landed){ if (placedStep(p.x,p.y,p.z,play)) heardSteps++; av.stride=2; return; }
+  if (!pl.grounded||pl.crouch||spd<2.2) return;
+  if (wading(p)) return;                                       /* the river has its own splashes */
+  av.stride=(av.stride||0)-moved;
+  if (av.stride>0) return;
+  av.stride=sprint?2.9:2.3;
+  if (placedStep(p.x,p.y,p.z,play)) heardSteps++;
+}
 export function netUpdateAvatars(dt){
   netEnsureAvatars();
   Object.keys(NET.avatars).forEach(function(id){
@@ -111,6 +130,7 @@ export function netUpdateAvatars(dt){
     av.group.rotation.y=pose.yaw+Math.PI;
     var spd=dt>0?Math.hypot(av.group.position.x-ox,av.group.position.z-oz)/dt:0;
     av.animT+=dt*(2+spd*2.1);
+    stepsOf(av,pl,spd,dt);
     var gait=clamp(spd/2.4,0,2.2), t=av.animT;
     var down=!!(pl.downed||pl.dead);
     if (av.weapon!==pl.weapon){

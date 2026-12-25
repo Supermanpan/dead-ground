@@ -70,6 +70,9 @@ export function groundMove(vel: Velocity, wishX: number, wishZ: number, maxSpeed
   accelerate(vel, wishX / len, wishZ / len, wishSpeed, wishSpeed, MOVE.groundAcceleration, dt);
 }
 
+/** Metres per second you can reach in the air after jumping on the spot. */
+export const STANDING_JUMP = 2.4;
+
 /**
  * No friction. The low cap means holding forward does nothing at speed, while a sideways
  * direction that turns with the mouse keeps finding room to add speed: air strafing.
@@ -78,7 +81,10 @@ export function airMove(vel: Velocity, wishX: number, wishZ: number, maxSpeed: n
   const len = Math.hypot(wishX, wishZ);
   if (len === 0) return;
   const wishSpeed = maxSpeed * Math.min(1, len);
-  const cap = Math.min(wishSpeed, MOVE.maxAirSpeed * UNIT);
+  /* From a standstill you can steer up to a walk, enough to land on what is in front of you.
+     Above that speed only the low cap counts, so air strafing is unchanged. */
+  const slow = Math.hypot(vel.x, vel.z) < STANDING_JUMP;
+  const cap = Math.min(wishSpeed, slow ? STANDING_JUMP : MOVE.maxAirSpeed * UNIT);
   accelerate(vel, wishX / len, wishZ / len, wishSpeed, cap, MOVE.airAcceleration, dt);
 }
 

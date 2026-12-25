@@ -4,6 +4,7 @@ import { S } from "../core/state.js";
 import { $, REDUCED, clamp, lerp, rand } from "../core/utils";
 import { camera } from "./renderer.js";
 import { akimboModel, dualModel, flashCore, flashLight, flashSprite, gunModels, viewmodel } from "./guns.js";
+import { gunKickTick, initCases, slideBack } from "./gunKick.js";
 import { reloadMove } from "./reloadMoves.js";
 import { bladePose, buildHands, cameraKnock, poseParts, reloadOffset } from "./reloadRig.js";
 import { shape, sprintFeel } from "./sprintFeel";
@@ -71,6 +72,7 @@ export function updateCameraAndGun(dt){
   var akimbo=w.id==="pistol"&&S.G.stats.akimbo>0, two=!!w.dual||akimbo, move=reloadMove(w.id,two);
   if (!move) rp=0;
   var cp=!rp&&S.G.cycleT>0?1-S.G.cycleT/S.G.cycleDur:0, cycle=cp&&!(move&&move.cycle)?pumpStroke(cp):0;
+  var jolt=gunKickTick(dt,adsT), works=w.id==="shotgun"||w.pump||w.bolt||w.id==="sniper";
   var pose=reloadOffset(move,S.G.weapon,rp,cp,S.G.shellLead||0,dt), kick=REDUCED?[0,0,0,0,0,0]:pose.kick, nod=REDUCED?[0,0,0]:cameraKnock();
   var px0=pose.p[0]+kick[0], py0=pose.p[1]+kick[1], pz0=pose.p[2]+kick[2];
   if (!S.spec){ camera.rotation.x+=nod[0]; camera.rotation.y+=nod[1]; camera.rotation.z+=nod[2]; }
@@ -83,10 +85,10 @@ export function updateCameraAndGun(dt){
   S.swayX=lerp(S.swayX,0,dt*7); S.swayY=lerp(S.swayY,0,dt*7);
   gm.group.position.set(
     base.x+S.swayX*(1-adsT)+bobX*0.55+px0,
-    base.y+S.swayY*(1-adsT)+bobY*0.7-switchDip+py0,
-    base.z+S.G.recoil*0.045+pz0);
-  gm.group.rotation.set(S.G.recoil*0.09*(1-adsT*0.85)+pose.r[0]+kick[3]+cycle*0.05,
-    S.swayX*1.6+0.13*(1-adsT)+pose.r[1]+kick[4],pose.r[2]+kick[5]);
+    base.y+S.swayY*(1-adsT)+bobY*0.7-switchDip+py0+jolt.y,
+    base.z+jolt.z+pz0);
+  gm.group.rotation.set(jolt.pitch+pose.r[0]+kick[3]+cycle*0.05,
+    S.swayX*1.6+0.13*(1-adsT)+pose.r[1]+kick[4]+jolt.yaw,pose.r[2]+kick[5]+jolt.roll);
   var cut=bladePose(w.id,dt);
   if (cut){                                                   /* blades have their own moves, drawing included */
     gm.group.position.set(base.x+cut.p[0]+S.swayX+bobX*0.55,base.y+cut.p[1]+S.swayY+bobY*0.7,base.z+cut.p[2]);
@@ -94,7 +96,7 @@ export function updateCameraAndGun(dt){
   }
   /* a second pistol mirrors the first; aiming only brings a pair closer */
   var second=w.dual?dualModel:akimbo?akimboModel:null, shown=viewmodel.visible;
-  if (w.dual){ gm.group.position.x=0.13-0.05*adsT+px0; gm.group.position.y=-0.17+S.swayY+bobY*0.7-switchDip+py0; }
+  if (w.dual){ gm.group.position.x=0.13-0.05*adsT+px0; gm.group.position.y=-0.17+S.swayY+bobY*0.7-switchDip+py0+jolt.y; }
   akimboModel.group.visible=akimbo&&shown; dualModel.group.visible=!!w.dual&&shown;
   if (second){
     second.group.rotation.order="YXZ";
@@ -102,7 +104,8 @@ export function updateCameraAndGun(dt){
     second.group.rotation.set(gm.group.rotation.x,-gm.group.rotation.y,-gm.group.rotation.z);
   }
   updateLaserSight(gm);
-  poseParts(gm,move,{id:w.nade?"nade":w.id,gun:S.G.weapon,t:pose.t,rp:rp,cp:cp,pump:cycle,two:two,second:second,
+  var slides=!!gm.anim&&!gm.anim.swing;          /* a belt cover or a cylinder stays shut */
+  poseParts(gm,move,{id:w.nade?"nade":w.id,gun:S.G.weapon,t:pose.t,rp:rp,cp:cp,pump:works?cycle:slides?slideBack(false):0,pump2:slides?slideBack(!!w.dual):0,two:two,second:second,
     elbow:cut&&cut.e,
     show:shown&&adsT<0.6,left:!w.recharge});   /* arms stay out of the sight picture */
   /* muzzle flash decay */
@@ -126,5 +129,6 @@ export function initRenderCamera() {
 /* ============================== camera & viewmodel ============================== */
 camera.rotation.order="YXZ";
 buildHands();
+initCases();
 gunModels.forEach(function(m){ m.group.rotation.order="YXZ"; });
 }

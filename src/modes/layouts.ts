@@ -19,6 +19,16 @@ export const mapName = (mode: string, id: unknown): string => NAMES[mapId(id, mo
 export function defuseLayout(id: unknown) {
   return isShared(id) ? SHARED[id] : { ...inferno, YAW: { t: -Math.PI / 2, ct: Math.PI / 2 } };
 }
+/** Where armour lies in Free-for-all: contested ground, away from the spawn points. Plan squares. */
+const ARMOR = {
+  duneside: [[813, 172], [214, 128], [480, 470], [905, 420], [250, 470]],
+  temple: [[18, 40], [56, 30], [37, 24], [50, 58]],
+} as const;
+export const armorSpots = (id: unknown): ReadonlyArray<{ x: number; z: number }> => {
+  const map = isShared(id) ? id : 'duneside';
+  return map === 'temple' ? ARMOR.temple.map(([x, z]) => ({ x: temple.wx(x), z: temple.wz(z) }))
+    : ARMOR.duneside.map(([c, r]) => ({ x: duneside.cellX(c), z: duneside.cellZ(r) }));
+};
 export const ffaSpawns = (id: unknown) => SHARED[isShared(id) ? id : 'duneside'].FFA_SPAWNS;
 
 /** Ground height at a spawn point. Cinder Village is flat. */

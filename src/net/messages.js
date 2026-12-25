@@ -27,7 +27,7 @@ import { netApplyFx, netApplyInteractState, netApplyReward, netApplySnapshot, ne
 import { netCloseManual, netRenderLobby, netShowView, netStatus } from "./lobby.js";
 import { netGuestAttemptDone } from "./signaling.js";
 import { netGuestHostGone, netHostGuestLeft, netLeaveSession } from "./session.js";
-import { gameOver, startGame } from "../game/flow.js";
+import { gameOver, startGame, toLobby } from "../game/flow.js";
 
 
 /* ---- host message handling ---- */
@@ -341,12 +341,11 @@ export function netGuestHandleMessage(msg){
         if (msg.point&&msg.dmg>=8)
           spawnDmgNumber(new THREE.Vector3(msg.point[0],msg.point[1],
             msg.point[2]),msg.dmg,{head:msg.head});
-        sfx.hit();
-        if (msg.head) sfx.headshot();
+        if (msg.head) sfx.headshot(); else sfx.hit();
         break;
       case "reward": netApplyReward(msg); break;
       case "fx": netApplyFx(msg); break;
-      case "ffaSpawn": case "ffaHurt": case "ffaKill": case "ffaState": case "ffaOver": case "dfBoom": case "dfBought":
+      case "ffaSpawn": case "ffaArmor": case "ffaHurt": case "ffaKill": case "ffaState": case "ffaOver": case "dfBoom": case "dfBought":
         ffaGuestMessage(msg); break;
       case "shotfx": {
         netShotHeard(msg.id,WEAPONS[msg.weapon||0],msg.x,msg.z);
@@ -390,6 +389,7 @@ export function netGuestHandleMessage(msg){
         S.player.vel.set(0,0,0);
         break;
       case "gameover": if (S.G&&!S.G.over) gameOver(); break;
+      case "toLobby": toLobby(); break;
       case "hostleft":
         netGuestHostGone("The host left the game.");
         break;

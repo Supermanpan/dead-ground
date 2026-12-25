@@ -1,5 +1,5 @@
 /* Weapon slots for the match modes: 1 main gun, 2 pistol, 3 knife and Zeus, 4 grenades, 5 second main gun. */
-import { S } from "../core/state.js";
+import { S, isPvp } from "../core/state.js";
 import { WEAPONS } from "../game/state.js";
 import { NADE_KINDS, NADE_NAMES, nadeCount } from "../combat/nades";
 import { cycleNade } from "../combat/grenades.js";
@@ -27,11 +27,18 @@ export function slotKey(k){
   return true;
 }
 export function slotWheel(dir){ return nextSlot(myGuns(),S.G.weapon,dir,nadeCount(S.G.nades)); }
+/* 4 in Zombie Survival: take a grenade in hand, and again for the next kind. */
+export function nadeKey(){
+  if (!nadeCount(S.G.nades)){ showKillPop("No grenades. Buy them with B"); return; }
+  if (S.G.weapon===NADE){ cycleNade(); updateWeaponUI(); return; }
+  if (!S.G.nades[S.G.nadeSel]) cycleNade();
+  S.G.unlocked[NADE]=true; switchWeapon(NADE);
+}
 /* After a throw: keep the next grenade ready, or go back to a gun when the last one is gone. */
 export function afterThrow(){
   var G=S.G;
   if (nadeCount(G.nades)) return;
-  if (G.weapon===NADE) G.weapon=G.unlocked[G.prevWeapon]&&G.prevWeapon!==NADE?G.prevWeapon:bestGun(myGuns());
+  if (G.weapon===NADE) G.weapon=G.unlocked[G.prevWeapon]&&G.prevWeapon!==NADE?G.prevWeapon:isPvp()?bestGun(myGuns()):2;
   G.unlocked[NADE]=false; updateWeaponUI();
 }
 /* The weapon list on the right of the screen: [key, text, in hand]. */

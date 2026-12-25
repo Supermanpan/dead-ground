@@ -46,7 +46,8 @@ export function throwNade(){
   G.nades[kind]--;
   if (!G.nades[kind]) G.nadeSel=nextNade(G.nades,kind);
   G.reloadT=0; G.zoom=0; G.switchT=0.55;      /* the gun is away while you throw */
-  if (isPvp()) afterThrow();
+  S.mouseDown=false; S.rmbHeld=false;          /* the same press must not fire the gun that comes back */
+  afterThrow();
   var dir=camera.getWorldDirection(new THREE.Vector3());
   var lob=S.G.crouching?0.5:1;                 /* crouch for a short underhand toss */
   var pos=[S.player.pos.x+dir.x*0.5,S.player.pos.y+S.player.eyeH-0.1+dir.y*0.5,S.player.pos.z+dir.z*0.5];

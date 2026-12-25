@@ -1,16 +1,50 @@
-/* Bullet holes: small marks on walls, floors and props. Each stays 20 seconds, then fades away.
+/* Bullet holes, or paintball splats when that is switched on: small marks on walls, floors and props. Each stays 20 seconds, then fades away.
    They share one mesh, so hundreds cost a single draw call. */
 import * as THREE from "three";
 import { canvasTex } from "./textures.js";
 import { scene } from "./renderer.js";
+import { isPvp } from "../core/state.js";
 
 export var HOLE_HOLD=20, HOLE_FADE=6;
 var MAX=500, holes=[], next=0, mesh=null;
 var n=new THREE.Vector3(), a=new THREE.Vector3(), b=new THREE.Vector3(), up=new THREE.Vector3();
 
+/* ---- paintball ---- */
+var PAINT=[0xff2d6f,0xff7a00,0xffd800,0x3ddc2f,0x00c2ff,0x2f6bff,0xa63dff];
+var KEY="dg_marks", paintOn=false, lastPaint=-1, tint=new THREE.Color();
+try{ paintOn=localStorage.getItem(KEY)==="paint"; }catch(e){ /* private mode */ }
+export function paintball(){ return paintOn; }
+export function setPaintball(on){
+  paintOn=!!on;
+  try{ localStorage.setItem(KEY,paintOn?"paint":"holes"); }catch(e){ /* private mode */ }
+}
+/* One splat in a 128 px cell, in white and greys; each mark is tinted its own colour. */
+function drawSplat(g){
+  var blob=function(x,y,r){ g.beginPath(); g.arc(x,y,r,0,6.283); g.fill(); }, i, n=13;
+  g.fillStyle="#fff";
+  g.beginPath();
+  for (i=0;i<=n;i++){
+    var t=i/n*6.283, r=i%n===0?25:20+Math.random()*11, t2=(i-0.5)/n*6.283;
+    if (!i) g.moveTo(r,0); else g.quadraticCurveTo(Math.cos(t2)*17,Math.sin(t2)*17,Math.cos(t)*r,Math.sin(t)*r);
+  }
+  g.fill(); blob(0,0,22);
+  for (i=0;i<9;i++){                                         /* fingers with a drop at the end */
+    var a1=i/9*6.283+Math.random()*0.5, l=32+Math.random()*24, w=2+Math.random()*2.5, dx=Math.cos(a1), dy=Math.sin(a1);
+    g.beginPath(); g.moveTo(-dy*w*2.4+dx*16,dx*w*2.4+dy*16); g.lineTo(dx*l,dy*l); g.lineTo(dy*w*2.4+dx*16,-dx*w*2.4+dy*16); g.fill();
+    blob(dx*l,dy*l,w);
+  }
+  for (i=0;i<12;i++){ var a2=Math.random()*6.283, d=36+Math.random()*22; blob(Math.cos(a2)*d,Math.sin(a2)*d,0.8+Math.random()*2); }
+  g.globalCompositeOperation="source-atop";                  /* thick, wet paint: darker low, a shine up high */
+  var sh=g.createLinearGradient(0,-28,0,30); sh.addColorStop(0,"rgba(0,0,0,0)"); sh.addColorStop(1,"rgba(0,0,0,.28)");
+  g.fillStyle=sh; g.fillRect(-64,-64,128,128);
+  g.fillStyle="rgba(255,255,255,.95)"; g.globalCompositeOperation="source-over";
+}
+var CELLS=4;                                                 /* the hole, then three splats */
 export function initBulletHoles(){
-  var tex=canvasTex(128,128,function(g){
-    g.clearRect(0,0,128,128); g.translate(64,64);
+  var tex=canvasTex(128*CELLS,128,function(g){
+    g.clearRect(0,0,128*CELLS,128);
+    for (var k=1;k<CELLS;k++){ g.save(); g.translate(128*k+64,64); drawSplat(g); g.restore(); }
+    g.translate(64,64);
     for (var i=0;i<11;i++){                                  /* chipped rim */
       var r=22+Math.random()*13, w=0.3+Math.random()*0.25, at=i/11*6.283;
       g.fillStyle="rgba("+[118,110,100].map(function(c){ return Math.round(c*(0.75+Math.random()*0.4)); }).join(",")+",.85)";
@@ -25,7 +59,7 @@ export function initBulletHoles(){
   });
   var geo=new THREE.BufferGeometry(), uv=new Float32Array(MAX*8), col=new Float32Array(MAX*16).fill(1), idx=[];
   for (var i=0;i<MAX;i++){
-    uv.set([0,0,1,0,1,1,0,1],i*8); idx.push(i*4,i*4+1,i*4+2,i*4,i*4+2,i*4+3);
+    idx.push(i*4,i*4+1,i*4+2,i*4,i*4+2,i*4+3);
   }
   geo.setAttribute("position",new THREE.BufferAttribute(new Float32Array(MAX*12),3));
   geo.setAttribute("uv",new THREE.BufferAttribute(uv,2));
@@ -41,9 +75,17 @@ function alpha(i,v){
   c.needsUpdate=true;
 }
 function wipe(i){ alpha(i,0); holes[i]=null; }
-/* hit: what solidRay gave back. size: half the width of the mark in metres. */
+/* hit: what solidRay gave back. size: half the width of the mark in metres.
+   Returns the colour when it was paint. */
 export function addBulletHole(x,y,z,hit,size){
-  if (hit.mover&&!hit.mover.door) return;                    /* sandbags swallow them */
+  if (hit.mover&&!hit.mover.door) return null;               /* sandbags swallow them */
+  var cell=0, paint=null, m=mesh.geometry.attributes;
+  tint.setRGB(1,1,1);
+  if (paintOn){
+    lastPaint=(lastPaint+1+Math.floor(Math.random()*(PAINT.length-1)))%PAINT.length;     /* never the same twice running */
+    paint=PAINT[lastPaint]; tint.setHex(paint); if (!isPvp()) tint.multiplyScalar(0.7);  /* the city is at night */
+    cell=1+Math.floor(Math.random()*(CELLS-1)); size*=2.8+Math.random()*1.3;
+  }
   var i=next; next=(next+1)%MAX;
   n.set(hit.nx,hit.ny,hit.nz);
   up.set(Math.abs(n.y)>0.9?1:0,Math.abs(n.y)>0.9?0:1,0);
@@ -53,8 +95,12 @@ export function addBulletHole(x,y,z,hit,size){
     var u=q[0]*c-q[1]*s, w=q[0]*s+q[1]*c;
     p.setXYZ(i*4+k,x+n.x*0.006+a.x*u+b.x*w,y+n.y*0.006+a.y*u+b.y*w,z+n.z*0.006+a.z*u+b.z*w);
   });
-  p.needsUpdate=true; alpha(i,1);
-  holes[i]={t:0,x:x,y:y,z:z,door:hit.mover,dx:hit.mover?hit.mover.x:0,dz:hit.mover?hit.mover.z:0};
+  [[0,0],[1,0],[1,1],[0,1]].forEach(function(q,k){
+    m.uv.setXY(i*4+k,(cell+q[0])/CELLS,q[1]); m.color.setXYZ(i*4+k,tint.r,tint.g,tint.b);
+  });
+  p.needsUpdate=true; m.uv.needsUpdate=true; alpha(i,1);
+  holes[i]={paint:paint,t:0,x:x,y:y,z:z,door:hit.mover,dx:hit.mover?hit.mover.x:0,dz:hit.mover?hit.mover.z:0};
+  return paint;
 }
 export function updateBulletHoles(dt){
   for (var i=0;i<holes.length;i++){

@@ -890,6 +890,24 @@ export function netGuestHostGone(reason){
     "and send your friends the new invite.</span>");
   netRenderLobby();
 }
+/* Out of the match but still together: the room as it was before the start. */
+export function netBackToLobby(){
+  Object.keys(NET.players).forEach(function(id){
+    var pl=NET.players[id];
+    if (id!==NET.myId) netClearGuestCompanions(pl);
+    pl.downed=false; pl.dead=false; pl.hp=pl.maxhp=100; pl.kills=0; pl.level=1; pl.armor=0;
+  });
+  Object.keys(NET.avatars).forEach(function(id){ netDropAvatar(NET.avatars[id]); });
+  NET.avatars={}; netClearGuestWorld();
+  NET.returned=true;
+  NET.started=false; NET.lobby=true; NET.downed=false; NET.dead=false; NET.pauseOverlay=false;
+  document.body.classList.remove("coop");
+  $("squad").style.display="none"; $("callouts").style.display="none";
+  if (NET.mode==="host") netBroadcastRoster();
+  netRenderLobby();
+  netStatus(NET.mode==="host"?"<b>Everyone is still here.</b> Pick a mode and map at the top, then press <b>Start game</b>."
+    :"<b>You are back in the lobby.</b> Waiting for the host to pick the next game.");
+}
 export function netLeaveSession(silent){
   var wasMode=NET.mode;
   if (wasMode==="host") netBroadcast({t:"hostleft"});
@@ -903,7 +921,7 @@ export function netLeaveSession(silent){
   });
   NET.avatars={};
   netClearGuestWorld();
-  NET.mode="solo"; NET.lobby=false; NET.started=false;
+  NET.mode="solo"; NET.lobby=false; NET.started=false; NET.returned=false;
   document.body.classList.remove("coop");
   NET.players={}; NET.downed=false; NET.dead=false; NET.pauseOverlay=false;
   $("downedbanner").style.display="none";

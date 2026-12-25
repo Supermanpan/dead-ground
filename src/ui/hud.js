@@ -4,8 +4,8 @@ import { $, clamp, fmtTime, rand } from "../core/utils";
 import { camera } from "../render/renderer.js";
 import { slotList } from "../modes/slots.js";
 import { isPvp } from "../core/state.js";
-import { gunRack } from "../game/upgrades.js";
-import { NADE_NAMES } from "../combat/nades";
+import { gunRack, rackKey } from "../game/upgrades.js";
+import { NADE_NAMES, NADE_KINDS } from "../combat/nades";
 import { nadeLabel } from "../combat/grenades.js";
 import { WEAPONS } from "../game/state.js";
 import { UPGRADES, magSize } from "../game/upgrades.js";
@@ -36,7 +36,7 @@ export function updateHUD(){
   $("xpfill").style.width=clamp(S.G.xp/S.G.xpNext*100,0,100)+"%";
   var ab=$("abilitybar"), chips=[];
   var nades=nadeLabel();
-  if (nades) chips.push('<span class="abchip">G throw \u00b7 Z switch: '+nades+'</span>');
+  if (nades) chips.push('<span class="abchip"><b>4</b> '+nades+'</span>');
   if (S.G.stats.turretCount>0){
     var tFire=S.turrets.some(function(t){ return t.firingT>0; });
     var tCount=NET.mode==="guest"?S.G.stats.turretCount:S.turrets.length;
@@ -81,10 +81,15 @@ export function updateWeaponUI(){
   });
   else {
     var rack=gunRack();
+    var nades=NADE_KINDS.reduce(function(t,k){ return t+S.G.nades[k]; },0), line=function(on,key,text){
+      return '<div class="slot'+(on?" on":"")+'"><span class="k">'+key+"</span>"+text+"</div>"; };
+    var four=line(w.nade,4,nades?NADE_NAMES[S.G.nadeSel]+" ×"+nades:"—");
     rack.forEach(function(i,n){          /* keys reach nine; the wheel reaches the rest */
-      if (n<9||i===S.G.weapon) html+='<div class="slot'+(i===S.G.weapon?" on":"")+'"><span class="k">'+(n<9?n+1:"↕")+"</span>"+WEAPONS[i].name+"</div>";
+      if (n===3) html+=four;
+      if (rackKey(n)||i===S.G.weapon) html+=line(i===S.G.weapon,rackKey(n)||"↕",WEAPONS[i].name);
     });
-    if (rack.length>9) html+='<div class="slot"><span class="k">↕</span>+'+(rack.length-9)+" on the wheel</div>";
+    if (rack.length<4) html+=four;
+    if (rack.length>8) html+='<div class="slot"><span class="k">↕</span>+'+(rack.length-8)+" on the wheel</div>";
   }
   if (slotsEl._html!==html){ slotsEl.innerHTML=html; slotsEl._html=html; }
   if (S.G.reloadT>0) showReloadMsg("Reloading");

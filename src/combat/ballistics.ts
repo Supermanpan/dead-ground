@@ -54,14 +54,21 @@ export interface Stance {
   air: boolean;
   crouch: boolean;
   bloom: number;
+  /** 1 when the gun has come to rest since the last shot, 0 in the middle of a burst. */
+  settled?: number;
 }
+
+/** The first shot from the hip loses this much of the cone. */
+export const FIRST_SHOT = 0.95;
+/** How far the gun has come to rest, given the seconds since it last fired. */
+export const settled = (since: number): number => Math.max(0, Math.min(1, (since - 0.2) / 0.25));
 
 /** Cone half-width. Moving barely matters down the sights. */
 export function aimSpread(id: string, s: Stance): number {
   const f = feel(id);
   const ads = Math.max(0, Math.min(1, s.ads));
   const speed = Math.max(0, Math.min(1.5, s.speed));
-  const hip = f.hip * (1 + 0.45 * speed) + s.bloom;
+  const hip = (f.hip * (1 + 0.45 * speed) + s.bloom) * (1 - FIRST_SHOT * (s.settled ?? 0));
   const aimed = f.ads + (f.ads > 0.03 ? 0 : 0.003 * speed);
   let spread = hip + (aimed - hip) * ads;
   if (s.crouch) spread *= 0.75;

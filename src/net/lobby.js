@@ -217,6 +217,7 @@ export function netRenderLobby(){
   $("hoststep1").classList.remove("hidden");
   $("hoststep2").classList.remove("hidden");
   $("hoststep3num").textContent="3";
+  $("hoststeps").classList.toggle("again",!!NET.returned);   /* friends are here already: who is in and Start come first */
   netSyncLocalRecord();
   var rows=Object.keys(NET.players).map(function(id){ return NET.players[id]; })
     .sort(function(a,b){ return a.slot-b.slot; });

@@ -58,6 +58,9 @@ export function fullSpeed(){
   if (S.G.ads>0.5) speed*=w.scope?0.55:0.75;
   return speed;
 }
+/* You land on anything part of you is over, not only what is under your exact middle.
+   Without this a jump from a standstill drifts too little to get onto a log or a crate. */
+var FOOTING=0.36;
 export function updatePlayer(dt){
   var st=S.G.stats;
   var crouch=keys["control"]||keys["c"];
@@ -124,7 +127,7 @@ export function updatePlayer(dt){
   }
   var spd=Math.hypot(S.player.vel.x,S.player.vel.z);
   /* jump / gravity / ramps & decks */
-  var floorY=groundHeightAt(S.player.pos.x,S.player.pos.z,S.player.pos.y);
+  var floorY=groundHeightAt(S.player.pos.x,S.player.pos.z,S.player.pos.y,FOOTING);
   if (S.player.grounded){
     if (floorY<S.player.pos.y-0.75){ S.player.grounded=false; S.player.vy=0; }
     else S.player.pos.y=floorY;
@@ -132,7 +135,7 @@ export function updatePlayer(dt){
   if (!S.player.grounded){
     S.player.vy-=gravity()*dt;
     S.player.pos.y+=S.player.vy*dt;
-    floorY=groundHeightAt(S.player.pos.x,S.player.pos.z,S.player.pos.y);
+    floorY=groundHeightAt(S.player.pos.x,S.player.pos.z,S.player.pos.y,FOOTING);
     if (S.player.pos.y<=floorY){
       S.player.pos.y=floorY; S.player.grounded=true;
       S.player.landDip=REDUCED?0:clamp(-S.player.vy*0.016,0.05,0.16);
