@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { MATCH_GUNS } from '../../src/game/arsenal';
+import { MELEE } from '../../src/render/meleeMoves.js';
 import { holdOf, reloadClicks, reloadMove } from '../../src/render/reloadMoves.js';
 
 const ids = ['rifle', 'shotgun', 'pistol', 'smg', 'sniper', 'lmg', 'launcher', ...MATCH_GUNS.filter((g) => g.id !== 'zeus').map((g) => g.id)];
@@ -23,5 +24,19 @@ describe('reload animation', () => {
     if (!m.two) expect(m.left.at(-1).p).toEqual(holdOf(id, false)[0].p);
     expect(m.action.at(-1).k).toBe(0);
     for (const [at] of reloadClicks(id, false)) expect(at).toBeLessThan(1);
+  });
+});
+
+describe('blades', () => {
+  it('move in order and always come back to the way they are carried', () => {
+    type Move = { dur: number; keys: { t: number; r: number[] }[] };
+    for (const set of Object.values(MELEE) as unknown as (Record<string, Move> & { idle: { r: number[] } })[]) {
+      for (const name of Object.keys(set).filter((k) => k !== 'idle')) {
+        const m = set[name]!;
+        m.keys.forEach((k, i) => { if (i) expect(k.t).toBeGreaterThan(m.keys[i - 1]!.t); });
+        expect(m.keys.at(-1)!.t).toBe(m.dur);
+        expect(m.keys.at(-1)!.r).toEqual(set.idle.r);
+      }
+    }
   });
 });

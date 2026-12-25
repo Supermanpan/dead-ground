@@ -88,6 +88,9 @@ export function tryFire(dt){
   S.G.fireT=Math.max(S.G.fireT-dt,-dt);
   var w=WEAPONS[S.G.weapon];
   var want=(S.mouseDown||touchFire);
+  /* right click with the knife: a stab instead of a slash */
+  var stab=w.id==="knife"&&S.rmbHeld&&!want&&!S.mouseClicked;
+  if (stab) want=true;
   var rate=w.rate*S.G.stats.rateMul*(S.G.adrenalineT>0?1.25:1)*(S.G.overdriveT>0?1.35:1);
   if (w.id==="pistol"&&S.G.stats.akimbo) rate*=1.4;
   /* a shotgun reload can be cut short by firing */
@@ -109,6 +112,7 @@ export function tryFire(dt){
     if (S.G.fireT<=0) S.G.fireT=1/rate;
     if (!w.melee) S.G.ammo[S.G.weapon]--;
     S.G.shots++;
+    S.G.meleeStab=stab;
     fireWeapon(w);
     /* work the pump or the bolt */
     var bolt=w.id==="sniper"?1.15:w.bolt;

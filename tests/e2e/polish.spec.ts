@@ -656,3 +656,23 @@ test('every kind of gun can be fired and reloaded, and the shotgun loads shell b
   await expect.poll(async () => { await page.keyboard.press('r'); return (await hooks(page)).ammo[1]; }, { timeout: 150_000 }).toBe(before + 1);
   expect(errors).toEqual([]);
 });
+
+test('the knife slashes with left click and stabs with right click', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto('/');
+  await page.locator('.mode[data-mode="ffa"]').click();
+  await page.locator('#startbtn').click();
+  await expect.poll(async () => (await hooks(page)).locked, slow).toBe(true);
+  await page.evaluate(() => (window as any).__deadGround.test.switchTo(8));
+  await expect.poll(async () => (await hooks(page)).weapon, slow).toMatch(/knife/i);
+  const shots = async () => (await hooks(page)).shots;
+  const start = await shots();
+  await expect.poll(async () => { await page.evaluate(() => (window as any).__deadGround.test.fire()); return shots(); }, slow).toBeGreaterThan(start);
+  const slashed = await shots();
+  await page.mouse.down({ button: 'right' });
+  await expect.poll(shots, slow).toBeGreaterThan(slashed);
+  await page.mouse.up({ button: 'right' });
+  expect((await hooks(page)).ads).toBe(0); // no aiming down a knife
+  expect(errors).toEqual([]);
+});

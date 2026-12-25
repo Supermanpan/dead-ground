@@ -5,7 +5,7 @@ import { $, REDUCED, clamp, lerp, rand } from "../core/utils";
 import { camera } from "./renderer.js";
 import { akimboModel, dualModel, flashCore, flashLight, flashSprite, gunModels, viewmodel } from "./guns.js";
 import { reloadMove } from "./reloadMoves.js";
-import { buildHands, cameraKnock, poseParts, reloadOffset } from "./reloadRig.js";
+import { bladePose, buildHands, cameraKnock, poseParts, reloadOffset } from "./reloadRig.js";
 import { shape, sprintFeel } from "./sprintFeel";
 import { WEAPONS } from "../game/state.js";
 import { currentSpread } from "../combat/weapons.js";
@@ -85,10 +85,13 @@ export function updateCameraAndGun(dt){
     base.x+S.swayX*(1-adsT)+bobX*0.55+px0,
     base.y+S.swayY*(1-adsT)+bobY*0.7-switchDip+py0,
     base.z+S.G.recoil*0.045+pz0);
-  var meleeSwingRot=S.G.meleeT>0?Math.sin((1-S.G.meleeT/0.32)*Math.PI):0;
-  gm.group.rotation.set(S.G.recoil*0.09*(1-adsT*0.85)+pose.r[0]+kick[3]+cycle*0.05-meleeSwingRot*0.9,
-    S.swayX*1.6-meleeSwingRot*0.7+0.13*(1-adsT)+pose.r[1]+kick[4],pose.r[2]+kick[5]-meleeSwingRot*1.1);
-  if (WEAPONS[S.G.weapon].id==="katana") gm.group.rotation.z+=0.5;
+  gm.group.rotation.set(S.G.recoil*0.09*(1-adsT*0.85)+pose.r[0]+kick[3]+cycle*0.05,
+    S.swayX*1.6+0.13*(1-adsT)+pose.r[1]+kick[4],pose.r[2]+kick[5]);
+  var cut=bladePose(w.id,dt);
+  if (cut){                                                   /* blades have their own moves, drawing included */
+    gm.group.position.set(base.x+cut.p[0]+S.swayX+bobX*0.55,base.y+cut.p[1]+S.swayY+bobY*0.7,base.z+cut.p[2]);
+    gm.group.rotation.set(cut.r[0],cut.r[1]+S.swayX*1.6,cut.r[2]);
+  }
   /* a second pistol mirrors the first; aiming only brings a pair closer */
   var second=w.dual?dualModel:akimbo?akimboModel:null, shown=viewmodel.visible;
   if (w.dual){ gm.group.position.x=0.13-0.05*adsT+px0; gm.group.position.y=-0.17+S.swayY+bobY*0.7-switchDip+py0; }
@@ -100,6 +103,7 @@ export function updateCameraAndGun(dt){
   }
   updateLaserSight(gm);
   poseParts(gm,move,{id:w.nade?"nade":w.id,gun:S.G.weapon,t:pose.t,rp:rp,cp:cp,pump:cycle,two:two,second:second,
+    elbow:cut&&cut.e,
     show:shown&&adsT<0.6,left:!w.recharge});   /* arms stay out of the sight picture */
   /* muzzle flash decay */
   flashSprite.material.opacity=Math.max(0,flashSprite.material.opacity-dt*22);

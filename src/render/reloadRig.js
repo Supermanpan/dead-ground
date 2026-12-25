@@ -2,6 +2,7 @@
 import * as THREE from "three";
 import { S } from "../core/state.js";
 import { gloveMat, knuckleMat, sleeveMat, viewmodel } from "./guns.js";
+import { MELEE } from "./meleeMoves.js";
 import { holdOf } from "./reloadMoves.js";
 
 var V=THREE.Vector3, Q=THREE.Quaternion, M=THREE.Matrix4;
@@ -30,6 +31,7 @@ function buildHand(mirror){
   var t1=joint(g,0.012); t1.position.x=0.03; t1.position.y=-0.004; caps(0.0135,0.03,gloveMat,t1);
   var t2=joint(t1,-0.03); caps(0.0115,0.022,gloveMat,t2);
   var wrist=new THREE.Mesh(new THREE.CylinderGeometry(0.031,0.028,0.045,16),knuckleMat); wrist.rotation.x=Math.PI/2; wrist.scale.z=0.8; wrist.position.set(0,0.002,0.052); g.add(wrist);
+  ball(0.0305,knuckleMat,g,0,0.002,0.07);                    /* fills the joint when the wrist bends */
   var arm=new THREE.Group(), sleeve=new THREE.Mesh(new THREE.CylinderGeometry(0.034,0.05,1,18,1),sleeveMat); arm.add(sleeve);
   var cuff=new THREE.Mesh(new THREE.TorusGeometry(0.0335,0.006,8,20),sleeveMat); cuff.rotation.x=Math.PI/2; cuff.position.y=-0.03; arm.add(cuff);
   if (mirror) g.scale.x=-1;
@@ -105,6 +107,37 @@ function showHand(h,pose,elbow){
   var wrist=new V(0,0.002,0.066).applyQuaternion(pose.q).add(pose.p), d=wrist.clone().sub(new V().fromArray(elbow).lerp(wrist,0.18)), len=d.length();
   h.arm.position.copy(wrist); h.arm.quaternion.setFromUnitVectors(up,d.normalize());
   h.sleeve.scale.y=len; h.sleeve.position.y=-len/2;
+}
+
+/* ---------- blades ---------- */
+var blade={gun:"",move:null,t:0,last:0,second:false,now:null,from:null,seen:0};
+function mixPose(a,b,k){
+  var o={};
+  ["p","r","e"].forEach(function(f){ o[f]=a[f].map(function(v,i){ return v+(b[f][i]-v)*k; }); });
+  return o;
+}
+/* Where a knife or katana is this frame. A rise of meleeT is a new attack; taking the blade out draws it. */
+export function bladePose(id,dt){
+  var set=MELEE[id], swing=S.G.meleeT||0;
+  if (!set){ blade.gun=""; blade.last=swing; return null; }
+  function begin(m,from){ blade.move=m; blade.t=0; blade.from=from; }
+  if (blade.gun!==id){ blade.gun=id; blade.second=false; blade.now=set.draw.keys[0]; begin(set.draw,null); }
+  else if (swing>blade.last){
+    var chained=S.perfNow-blade.seen<1.1;
+    blade.second=chained&&!blade.second; blade.seen=S.perfNow;
+    begin(S.G.meleeStab&&set.stab?set.stab:blade.second?set.slash2:set.slash1,blade.now);
+  }
+  blade.last=swing;
+  var m=blade.move, at=set.idle;
+  if (m){
+    blade.t+=dt;
+    if (blade.t>=m.dur) blade.move=null;
+    else at={p:flow(m.keys,blade.t,"p"),r:flow(m.keys,blade.t,"r"),e:flow(m.keys,blade.t,"e")};
+    if (blade.from&&blade.t<0.06) at=mixPose(blade.from,at,smooth(blade.t/0.06));
+  }
+  var b=S.perfNow;                                           /* breathing */
+  blade.now=at;
+  return {p:[at.p[0]+Math.sin(b*1.3)*0.0015,at.p[1]+Math.sin(b*1.9)*0.0025,at.p[2]],r:[at.r[0]+Math.sin(b*1.9+0.6)*0.008,at.r[1],at.r[2]],e:at.e};
 }
 
 /* ---------- each frame ---------- */
@@ -195,5 +228,5 @@ export function poseParts(gm,move,o){
     shell.c=shell.c===undefined?0.6:shell.c; shell.th=shell.th===undefined?0.7:shell.th; left=shell;
   }
   if (left) showHand(hands.left,left,o.two?[-0.42,-0.6,0.22]:[-0.32,-0.62,0.12]);
-  showHand(hands.right,right,[0.42,-0.6,0.22]);
+  showHand(hands.right,right,o.elbow||[0.42,-0.6,0.22]);
 }
