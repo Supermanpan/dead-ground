@@ -49,7 +49,7 @@ export function newGame(){
     shotsHit:0, headHits:0, damageDone:0,
     level:1, xp:0, xpNext:6, pendingLevels:0,
     stats:freshStats(), buffLv:{}, banished:{},
-    zombies:[], orbs:[], pickups:[],
+    zombies:[], pickups:[],
     weapon:2, prevWeapon:2,
     ammo:WEAPONS.map(function(w){ return w.mag; }),
     reserve:WEAPONS.map(function(w){ return w.reserve; }),

@@ -89,6 +89,23 @@ test('XP is awarded at a quarter rate', async ({ page }) => {
   expect(gained).toBeCloseTo(2);
 });
 
+test('a kill gives its XP at once, however far away, with no orb to collect', async ({ page }) => {
+  const errors = collectErrors(page);
+  await deploy(page);
+  const r = await page.evaluate(() => {
+    const d = (window as any).__deadGround;
+    d.test.killAll();
+    const before = d.state();
+    d.test.spawn('walker', before.player.x + 30, before.player.z);
+    d.test.killAll();
+    const after = d.state();
+    return { xp: after.xp + after.level * 1000 - before.xp - before.level * 1000, kills: after.kills - before.kills };
+  });
+  expect(r.kills).toBeGreaterThan(0);
+  expect(r.xp).toBeGreaterThan(0);
+  expect(errors).toEqual([]);
+});
+
 test('zombies drop coins and the shop sells for them', async ({ page }) => {
   const errors = collectErrors(page);
   await deploy(page);

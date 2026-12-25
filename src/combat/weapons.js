@@ -25,7 +25,7 @@ import { fullSpeed } from "../entities/player.js";
 import { keys, touchFire } from "../input/input.js";
 import { rayBox, raySegment, raySphere } from "../game/collision.js";
 import { pendingBooms } from "../entities/companions.js";
-import { spawnOrb, spawnPickup } from "../game/pickups.js";
+import { spawnPickup } from "../game/pickups.js";
 import { showHitmarker, showKillPop, spawnDmgNumber, updateHUD, updateWeaponUI } from "../ui/hud.js";
 import { gainXP } from "../game/leveling.js";
 import { feedItem, launchGrenade, meleeSwing, onBossKilled, onNestZombieKilled } from "../game/meta.js";
@@ -592,16 +592,9 @@ export function killZombie(z,opts){
       netSendTo(ownerId,{t:"adrenaline",dur:1.6+st.adrenaline*0.5});
     else S.G.adrenalineT=1.6+st.adrenaline*0.5;
   }
-  if (NET.mode==="host"){
-    /* co-op: XP is shared with the whole squad, no orb race */
-    gainXP(z.xp);
-    netRewardGuests({xp:z.xp});
-  } else {
-    /* XP orbs */
-    var orbs=z.type==="brute"?5:(z.xp>=8?3:(z.xp>=5?2:1));
-    for (var i=0;i<orbs;i++) spawnOrb(z.pos.x+rand(-0.5,0.5),z.pos.z+rand(-0.5,0.5),
-      Math.ceil(z.xp/orbs),z.pos.y);
-  }
+  /* XP lands the moment it dies, shared with the whole squad in co-op */
+  gainXP(z.xp); sfx.xp();
+  if (NET.mode==="host") netRewardGuests({xp:z.xp});
   /* drops */
   var roll=Math.random();
   if (roll<0.055||(z.type==="brute"&&roll<0.5)) spawnPickup(z.pos.x,z.pos.z,"medkit");

@@ -15,7 +15,7 @@ import { viewmodel } from "../render/guns.js";
 import { updateCursorState, updateKeyLook } from "../input/input.js";
 import { collideCircle } from "./collision.js";
 import { updateCompanions } from "../entities/companions.js";
-import { updateOrbs, updatePickups } from "./pickups.js";
+import { updatePickups } from "./pickups.js";
 import { updateCoins } from "./coins.js";
 import { updatePlayer } from "../entities/player.js";
 import { updateZombies } from "../entities/zombieAI.js";
@@ -100,7 +100,6 @@ export function frame(now){
           } else {
             updateZombies(dt);
             updateCompanions(dt);
-            updateOrbs(dt);
           }
           updateCoins(dt);
           updateInteractables(dt);

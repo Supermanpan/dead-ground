@@ -15,7 +15,6 @@ import { viewmodel } from "../render/guns.js";
 import { newGame } from "./state.js";
 import { exitLock, hideLockHint, requestLock, } from "../input/input.js";
 import { spawnZombie } from "./spawning.js";
-import { orbPool } from "./pickups.js";
 import { dmgNums, updateHUD, updateWeaponUI } from "../ui/hud.js";
 import { buildMetaUI, endObjective, meta, saveMeta, setBlackout } from "./meta.js";
 import { NET } from "../net/common.js";
@@ -55,7 +54,6 @@ export function startGame(){
     S.G.zombies.forEach(function(z){ removeZombie(z.mesh); });
     S.G.pickups.forEach(function(p){ scene.remove(p.group); });
   }
-  orbPool.forEach(function(o){ o.active=false; o.mesh.visible=false; o.glow.visible=false; });
   dmgNums.forEach(function(d){ d.el.style.display="none"; });
   if (S.G&&!S.G.coresBanked&&S.G.coresRun>0){ meta.cores+=S.G.coresRun; S.G.coresBanked=true; saveMeta(); }
   setArena(S.gameMode);
@@ -94,7 +92,6 @@ export function exitToMenu(){
   ffaStop(); setArena("zombies"); document.body.classList.remove("ffa","defuse");
   S.mouseDown=false; S.rmbHeld=false; S.touchAds=false;
   S.acidPools.forEach(function(p){ scene.remove(p.mesh); }); S.acidPools=[];
-  orbPool.forEach(function(o){ o.active=false; o.mesh.visible=false; o.glow.visible=false; });
   dmgNums.forEach(function(d){ d.el.style.display="none"; });
   decals.forEach(function(d){ d.mesh.visible=false; });
   clearCompanions(); clearCoins(); clearBarricades(); clearNades(); clearExpansionFx(); resetInteractables();

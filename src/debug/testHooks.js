@@ -11,7 +11,7 @@ import { tracers } from "../render/particles.js";
 import { WEAPONS } from "../game/state.js";
 import { UPGRADES, unlockWeapon } from "../game/upgrades.js";
 import { keys, locked, requestLock, resumeGame, toggleMute, updateCursorState } from "../input/input.js";
-import { currentSpread, switchWeapon } from "../combat/weapons.js";
+import { currentSpread, killZombie, switchWeapon } from "../combat/weapons.js";
 import { callOrbital, companionShots, decoys, deployDecoy, redeployTurrets, syncCompanions } from "../entities/companions.js";
 import { spawnZombie } from "../game/spawning.js";
 import { hurtPlayer } from "../entities/player.js";
@@ -118,6 +118,7 @@ window.__deadGround.test={
   setClass:function(c){ meta.cls=c; saveMeta(); buildMetaUI(); },
   evolutions:checkEvolutions,
   addCoins:addCoins, shopBuy:buyShop, atDealer:function(on){ S.atDealer=on!==false; }, build:placeBarricade,
+  killAll:function(){ S.G.zombies.slice().forEach(function(z){ if (!z.dead) killZombie(z,{}); }); },
   gainXP:gainXP, hurt:function(n,x,z){ hurtPlayer(n,x,z); },
   camera:function(){ return camera.position.toArray(); },
   renderer:renderer, scene:scene,
