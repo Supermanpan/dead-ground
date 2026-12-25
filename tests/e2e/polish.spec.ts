@@ -479,3 +479,62 @@ test('players are the CT and T characters, by team, holding the gun they carry',
   expect(new Set(characters).size).toBe(3); // nobody on screen looks the same
   expect(errors).toEqual([]);
 });
+
+test('Jungle Temple: one site to plant at and water to wade', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto('/');
+  await page.locator('.mode[data-mode="defuse"]').click();
+  await page.locator('#maprow button[data-map="temple"]').click();
+  await page.locator('#startbtn').click();
+  await expect.poll(async () => (await hooks(page)).locked, slow).toBe(true);
+  const s = () => hooks(page);
+  const go = (x: number, z: number, h: number, yaw = 0) =>
+    page.evaluate(([a, b, c, d]) => (window as any).__deadGround.test.teleport(a - 36, b - 39, c + 2.4, d), [x, z, h, yaw] as const);
+  expect((await s()).player.y).toBeCloseTo(2.4, 1); // level with the banks
+  await page.evaluate(() => (window as any).__deadGround.test.roundTime(0.05));
+  await expect.poll(async () => (await s()).ffa.df.phase, slow).toBe('live');
+  await expect(page.locator('body')).toContainText('plant it at A');
+  await expect(page.locator('body')).not.toContainText('plant it at A or B');
+
+  // off the rope bridge you fall in, and the steps bring you out again
+  await go(47, 45, 0);
+  await expect.poll(async () => (await s()).player.y, slow).toBeLessThan(0.1);
+  await go(51, 44.6, -2.4, Math.PI);
+  await page.keyboard.down('w');
+  await expect.poll(async () => (await s()).player.y, slow).toBeGreaterThan(2.3);
+  await page.keyboard.up('w');
+
+  await go(29, 28, 0);
+  await page.keyboard.down('e');
+  await expect.poll(async () => (await s()).ffa.df.phase, slow).toBe('planted');
+  await page.keyboard.up('e');
+  expect((await s()).ffa.df.bomb.site).toBe('A');
+  expect(errors).toEqual([]);
+});
+
+test('free for all can be played in Jungle Temple, and a guest gets the same map', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto('/');
+  await page.locator('.mode[data-mode="ffa"]').click();
+  await page.locator('#maprow button[data-map="temple"]').click();
+  await page.locator('#coopname').fill('Host');
+  await page.evaluate(() => {
+    const w = window as any;
+    const net = w.__deadGround.net;
+    net.blockTransports({ peerjs: true, mqtt: true });
+    net.host();
+    w.guest = net.mockGuest('Ann');
+    net.startCoop();
+  });
+  const start = await page.evaluate(() => (window as any).guest.sent.filter((m: { t: string }) => m.t === 'start').pop());
+  expect([start.mode, start.map]).toEqual(['ffa', 'temple']);
+  await expect.poll(async () => (await hooks(page)).player.y, slow).toBeGreaterThan(-0.1);
+  // the guest runs through the river next to us: splashes play without trouble
+  for (let i = 0; i < 6; i++) {
+    await page.evaluate((n) => (window as any).guest.send({ t: 'input', x: 12 + n, y: 0, z: 2, yaw: 0, pitch: 0, weapon: 0, hp: 100, maxhp: 100, grounded: true }), i);
+    await page.waitForTimeout(400);
+  }
+  expect(errors).toEqual([]);
+});

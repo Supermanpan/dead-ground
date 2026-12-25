@@ -1,3 +1,5 @@
+import { splash } from "../audio/jungle.js";
+import { wading } from "../modes/arena.js";
 import { attachmentMods } from "../game/attachments";
 import { isPvp } from "../core/state.js";
 import { adsSpeed } from "../combat/ballistics";
@@ -136,7 +138,8 @@ export function updatePlayer(dt){
     if (S.player.pos.y<=floorY){
       S.player.pos.y=floorY; S.player.grounded=true;
       S.player.landDip=REDUCED?0:clamp(-S.player.vy*0.016,0.05,0.16);
-      S.player.vy=0; sfx.land();
+      S.player.vy=0;
+      if (wading(S.player.pos)) splash(true); else sfx.land();
     }
   }
   /* eye height, bob, footsteps */
@@ -145,7 +148,7 @@ export function updatePlayer(dt){
   if (spd>0.6&&S.player.grounded){
     S.player.bobT+=dt*spd*1.55;
     S.player.stepT-=dt*spd;
-    if (S.player.stepT<=0){ S.player.stepT=S.G.sprinting?3.4:2.5; sfx.step(spd>4); }
+    if (S.player.stepT<=0){ S.player.stepT=S.G.sprinting?3.4:2.5; if (wading(S.player.pos)&&spd>3) splash(false); else sfx.step(spd>4); }
   }
   S.player.landDip=lerp(S.player.landDip,0,dt*9);
   S.player.hurtT=Math.max(0,S.player.hurtT-dt);

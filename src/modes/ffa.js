@@ -14,6 +14,7 @@ import { exitLock } from "../input/input.js";
 import { showKillPop, updateHUD, updateWeaponUI } from "../ui/hud.js";
 import { feedItem } from "../game/meta.js";
 import { netWarmCharacters } from "../net/players.js";
+import { arenaTick } from "./arena.js";
 import { closeBuyMenu } from "./buyMenu.js";
 import { chargeZeus, ffaEquip, ffaKitSpawned, ffaKitStart } from "./ffaBuy.js";
 import { noArmor, throughArmor } from "./defuseRules";
@@ -347,6 +348,7 @@ export function ffaTick(dt){
     }
     if (!isDefuse()&&S.ffa.time<=0) endMatch();
   }
+  arenaTick(dt);
   if (isDefuse()) dfTick(dt);
   else if (!NET.dead){ S.G.meleeT=Math.max(0,S.G.meleeT-dt); chargeZeus(dt); }
   hudT-=dt;
@@ -384,9 +386,10 @@ function drawMap(){
       m.fillStyle=solid;
       map.wallRects().forEach(function(r){ m.fillRect(r[0]*CELL*k,r[1]*CELL*k,r[2]*CELL*k+0.5,r[3]*CELL*k+0.5); });
     }
+    (map.MAP_PAINT||[]).forEach(function(p){ m.fillStyle=p.color; m.fillRect(p.rect[0]*CELL*k,p.rect[1]*CELL*k,p.rect[2]*CELL*k,p.rect[3]*CELL*k); });
     if (isDefuse()){
       m.fillStyle="#b3261a"; m.font="900 15px Arial, sans-serif"; m.textAlign="center"; m.textBaseline="middle";
-      ["A","B"].forEach(function(n){ var s=map.SITES[n];
+      Object.keys(map.SITES).forEach(function(n){ var s=map.SITES[n];
         m.fillText(n,at((map.cellX(s[0])+map.cellX(s[2]))/2),at((map.cellZ(s[1])+map.cellZ(s[3]))/2)); });
     }
   }

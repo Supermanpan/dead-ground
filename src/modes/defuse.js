@@ -479,7 +479,7 @@ export function dfTick(dt){
   var prompt=$("df-prompt"), text="";
   if (can) text="Hold E to "+can+(can==="plant"?" the bomb":(d.kit[id]?" (kit)":""));
   else if (near) text="Press E to swap "+WEAPONS[gunToReplace(gunsOf(id),near.gun,S.G.weapon)].name+" for "+WEAPONS[near.gun].name;
-  else if (b.carrier===id&&d.phase!=="over") text="You have the bomb — plant it at A or B";
+  else if (b.carrier===id&&d.phase!=="over") text="You have the bomb — plant it at "+Object.keys(defuseLayout(S.mapId).SITES).join(" or ");
   prompt.textContent=text; prompt.classList.toggle("hidden",!text);
   var bar=$("df-bar"), mine=d.who===id;
   bar.classList.toggle("hidden",!mine);
