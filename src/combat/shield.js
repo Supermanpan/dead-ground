@@ -18,5 +18,5 @@ export function shieldRay(z,origin,dir){
 export function shielded(z,from,to){
   var dx=to.x-from.x, dy=to.y-from.y, dz=to.z-from.z, len=Math.hypot(dx,dy,dz)||1;
   var t=shieldRay(z,from,{x:dx/len,y:dy/len,z:dz/len});
-  return t>0&&t<len+0.6;
+  return t>0&&t<len;
 }

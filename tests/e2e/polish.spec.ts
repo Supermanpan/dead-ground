@@ -614,8 +614,8 @@ test('turrets cannot see through walls and the shield covers only itself', async
     t.spawn('walker', 0, -60); // inside the warehouse
     const behind = t.companionTarget(0, 1.05, -48, 34, 0, null);
     t.killAll();
-    t.spawn('walker', 0, -40);
-    const open = t.companionTarget(0, 1.05, -30, 34, 0, null);
+    t.spawn('walker', -14, -40);
+    const open = t.companionTarget(-14, 1.05, -30, 34, 0, null);
     t.killAll();
     const a = t.spawn('armored', 10, 0);
     a.mesh.group.rotation.y = 0; // looks towards +z
