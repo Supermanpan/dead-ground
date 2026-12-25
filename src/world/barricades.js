@@ -9,6 +9,7 @@ import { bloodPS, spawnParticles } from "../render/particles.js";
 import { groundHeightAt } from "./zones.js";
 import { showKillPop } from "../ui/hud.js";
 import { NET, netSend } from "../net/common.js";
+import { addModel } from "../render/models.js";
 
 export var barricades=[];
 export var BARRICADE_MAX=14;
@@ -16,6 +17,8 @@ export var BARRICADE_HP=700;
 var nextId=1, sandMat, geos=null;
 
 function makeMesh(){
+  var made=new THREE.Group();
+  if (addModel("sandbags",made)) return made;
   if (!geos){
     sandMat=new THREE.MeshStandardMaterial({color:0x8d7c58,roughness:1});
     var bag=new THREE.CapsuleGeometry(0.17,0.34,3,10);

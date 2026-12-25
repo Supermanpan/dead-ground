@@ -3,6 +3,7 @@ import { rand } from "../core/utils";
 import { glowSprite, texRust } from "../render/textures.js";
 import { standingWall } from "./ruins.js";
 import { PLATFORMS } from "./zones.js";
+import { addModel } from "../render/models.js";
 import { MAT, addObstacle, box, cyl, mesh, obstacles, scene } from "../render/renderer.js";
 
 export var barrels, fireBarrels;
@@ -36,8 +37,8 @@ function sideShape(points,width,bevel,mat,parent){
   geo.translate(0,0,-(width-bevel*2)/2);
   return mesh(geo,mat,0,0,0,parent);
 }
-export function makeCar(x,z,ry,color,burnt,y){
-  var g=new THREE.Group(); g.position.set(x,y||0,z); g.rotation.y=ry; scene.add(g);
+/* The car as built in code, for when its model is missing. */
+function carBody(g,color,burnt){
   var paint=new THREE.MeshStandardMaterial(burnt
     ?{map:texRust,color:0x55453a,roughness:0.95,metalness:0.2,bumpMap:texRust,bumpScale:3}
     :{color:new THREE.Color(color).multiplyScalar(1.5),roughness:0.3,metalness:0.35});
@@ -66,6 +67,11 @@ export function makeCar(x,z,ry,color,burnt,y){
     mesh(cyl(0.06,0.06,0.22,10), MAT.blackMetal, wp[0],0.38,wp[1],g).rotation.x=Math.PI/2;
     if (burnt) w.scale.y=0.86;
   });
+}
+export function makeCar(x,z,ry,color,burnt,y){
+  var g=new THREE.Group(); g.position.set(x,y||0,z); g.rotation.y=ry; scene.add(g);
+  var c=new THREE.Color(color);
+  if (!addModel(burnt?"carburnt":c.b>c.r?"car2":"car",g)) carBody(g,color,burnt);
   if (burnt) g.rotation.z=rand(-0.03,0.03);
   y=y||0;
   propBox(x,z,ry,2.33,0.94,y+1,y); propBox(x,z,ry,1.2,0.82,y+1.55,y+1,-0.28);     /* body, then cabin */
@@ -73,6 +79,8 @@ export function makeCar(x,z,ry,color,burnt,y){
 }
 export function makeCrate(x,z,y,s,ry){
   var g=new THREE.Group(); g.position.set(x,y+s/2,z); g.rotation.y=ry||0; scene.add(g);
+  propBox(x,z,ry||0,s/2,s/2,y+s,y);
+  if (addModel("crate",g,s,-s/2)) return g;
   mesh(box(s*0.94,s*0.94,s*0.94), MAT.woodDark, 0,0,0,g);
   var t=s*0.1, h=s/2-t/2;
   [-h,h].forEach(function(a){
@@ -80,7 +88,6 @@ export function makeCrate(x,z,y,s,ry){
       mesh(box(s,t,t), MAT.wood, 0,a,b,g); mesh(box(t,s,t), MAT.wood, a,0,b,g); mesh(box(t,t,s), MAT.wood, a,b,0,g);
     });
   });
-  propBox(x,z,ry||0,s/2,s/2,y+s,y);
   [-1,1].forEach(function(f){
     mesh(box(s*1.18,t*0.8,t*0.4), MAT.wood, 0,0,f*s*0.48,g).rotation.z=Math.PI/4*f;
   });
@@ -88,14 +95,17 @@ export function makeCrate(x,z,y,s,ry){
 }
 export function makeBarrier(x,z,ry){
   var g=new THREE.Group(); g.position.set(x,0,z); g.rotation.y=ry; scene.add(g);
+  propBox(x,z,ry,1.31,0.3,1.03);
+  if (addModel("barrier",g)) return;
   /* Jersey barrier: the profile runs across the wall, so turn it a quarter. */
   var inner=new THREE.Group(); inner.rotation.y=Math.PI/2; g.add(inner);
   sideShape([[-0.36,0],[0.36,0],[0.36,0.1],[0.2,0.34],[0.12,1.02],[-0.12,1.02],[-0.2,0.34],[-0.36,0.1]],2.6,0.03,MAT.concrete,inner);
   var stripe=mesh(box(2.62,0.14,0.32), MAT.cone, 0,0.66,0,g); stripe.castShadow=false;
-  propBox(x,z,ry,1.31,0.3,1.03);
 }
 export function makeDumpster(x,z,ry){
   var g=new THREE.Group(); g.position.set(x,0,z); g.rotation.y=ry; scene.add(g);
+  propBox(x,z,ry,1.17,0.62,1.42);
+  if (addModel("dumpster",g)) return;
   var m=new THREE.MeshStandardMaterial({color:0x2c4632,roughness:0.7,metalness:0.4});
   mesh(box(2.3,1.25,1.2), m, 0,0.72,0,g);
   var lid=mesh(box(2.34,0.09,1.24), MAT.blackMetal, 0,1.4,-0.1,g);
@@ -103,20 +113,23 @@ export function makeDumpster(x,z,ry){
   [[-0.95,0.45],[0.95,0.45],[-0.95,-0.45],[0.95,-0.45]].forEach(function(wp){
     mesh(cyl(0.13,0.13,0.09,10), MAT.tire, wp[0],0.13,wp[1],g).rotation.x=Math.PI/2;
   });
-  propBox(x,z,ry,1.17,0.62,1.42);
 }
 export function makeBarrel(x,z,explosive,burning,y){
   y=y||0;
   var g=new THREE.Group(); g.position.set(x,y,z); scene.add(g);
-  var body=mesh(cyl(0.34,0.34,0.95,16), explosive?MAT.barrelRed:MAT.barrelBlue, 0,0.48,0,g);
+  var made=addModel(explosive?"barrelred":burning?"barrelfire":"barrelblue",g);
+  if (made) g.rotation.y=(x*7.3+z*3.1)%6.28;
+  if (!made){
+  mesh(cyl(0.34,0.34,0.95,16), explosive?MAT.barrelRed:MAT.barrelBlue, 0,0.48,0,g);
   [0.18,0.5,0.8].forEach(function(y){
     var ring=mesh(new THREE.TorusGeometry(0.345,0.022,8,20),
       explosive?MAT.barrelRed:MAT.rust, 0,y,0,g);
     ring.rotation.x=Math.PI/2;
   });
+  }
   if (explosive){
-    var warn=mesh(box(0.3,0.3,0.02), MAT.white, 0,0.55,0.345,g);
-    warn.castShadow=false;
+    if (!made){ var warn=mesh(box(0.3,0.3,0.02), MAT.white, 0,0.55,0.345,g);
+    warn.castShadow=false; }
     barrels.push({x:x,z:z,y:y+0.5,hp:22,dead:false,group:g,respawnT:0});
   }
   if (burning){
@@ -182,14 +195,18 @@ fireBarrels = [];
   /* cones (rubble lives in ruins.js) */
   for (var c=0;c<16;c++){
     var g=new THREE.Group(); g.position.set(rand(-80,80),0,rand(-80,80)); scene.add(g);
+    if (!addModel("cone",g)){
     mesh(cyl(0.03,0.19,0.55,12), MAT.cone, 0,0.28,0,g);
     mesh(cyl(0.115,0.15,0.13,12), MAT.white, 0,0.3,0,g);
     mesh(box(0.42,0.04,0.42), MAT.cone, 0,0.02,0,g);
+    }
     if (Math.random()<0.3){ g.rotation.z=Math.PI/2; g.position.y=0.2; }
   }
   /* dead trees */
   [[-36,30],[36,-30],[36,34],[-36,-34]].forEach(function(p){
     var g=new THREE.Group(); g.position.set(p[0],0,p[1]); scene.add(g);
+    addObstacle(p[0],p[1],0.24,0.24,3.6);
+    if (addModel("tree",g,rand(0.95,1.2))){ g.rotation.y=rand(0,6.28); return; }
     /* bare tree: each limb forks into thinner ones */
     (function limbs(parent,len,r,depth){
       var seg=mesh(cyl(r*0.62,r,len,depth>1?9:5), MAT.woodDark, 0,len/2,0,parent);
@@ -202,7 +219,6 @@ fireBarrels = [];
         limbs(joint,len*rand(0.58,0.76),r*0.56,depth-1);
       }
     })(g,2.6,0.24,4);
-    addObstacle(p[0],p[1],0.24,0.24,3.6);
   });
   /* perimeter wreck ring so arena edge reads as blocked */
   for (var e=-40;e<=40;e+=8){

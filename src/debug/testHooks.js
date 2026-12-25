@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { nextWave } from "../game/spawning.js";
+import { modelNames } from "../render/models.js";
 import { menuMusicSeek, menuMusicState } from "../audio/menuMusic.js";
 import { heardSteps } from "../net/players.js";
 import { flyingCases } from "../render/gunKick.js";
@@ -108,6 +109,7 @@ window.__deadGround.state=function(){
     upgrades:UPGRADES.map(function(u){return u.id;})};
 };
 window.__deadGround.test={
+  models:modelNames,
   give:function(id){ var u=UPGRADES.filter(function(x){return x.id===id;})[0];
     if(u&&S.G){ S.G.buffLv[id]=(S.G.buffLv[id]||0)+1; u.apply(S.G.stats); syncCompanions(); updateBuffBar(); } },
   spawn:function(type,x,z){ return spawnZombie(type,[x===undefined?S.player.pos.x+8:x,

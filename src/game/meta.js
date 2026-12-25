@@ -221,7 +221,7 @@ export function spawnBoss(){
       Math.cos(a)*0.13,0.24,Math.sin(a)*0.13,crown);
     spike.rotation.z=-Math.cos(a)*0.5; spike.rotation.x=Math.sin(a)*0.5;
   }
-  crown.position.y=0.16; z.mesh.headG.add(crown);
+  crown.position.y=-0.05; z.mesh.headG.add(crown);
   var glow=glowSprite("rgba(255,60,40,.85)",3.4,0.55);
   glow.position.y=1.3; z.mesh.group.add(glow);
   S.G.boss=z;

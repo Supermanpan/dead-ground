@@ -1,4 +1,5 @@
-import { warmHit } from "../combat/bodyHit.js";
+import { forgetHit, warmHit } from "../combat/bodyHit.js";
+import { cloneBody, loadModels } from "../render/models.js";
 import * as THREE from "three";
 import { S } from "../core/state.js";
 import { REDUCED, choice, clamp, lerp, rand, randi } from "../core/utils";
@@ -293,10 +294,13 @@ export function removeZombie(m){
 /* Builds every body shape and shader before they are needed, a little at a time, so a
    new kind of zombie does not stall the game when it first appears. */
 export function prewarmZombies(){
+  loadModels("zombies",forgetHit).then(prewarmBodies);
+}
+function prewarmBodies(){
   textures();
   var jobs=[];
   TYPES.forEach(function(type){
-    for (var v=0;v<4;v++) jobs.push(function(){ bodyGeometry(bulkOf(type),v,type==="screamer"); });
+    if (!cloneBody(type)) for (var v=0;v<4;v++) jobs.push(function(){ bodyGeometry(bulkOf(type),v,type==="screamer"); });
     /* kept, never disposed: that keeps the compiled shaders alive between waves */
     jobs.push(function(){
       var m=buildZombieMesh(type);
@@ -309,7 +313,121 @@ export function prewarmZombies(){
     job(); setTimeout(next,30);
   })();
 }
+/* ---- what every kind of body has, hand-built or modelled ---- */
+function addShield(torsoG,part){
+  /* a police riot shield: scarred black steel, a slit to look through, dried blood and a worn warning stripe */
+  var shield=new THREE.Group(); shield.position.set(0,0.12,0.52); torsoG.add(shield);
+  var face=shieldFace(), steel=sharedMat(0x3b4149,0.42,0x0c0e11,1);
+  part(box(0.66,0.86,0.035),face,shield,true);
+  part(box(0.36,0.085,0.04),sharedMat(0x0d1418,0.12,0x2f6f8a,0.9),shield).position.y=0.25;
+  [[0.7,0.03,0,0.43],[0.7,0.03,0,-0.43],[0.03,0.88,-0.34,0],[0.03,0.88,0.34,0],[0.42,0.02,0,0.303],[0.42,0.02,0,0.197]].forEach(function(r){
+    part(box(r[0],r[1],0.055),steel,shield).position.set(r[2],r[3],0);
+  });
+  return shield;
+}
+function shieldFace(){
+  if (_matCache.shieldFace) return _matCache.shieldFace;
+  var tex=canvasTex(512,512,function(c,w,h){
+    c.fillStyle="#33383f"; c.fillRect(0,0,w,h);
+    speckle(c,w,h,5000,["rgba(0,0,0,.35)","rgba(190,200,210,.12)"],1,3);
+    c.save(); c.beginPath(); c.rect(0,h*0.60,w,h*0.10); c.clip();
+    for (var i=-2;i<14;i++){
+      c.fillStyle=i%2?"#15130f":"#a8851c"; c.beginPath();
+      c.moveTo(i*44,h*0.60); c.lineTo(i*44+44,h*0.60); c.lineTo(i*44+4,h*0.70); c.lineTo(i*44-40,h*0.70); c.fill();
+    }
+    c.restore();
+    function blot(n,css,r0,r1,x0,y0,sx,sy){
+      for (var k=0;k<n;k++){
+        var x=x0+rand(-sx,sx), y=y0+rand(-sy,sy), r=rand(r0,r1), g=c.createRadialGradient(x,y,0,x,y,r);
+        g.addColorStop(0,css); g.addColorStop(0.6,css); g.addColorStop(1,"rgba(0,0,0,0)"); c.fillStyle=g; c.fillRect(x-r,y-r,r*2,r*2);
+      }
+    }
+    blot(26,"rgba(60,34,18,.5)",6,40,w/2,h/2,w/2,h/2);                /* rust */
+    blot(40,"rgba(78,8,6,.8)",4,46,w*0.62,h*0.42,110,80);             /* blood, and what ran down from it */
+    for (var d=0;d<16;d++){ c.fillStyle="rgba(70,7,5,.8)"; var dx=w*0.62+rand(-120,120); c.fillRect(dx,h*0.42,rand(2,7),rand(60,250)); }
+    for (var s=0;s<70;s++){                                            /* scratches down to bare metal */
+      c.strokeStyle="rgba(175,182,190,"+rand(0.15,0.55)+")"; c.lineWidth=rand(0.6,2.2);
+      var x1=rand(0,w), y1=rand(0,h), an=rand(0,6.3), l=rand(12,90); c.beginPath(); c.moveTo(x1,y1); c.lineTo(x1+Math.cos(an)*l,y1+Math.sin(an)*l); c.stroke();
+    }
+    for (var q=0;q<9;q++){ var hx=rand(40,w-40), hy=rand(150,h-40);    /* bullet dents */
+      c.fillStyle="rgba(170,176,182,.7)"; c.beginPath(); c.arc(hx,hy,9,0,7); c.fill(); c.fillStyle="#0b0b0c"; c.beginPath(); c.arc(hx,hy,5,0,7); c.fill(); }
+  },1,1);
+  var m=new THREE.MeshStandardMaterial({map:tex,bumpMap:tex,bumpScale:1.2,roughness:0.5,metalness:0.35,emissive:0x5a5a5a,emissiveMap:tex});
+  m.userData.shared=true; _matCache.shieldFace=m; return m;
+}
+function addScream(g){
+  var halo=glowSprite("rgba(255,40,190,.9)",1.5,0.55); halo.position.y=1.9; g.add(halo);
+  var rings=[0,1,2].map(function(){
+    var r=new THREE.Mesh(new THREE.TorusGeometry(1,0.035,6,40),
+      new THREE.MeshBasicMaterial({color:0xff4fc8,transparent:true,opacity:0,depthWrite:false,fog:false}));
+    r.position.y=1.5; g.add(r); return r;
+  });
+  return {halo:halo,rings:rings};
+}
+function addBars(g){
+  /* hp bar sprites */
+  var hpBg=new THREE.Sprite(new THREE.SpriteMaterial({color:0x0a0a0a,transparent:true,opacity:0.65,depthWrite:false}));
+  hpBg.scale.set(0.95,0.11,1); hpBg.position.y=1.98; hpBg.visible=false; g.add(hpBg);
+  var hpFg=new THREE.Sprite(new THREE.SpriteMaterial({color:0x9be33d,transparent:true,opacity:0.95,depthWrite:false}));
+  hpFg.scale.set(0.9,0.07,1); hpFg.position.y=1.98; hpFg.visible=false; g.add(hpFg);
+
+  return [hpBg,hpFg];
+}
+function sizeOf(type){
+  return type==="crawler"?0.55:type==="bloater"?1.18:type==="brute"?1.34:(type==="runner"?0.96:(type==="armored"?1.14:
+    type==="screamer"?1.09:(type==="exploder"?0.96:rand(0.95,1.05))));
+}
+/* A body made in Blender. One material of its own, so hits and status effects can tint it. */
+function modelledZombie(type){
+  var body=cloneBody(type); if (!body) return null;
+  var g=new THREE.Group(), j=body.joints, own=null, casters=[], fine=[], extra=null;
+  g.add(body.root);
+  body.root.traverse(function(o){
+    if (!o.isMesh) return;
+    var name=o.name.split("_")[1];
+    o.receiveShadow=true;
+    if (name==="hair"){ o.userData.noHit=true; fine.push(o); return; }
+    if (name==="eyes"){ o.material=eyeMat(type,o.material); return; }
+    if (name==="extra"){
+      o.material=o.material.clone(); o.material.userData={};
+      o.material.emissive.set(0xffffff); o.material.emissiveMap=o.material.map; o.material.emissiveIntensity=0.8;
+      extra=o; return;
+    }
+    if (!own){
+      own=o.material.clone(); own.userData={};
+      own.color.setHSL(rand(0.02,0.12),rand(0,0.12),rand(0.88,1)).multiplyScalar(1.3);
+      /* a little self-light, so they read against the dark city */
+      own.userData.glow=new THREE.Color(0xffffff).multiplyScalar(type==="stalker"?0.14:0.32);
+      own.emissive.copy(own.userData.glow); own.emissiveMap=own.map;
+      if (type==="stalker"){ own.transparent=true; own.opacity=0.55; }
+    }
+    o.material=own;
+    if (name!=="neck"){ o.castShadow=true; casters.push(o); }
+  });
+  function part(geo,mat,parent,shadow){
+    var m=new THREE.Mesh(geo,mat); m.castShadow=!!shadow; m.receiveShadow=true; parent.add(m); return m;
+  }
+  if (type==="crawler") j.head.scale.setScalar(1.55);
+  var shield=type==="armored"?addShield(j.torso,part):null;
+  var scream=type==="screamer"?addScream(g):null, bars=addBars(g), scale=sizeOf(type);
+  /* boss colours go to "shirt" as well; here the skin carries the whole body */
+  var shirt=new THREE.MeshStandardMaterial(); shirt.userData.glow=new THREE.Color(0);
+  g.scale.setScalar(scale); scene.add(g);
+  return {casters:casters,fine:fine,group:g,hips:j.hips,torsoG:j.torso,neckG:j.neck,headG:j.head,
+    armL:{sh:j.upperL,el:j.foreL},armR:{sh:j.upperR,el:j.foreR},legL:{hip:j.thighL,knee:j.shinL},legR:{hip:j.thighR,knee:j.shinR},
+    extra:extra,modelled:true,shield:shield,mats:{skin:own,shirt:shirt,pants:own},scream:scream,hpBg:bars[0],hpFg:bars[1],scale:scale};
+}
+function eyeMat(type,from){
+  var k="eyes"+type;
+  if (!_matCache[k]){
+    _matCache[k]=from.clone(); _matCache[k].userData={shared:true};
+    _matCache[k].emissive.set(EYES[type]||0xffffff); _matCache[k].emissiveMap=from.map; _matCache[k].emissiveIntensity=1.3;
+  }
+  return _matCache[k];
+}
+var EYES={spitter:0xc8ff6a,leaper:0xffd75e,stalker:0xc08cff,exploder:0xffa04a,brute:0xff7a5a,armored:0xff7a5a,runner:0xffb0a0};
 export function buildZombieMesh(type){
+  var made=modelledZombie(type); if (made) return made;
   textures();
   var brute=type==="brute", runner=type==="runner";
   var baby=type==="crawler", bloat=type==="bloater";
@@ -397,7 +515,7 @@ export function buildZombieMesh(type){
   var legL=makeLeg(-1), legR=makeLeg(1);
 
   /* type silhouettes */
-  var extra=null;
+  var extra=null, shield=null;
   if (type==="spitter"){
     var sac=mesh(sph(0.27,20),
       new THREE.MeshStandardMaterial({color:0x6ec81e,emissive:0x2e6a0a,emissiveIntensity:1.5,roughness:0.3}),
@@ -426,18 +544,7 @@ export function buildZombieMesh(type){
     var helm=part(new THREE.SphereGeometry(0.152,22,14,0,Math.PI*2,0,Math.PI*0.56),plateMat,headG,true);
     helm.position.set(0,0.022,-0.008); helm.scale.set(0.96,1.1,1.04);
     part(box(0.19,0.03,0.025),sharedMat(0x0a0a0a,0.4,0xff2a18,1.4),headG).position.set(0,0.022,0.132);
-    /* a riot shield across the chest: blue steel, hazard stripe, lit rim */
-    var shield=new THREE.Group(); shield.position.set(0,0.12,0.46); torsoG.add(shield);
-    part(box(0.66,0.8,0.05),sharedMat(0x2b4c7a,0.3,0x16345e,0.9),shield,true);
-    part(box(0.66,0.11,0.056),sharedMat(0xf2c218,0.5,0x9a7600,1),shield).position.y=-0.1;
-    [-0.2,0,0.2].forEach(function(x){
-      var stripe=part(box(0.06,0.15,0.058),sharedMat(0x101010,0.6),shield);
-      stripe.position.set(x,-0.1,0); stripe.rotation.z=0.6;
-    });
-    part(box(0.4,0.09,0.058),sharedMat(0x0b1a2a,0.2,0x59c8ff,1.8),shield).position.y=0.23;
-    [[0.7,0.035,0,0.4],[0.7,0.035,0,-0.4],[0.035,0.8,-0.34,0],[0.035,0.8,0.34,0]].forEach(function(r){
-      part(box(r[0],r[1],0.062),sharedMat(0x8fd8ff,0.3,0x3aa8ff,1.4),shield).position.set(r[2],r[3],0);
-    });
+    shield=addShield(torsoG,part);
     extra=vest;
   }
   if (type==="leaper"){
@@ -462,13 +569,7 @@ export function buildZombieMesh(type){
       var sp=part(cyl(0.001,0.03,0.34-Math.abs(k)*0.05,6),spikeMat,headG);
       sp.position.set(k*0.035,0.21-Math.abs(k)*0.015,-0.02); sp.rotation.z=-k*0.16;
     }
-    var halo=glowSprite("rgba(255,40,190,.9)",1.5,0.55); halo.position.y=1.9; g.add(halo);
-    var rings=[0,1,2].map(function(){
-      var r=new THREE.Mesh(new THREE.TorusGeometry(1,0.035,6,40),
-        new THREE.MeshBasicMaterial({color:0xff4fc8,transparent:true,opacity:0,depthWrite:false,fog:false}));
-      r.position.y=1.5; g.add(r); return r;
-    });
-    scream={halo:halo,rings:rings};
+    scream=addScream(g);
   }
   if (baby) headG.scale.setScalar(1.55);                /* big head, small body */
   if (bloat){
@@ -478,21 +579,14 @@ export function buildZombieMesh(type){
       mesh(sph(p[3],10),gutM,p[0],p[1],p[2],torsoG).castShadow=false;
     });
   }
-  /* hp bar sprites */
-  var hpBg=new THREE.Sprite(new THREE.SpriteMaterial({color:0x0a0a0a,transparent:true,opacity:0.65,depthWrite:false}));
-  hpBg.scale.set(0.95,0.11,1); hpBg.position.y=1.98; hpBg.visible=false; g.add(hpBg);
-  var hpFg=new THREE.Sprite(new THREE.SpriteMaterial({color:0x9be33d,transparent:true,opacity:0.95,depthWrite:false}));
-  hpFg.scale.set(0.9,0.07,1); hpFg.position.y=1.98; hpFg.visible=false; g.add(hpFg);
-
-  var scale=baby?0.55:bloat?1.18:brute?1.34:(runner?0.96:(type==="armored"?1.14:
-    type==="screamer"?1.09:(type==="exploder"?0.96:rand(0.95,1.05))));
+  var bars=addBars(g), scale=sizeOf(type);
   g.scale.setScalar(scale);
   scene.add(g);
   var casters=[];
   g.traverse(function(o){ if (o.isMesh&&o.castShadow) casters.push(o); });
   return {casters:casters,fine:[gore,fineMesh],group:g,hips:hips,torsoG:torsoG,neckG:neckG,headG:headG,
     armL:armL,armR:armR,legL:legL,legR:legR,extra:extra,shield:shield,
-    mats:{skin:skin,shirt:shirt,pants:pants},scream:scream,hpBg:hpBg,hpFg:hpFg,scale:scale};
+    mats:{skin:skin,shirt:shirt,pants:pants},scream:scream,hpBg:bars[0],hpFg:bars[1],scale:scale};
 }
 /* On all fours: torso level, knees and hands on the ground, head up at you. */
 function poseCrawler(m,z,t,gait,atk){
@@ -584,16 +678,22 @@ export function animateZombie(z,dt){
   m.armR.sh.rotation.z=-0.24-Math.cos(t*0.8)*0.07;
   m.armL.el.rotation.x=-0.32+Math.sin(t*1.3+z.seed)*0.16-atk*0.4;
   m.armR.el.rotation.x=-0.32+Math.cos(t*1.2+z.seed)*0.16-atk*0.5;
+  if (z.type==="armored"){                      /* both hands on the back of the shield, shoving with it */
+    m.armL.sh.rotation.x=m.armR.sh.rotation.x=-0.2-atk*0.35;
+    m.armL.el.rotation.x=m.armR.el.rotation.x=-1.0;
+    if (m.shield) m.shield.position.z=0.52+atk*0.14;
+  }
   if (frozen){
     m.armL.sh.rotation.x+=Math.sin(S.perfNow*40)*0.012;
     m.headG.rotation.z+=Math.sin(S.perfNow*34)*0.015;
   }
   if (m.extra&&(z.type==="exploder"||z.type==="spitter")){
     var pulse=1+Math.sin(S.perfNow*(z.fuseT>0?26:6)+z.seed)*0.13;
-    m.extra.scale.set(pulse,pulse*1.25,pulse*0.85);
+    if (m.modelled) m.extra.scale.setScalar(pulse); else m.extra.scale.set(pulse,pulse*1.25,pulse*0.85);
+    var dim=m.modelled?0.55:1;
     if (z.fuseT>0&&Math.sin(S.perfNow*30)>0.2)
-      m.extra.material.emissiveIntensity=4.2;
-    else if (z.type==="exploder") m.extra.material.emissiveIntensity=2.2;
+      m.extra.material.emissiveIntensity=4.2*dim;
+    else if (z.type==="exploder") m.extra.material.emissiveIntensity=2.2*dim;
   }
   if (z.type==="stalker"){
     var flick=0.42+Math.sin(S.perfNow*3.1+z.seed*4)*0.16;

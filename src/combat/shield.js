@@ -2,7 +2,7 @@
 import * as THREE from "three";
 import { rayBox } from "../game/boxes.js";
 
-export var SHIELD={x:0,y:0.12,z:0.46,hw:0.35,hh:0.42,hd:0.04};    /* in the zombie's chest space */
+export var SHIELD={x:0,y:0.12,z:0.52,hw:0.355,hh:0.445,hd:0.03};    /* in the zombie's chest space */
 var box={x:SHIELD.x,z:SHIELD.z,hw:SHIELD.hw,hd:SHIELD.hd,y0:SHIELD.y-SHIELD.hh,h:SHIELD.y+SHIELD.hh};
 var inv=new THREE.Matrix4(), o=new THREE.Vector3(), d=new THREE.Vector3();
 

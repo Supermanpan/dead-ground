@@ -21,7 +21,7 @@ function surface(joint,others,skip){
   inv.copy(joint.matrixWorld).invert();
   (function walk(n){
     if (n!==joint&&(others.has(n)||skip.indexOf(n)>=0)) return;
-    if (n.isMesh&&n.visible&&n.material.depthWrite){
+    if (n.isMesh&&n.visible&&n.material.depthWrite&&!n.userData.noHit){
       var g=n.geometry, p=g.attributes.position, ix=g.index, count=(ix?ix.count:p.count)/3, step=Math.max(1,Math.floor(count/6000));
       toJoint.multiplyMatrices(inv,n.matrixWorld);
       for (var i=0;i<count;i+=step){
@@ -109,6 +109,8 @@ export function hitBody(key,rig,origin,dir,opts){
   return body>0?{t:body,head:false}:null;
 }
 /* Measures a body ahead of time, so the first shot does not have to wait for it. */
+/* A new body for this kind has arrived: measure it afresh. */
+export function forgetHit(key){ delete shapes[key]; }
 export function warmHit(key,rig,skip){ if (!shapes[key]) shapes[key]=measure(rig,skip||[]); }
 /* For looking at them: every slice as a mesh in world space. */
 export function hitMeshes(key,rig,skip){

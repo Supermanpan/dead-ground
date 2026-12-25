@@ -352,3 +352,21 @@ test('strafing reaches run speed, a jump keeps it, and a counter-strafe stops', 
   await expect.poll(async () => (await hooks(page)).player.grounded, slow).toBe(true);
   await expect.poll(speed, slow).toBeLessThan(0.3);
 });
+
+test('every zombie and prop model loads, and a shot to the head counts as one', async ({ page }) => {
+  const errors = collectErrors(page);
+  await deploy(page);
+  await expect.poll(() => page.evaluate(() => (window as any).__deadGround.test.models().length), { timeout: 45_000 }).toBe(24);
+  const heads = await page.evaluate(() => {
+    const t = (window as any).__deadGround.test;
+    return ['walker', 'runner', 'screamer', 'spitter', 'exploder', 'leaper', 'bloater', 'armored', 'stalker', 'brute'].map((k) => {
+      const z = t.spawn(k, 0, 8);
+      z.mesh.group.updateWorldMatrix(true, true);
+      const h = z.pos.clone();
+      z.mesh.headG.getWorldPosition(h);
+      return k + ' ' + !!t.bodyHit(z, { x: h.x, y: h.y + 0.03, z: h.z + 5 }, { x: 0, y: 0, z: -1 })?.head;
+    });
+  });
+  expect(heads.filter((h) => h.endsWith('false'))).toEqual([]);
+  expect(errors).toEqual([]);
+});

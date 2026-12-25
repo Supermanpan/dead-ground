@@ -47,12 +47,15 @@ import { initGameLoop } from "./game/loop.js";
 import { useShotWorld } from "./world/shotWorld.js";
 import { initBulletHoles } from "./render/bulletHoles.js";
 import { standOnProps } from "./world/props.js";
+import { loadModels } from "./render/models.js";
 
 // Order matters: it is the order the original single script ran in.
 initAudioEngine();
 initAudioGunSounds();
 initRenderTextures();
 initRenderRenderer();
+// The city is built around the prop models, so they have to be here first. A slow line does not wait for ever.
+await Promise.race([loadModels('props'), new Promise((r) => setTimeout(r, 20000))]);
 // Everything the world builders add is the city; free-for-all hides it.
 const beforeCity = scene.children.length;
 // The ruins are scattered at random, but the same way on every computer: in co-op the host

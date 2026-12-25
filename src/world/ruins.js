@@ -5,6 +5,7 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { choice, rand } from "../core/utils";
 import { canvasTex, crack, glowSprite, soft, speckle, texConcrete, texRust } from "../render/textures.js";
 import { addObstacle, scene } from "../render/renderer.js";
+import { addModel } from "../render/models.js";
 
 var bins, mats;
 var FLOOR=3.4;
@@ -213,6 +214,9 @@ function fire(x,y,z,size){
 }
 
 function wreckedBus(x,z,ry){
+  addObstacle(x,z,5.25,1.4,3.25).yaw=ry;
+  var g=new THREE.Group(); g.position.set(x,0,z); g.rotation.y=ry;
+  if (addModel("bus",g)){ scene.add(g); return; }
   var parent=new THREE.Matrix4().makeRotationY(ry); parent.setPosition(x,0,z);
   put("rust",boxG(10.5,1.1,2.7),0,0.95,0,0,0,0,parent);
   put("rust",boxG(10.5,0.35,2.7),0,3.05,0,0,0,0.015,parent);
@@ -220,7 +224,6 @@ function wreckedBus(x,z,ry){
   put("dark",boxG(10,1.35,2.2),0,2.15,0,0,0,0,parent);
   [-3.6,3.6].forEach(function(wx){ [-1.3,1.3].forEach(function(side){
     put("dark",new THREE.CylinderGeometry(0.55,0.55,0.4,14),wx,0.5,side,Math.PI/2,0,0,parent); }); });
-  addObstacle(x,z,5.25,1.4,3.25).yaw=ry;
 }
 
 /* A free-standing stretch of broken wall, used for cover inside the arena. */
