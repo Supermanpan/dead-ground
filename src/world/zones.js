@@ -6,6 +6,7 @@ import { sfx } from "../audio/gunSounds.js";
 import { glowSprite } from "../render/textures.js";
 import { MAT, addObstacle, box, cyl, mesh, scene, sph } from "../render/renderer.js";
 import { ruinMat } from "./ruins.js";
+import { copySurface } from "../render/surfaces.js";
 import { wearWalls } from "./decay.js";
 import { propBox, makeBarrel, makeBarrier, makeCar, makeCrate, makeDumpster } from "./props.js";
 import { sparkPS, spawnParticles } from "../render/particles.js";
@@ -346,7 +347,7 @@ warehouseLights = [];
 (function buildZones(){
   var wallMat=ruinMat("plaster"), slabMat=ruinMat("slab");
   var brickMat=ruinMat("brick");
-  var tealMat=ruinMat("plaster").clone(); tealMat.color.setHex(0xa9c4bb); tealMat.userData.metres=true;
+  var tealMat=copySurface(ruinMat("plaster"),0xa3beb4); tealMat.userData.metres=true;
   /* outer boundary ring */
   for (var e=-84;e<=84;e+=8){
     makeBarrier(e,-86.5,0); makeBarrier(e,86.5,0);

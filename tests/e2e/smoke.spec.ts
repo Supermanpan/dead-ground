@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { open } from './open';
 
 /* The game exposes window.__deadGround for tests (src/debug/testHooks.js). */
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -15,7 +16,7 @@ function collectErrors(page: Page) {
 
 test('solo run starts, spawns zombies and the gun fires', async ({ page }) => {
   const errors = collectErrors(page);
-  await page.goto('/');
+  await open(page);
   await page.locator('#startbtn').click();
   await expect(page.locator('#hud')).toBeVisible();
   await expect.poll(async () => (await hooks(page)).zombies, { timeout: 45_000 }).toBeGreaterThan(0);
@@ -33,7 +34,7 @@ test('solo run starts, spawns zombies and the gun fires', async ({ page }) => {
 
 test('host accepts a guest over the loopback transport', async ({ page }) => {
   const errors = collectErrors(page);
-  await page.goto('/');
+  await open(page);
   const replies = await page.evaluate(() => {
     const net = (window as any).__deadGround.net;
     net.blockTransports({ peerjs: true, mqtt: true });
@@ -45,13 +46,13 @@ test('host accepts a guest over the loopback transport', async ({ page }) => {
 });
 
 test('invite link points at the address the game is served from', async ({ page, baseURL }) => {
-  await page.goto('/');
+  await open(page);
   const link = await page.evaluate(() => (window as any).__deadGround.net.inviteLink('ABCD'));
   expect(link).toBe(`${baseURL}/#room=ABCD`);
 });
 
 const deploy = async (page: Page) => {
-  await page.goto('/');
+  await open(page);
   await page.locator('#startbtn').click();
   await expect.poll(async () => (await hooks(page)).locked).toBe(true);
 };
@@ -147,7 +148,7 @@ test('zombies drop coins and the shop sells for them', async ({ page }) => {
 
 test('a co-op guest can build and the host receives it', async ({ page }) => {
   const errors = collectErrors(page);
-  await page.goto('/');
+  await open(page);
   await page.locator('#coopname').fill('Host');
   const count = await page.evaluate(() => {
     const d = (window as any).__deadGround;
@@ -217,7 +218,7 @@ test('the first wave opens with a handful and trickles the rest', async ({ page 
 
 test('free for all loads the desert map without zombies, and exit restores the city', async ({ page }) => {
   const errors = collectErrors(page);
-  await page.goto('/');
+  await open(page);
   await page.locator('.mode[data-mode="ffa"]').click();
   await page.locator('#startbtn').click();
   await expect.poll(async () => (await hooks(page)).locked).toBe(true);
@@ -235,7 +236,7 @@ test('free for all loads the desert map without zombies, and exit restores the c
 
 test('free for all host welcomes a guest into the same mode', async ({ page }) => {
   const errors = collectErrors(page);
-  await page.goto('/');
+  await open(page);
   await page.locator('.mode[data-mode="ffa"]').click();
   await page.locator('#coopname').fill('Host');
   const result = await page.evaluate(() => {
@@ -272,7 +273,7 @@ test('a run starts with only the pistol, and the dealer points to the guns', asy
 });
 
 test('sensitivity can be typed and the outline colour is remembered', async ({ page }) => {
-  await page.goto('/');
+  await open(page);
   const tab = () => page.locator('.tabs [data-tab="settings"], [data-tab="settings"]').first().click();
   await tab();
   const box = page.locator('#start .sensnum');
@@ -289,7 +290,7 @@ test('sensitivity can be typed and the outline colour is remembered', async ({ p
 
 test('bomb defusal: buy, plant at a site and the bomb wins the round', async ({ page }) => {
   const errors = collectErrors(page);
-  await page.goto('/');
+  await open(page);
   await page.locator('.mode[data-mode="defuse"]').click();
   await page.locator('#startbtn').click();
   await expect.poll(async () => (await hooks(page)).locked).toBe(true);
@@ -317,7 +318,7 @@ test('bomb defusal: buy, plant at a site and the bomb wins the round', async ({ 
 
 test('bomb defusal: a guest joins the other team', async ({ page }) => {
   const errors = collectErrors(page);
-  await page.goto('/');
+  await open(page);
   await page.locator('.mode[data-mode="defuse"]').click();
   await page.locator('#coopname').fill('Host');
   const result = await page.evaluate(async () => {
@@ -356,7 +357,7 @@ test('strafing reaches run speed, a jump keeps it, and a counter-strafe stops', 
 test('every zombie and prop model loads, and a shot to the head counts as one', async ({ page }) => {
   const errors = collectErrors(page);
   await deploy(page);
-  await expect.poll(() => page.evaluate(() => (window as any).__deadGround.test.models().length), { timeout: 45_000 }).toBe(63);
+  await expect.poll(() => page.evaluate(() => (window as any).__deadGround.test.models().length), { timeout: 45_000 }).toBe(92);
   const heads = await page.evaluate(() => {
     const t = (window as any).__deadGround.test;
     return ['walker', 'runner', 'screamer', 'spitter', 'exploder', 'leaper', 'bloater', 'armored', 'stalker', 'brute'].map((k) => {

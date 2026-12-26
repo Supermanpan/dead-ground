@@ -1,9 +1,10 @@
 /* Swaps the world between the ruined city (zombies) and the match maps.
    Collision lists are swapped in place, so everything that reads them follows. */
-import * as THREE from "three";
+import { warmUp } from "../render/warmUp.js";
 import { S } from "../core/state.js";
 import { amb, hemi, moon, obstacles, renderer, scene } from "../render/renderer.js";
 import { PLATFORMS, RAMPS } from "../world/zones.js";
+import { mirrorSky, skyGlow, skyPicture } from "../render/surfaces.js";
 import { ashPS } from "../render/particles.js";
 import { buildInferno } from "./infernoMap.js";
 import { buildDuneside } from "./dunesideMap.js";
@@ -18,13 +19,13 @@ import { useShotWorld } from "../world/shotWorld.js";
 var city=null, current=null;
 
 var MAPS={
-  defuse:{build:buildInferno,sky:0xa9c6e2,fog:0xd8b891,density:0.0032,ground:0x8a6a52,sun:0xffdfae}
+  defuse:{build:buildInferno,sky:"village",light:0.75,fog:0xd8b891,density:0.0032,ground:0x8a6a52,sun:0xffdfae}
 };
-var DUNE={build:buildDuneside,sky:0x8fbce8,fog:0xdcc9a0,density:0.003,ground:0xa8895a,sun:0xfff2d4};
+var DUNE={build:buildDuneside,sky:"dune",light:0.8,fog:0xdcc9a0,density:0.003,ground:0xa8895a,sun:0xfff2d4};
 MAPS["ffa:duneside"]=DUNE;
 MAPS["defuse:duneside"]=Object.assign({},DUNE);
 
-var WET={build:buildTemple,sky:0xa9bcb4,fog:0xa3b5aa,density:0.0085,ground:0x59633f,sun:0xfff0d2,jungle:true};
+var WET={build:buildTemple,sky:"jungle",light:0.85,fog:0xa3b5aa,density:0.0085,ground:0x59633f,sun:0xfff0d2,jungle:true};
 MAPS["ffa:temple"]=WET;
 MAPS["defuse:temple"]=Object.assign({},WET);
 
@@ -36,7 +37,7 @@ function restoreCity(){
   ashPS.points.visible=true;
   current.build().group.visible=false; useShotWorld(null);
   if (current.jungle) jungleStop();
-  scene.background=city.background;
+  scene.background=city.background; scene.environment=skyGlow(city.background); scene.environmentIntensity=city.light; mirrorSky(scene.environment);
   scene.fog.color.setHex(city.fogColor); scene.fog.density=city.fogDensity;
   renderer.toneMappingExposure=city.exposure;
   city.lights.forEach(function(s){
@@ -70,11 +71,12 @@ export function setArena(mode){
   var map=(id==="classic"?MAPS[mode]:MAPS[mode+":"+id])||null;
   if (map===current) return;
   if (current) restoreCity();
+  warmUp();
   if (!map) return;
   var built=map.build();
   city={obstacles:obstacles.slice(),platforms:PLATFORMS.slice(),ramps:RAMPS.slice(),
     visible:S.cityObjects.map(function(o){ return o.visible; }),
-    background:scene.background,fogColor:scene.fog.color.getHex(),fogDensity:scene.fog.density,
+    background:scene.background,light:scene.environmentIntensity,fogColor:scene.fog.color.getHex(),fogDensity:scene.fog.density,
     exposure:renderer.toneMappingExposure,
     lights:[hemi,moon,amb].map(function(l){
       return {l:l,c:l.color.getHex(),g:l.groundColor&&l.groundColor.getHex(),i:l.intensity}; })};
@@ -84,10 +86,10 @@ export function setArena(mode){
   ashPS.points.visible=false;
   built.group.visible=true; useShotWorld(built.group);
   if (built.marks) built.marks.visible=mode==="defuse";
-  scene.background=new THREE.Color(map.sky);
+  scene.background=skyPicture(map.sky); scene.environment=skyGlow(scene.background); scene.environmentIntensity=map.light; mirrorSky(scene.environment);
   scene.fog.color.setHex(map.fog); scene.fog.density=map.density;
   renderer.toneMappingExposure=1.0;
-  hemi.color.setHex(0xdfeeff); hemi.groundColor.setHex(map.ground); hemi.intensity=1.5;
-  moon.color.setHex(map.sun); moon.intensity=2.6;
-  amb.color.setHex(0xfff4e0); amb.intensity=0.5;
+  hemi.color.setHex(0xdfeeff); hemi.groundColor.setHex(map.ground); hemi.intensity=1.0;
+  moon.color.setHex(map.sun); moon.intensity=3.4;
+  amb.color.setHex(0xfff4e0); amb.intensity=0.3;
 }

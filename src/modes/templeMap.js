@@ -6,57 +6,22 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { S } from "../core/state.js";
 import { canvasTex, glowSprite } from "../render/textures.js";
 import { scene } from "../render/renderer.js";
+import { foliage, surface, water } from "../render/surfaces.js";
+import { addModel } from "../render/models.js";
+import { crown as leaves, fern, tuft } from "./plants.js";
 import * as L from "./templeLayout";
 
 var built=null, seed=7, LOW=-L.LIFT;
 function R(){ seed=(seed*16807)%2147483647; return seed/2147483647; }     /* the same jungle for everyone */
 
-/* ---- paint ---- */
-function speck(g,n,cols,count,r){
-  for (var i=0;i<count;i++){
-    g.fillStyle=cols[Math.floor(R()*cols.length)]; g.globalAlpha=0.12+R()*0.3;
-    g.beginPath(); g.ellipse(R()*n,R()*n,r*(0.3+R()),r*(0.3+R()),R()*3,0,7); g.fill();
-  }
-  g.globalAlpha=1;
-}
-function masonry(g,n,rows,shades,moss,carved){
-  var h=n/rows;
-  for (var y=0;y<rows;y++){
-    var x=-(y%2)*h*0.8;
-    while (x<n){
-      var w=h*(1.3+R()*0.9);
-      g.fillStyle=shades[Math.floor(R()*shades.length)]; g.fillRect(x+2,y*h+2,w-4,h-4);
-      g.fillStyle="rgba(255,255,255,.09)"; g.fillRect(x+2,y*h+2,w-4,4);
-      g.fillStyle="rgba(0,0,0,.2)"; g.fillRect(x+2,y*h+h-7,w-4,5);
-      if (carved&&y%4===1){                                                     /* a stepped spiral */
-        var q=h*0.62, cx=x+w/2, cy=y*h+h/2;
-        g.strokeStyle="rgba(30,26,16,.55)"; g.lineWidth=5; g.beginPath();
-        [[-0.5,0.5],[-0.5,-0.5],[0.5,-0.5],[0.5,0.25],[-0.12,0.25],[-0.12,-0.1],[0.18,-0.1]].forEach(function(p){ g.lineTo(cx+p[0]*q,cy+p[1]*q); });
-        g.stroke();
-      }
-      x+=w;
-    }
-  }
-  speck(g,n,moss,90,n*0.06); speck(g,n,["#000","#fff"],700,3);
-}
-function tex(base,paint){
-  return canvasTex(512,512,function(g,n){ g.fillStyle=base; g.fillRect(0,0,n,n); paint(g,n); },1,1);
-}
 function materials(){
-  var cloth=function(map,extra){ return new THREE.MeshStandardMaterial(Object.assign({map:map,roughness:0.95,vertexColors:true},extra||{})); };
+  var skin=function(name,tint,o){ return surface(name,tint,Object.assign({mat:{vertexColors:true},dirtColor:0x5f6a4a},o)); };
   var leaf=function(color){ return new THREE.MeshStandardMaterial({color:color,roughness:0.9,side:THREE.DoubleSide,vertexColors:true}); };
   return {
-    stone:cloth(tex("#3d392d",function(g,n){ masonry(g,n,8,["#8f8a76","#86816c","#99937d","#7c7864"],["#4d6b34","#5b7a3b"],true); })),
-    slab:cloth(tex("#4a463a",function(g,n){ masonry(g,n,4,["#a29b84","#968f79","#aba38b"],["#5f7a41","#6c8449"]); })),
-    earth:cloth(tex("#8a7a52",function(g,n){ speck(g,n,["#5f7a38","#4e6a2f","#a18f62","#6d6040"],900,22); speck(g,n,["#3d5a26","#7d9a4a"],2500,5); })),
-    rock:cloth(tex("#5b5d50",function(g,n){ speck(g,n,["#3f4138","#777a6b","#4a6330","#567238"],700,26); })),
-    wood:cloth(tex("#6b4a2c",function(g,n){
-      for (var i=0;i<16;i++){ g.fillStyle=["#75502f","#5e4026","#825a36"][i%3]; g.fillRect(0,i*n/16+2,n,n/16-4); }
-      speck(g,n,["#2b1c0f"],300,5); })),
-    bark:cloth(tex("#5a432c",function(g,n){
-      for (var i=0;i<120;i++){ g.fillStyle=R()<0.5?"rgba(30,20,10,.45)":"rgba(140,110,75,.3)"; g.fillRect(R()*n,R()*n,4+R()*6,60+R()*140); }
-      speck(g,n,["#4d6b34"],60,24); })),
-    leaf:leaf(0x4c7f34), leaf2:leaf(0x3a6a2b), rope:leaf(0xa58a5a),
+    stone:skin("temple",0xffffff,{dirt:0.6}), slab:skin("slab",0xffffff,{dirt:0.4,wet:0.24}), earth:skin("jungle",0xd9dccb,{dirt:0.2}),
+    rock:skin("rock",0xffffff,{round:true}), wood:skin("planks",0xe0d6c6,{dirt:0.6}), bark:skin("bark",0xffffff,{round:true}),
+    column:skin("temple",0xffffff,{round:true,dirt:0.6}), bough:foliage("bough",{vertexColors:true}), fern:foliage("fern",{vertexColors:true}),
+    vine:foliage("vine",{vertexColors:true}), grass:foliage("grass",{vertexColors:true}), rope:leaf(0xa58a5a),
     gold:new THREE.MeshStandardMaterial({color:0xd8a934,roughness:0.35,metalness:0.6,emissive:0x6b4a08,vertexColors:true}),
     flame:new THREE.MeshStandardMaterial({color:0xffb347,emissive:0xff8a1e,emissiveIntensity:1.6,vertexColors:true})
   };
@@ -134,16 +99,20 @@ export function buildTemple(){
   L.PILLARS.forEach(function(p){
     var g=new THREE.CylinderGeometry(0.62,0.7,L.CEILING,12,4); g.translate(p[0],L.CEILING/2,p[1]);
     var u=g.attributes.uv; for (var i=0;i<u.count;i++) u.setXY(i,u.getX(i),u.getY(i)*0.92);
-    put("stone",g); about("slab",p[0],p[1],1.8,1.8,0,0.35); about("slab",p[0],p[1],1.8,1.8,L.CEILING-0.4,L.CEILING);
+    put("column",g); about("slab",p[0],p[1],1.8,1.8,0,0.35); about("slab",p[0],p[1],1.8,1.8,L.CEILING-0.4,L.CEILING);
   });
 
   /* ---- stone cover, the altar and the idol ---- */
   L.STONES.forEach(function(s){ about("stone",s[0],s[1],s[2],s[3],0,s[4],3,true); });
   about("slab",33,26,3.8,3.8,1.2,1.24);
   /* a little seated figure with a headdress */
-  [[0.5,0.16,0.4,0],[0.36,0.3,0.28,0.16],[0.44,0.28,0.34,0.46],[0.62,0.1,0.2,0.74],[0.5,0.1,0.18,0.84],[0.34,0.1,0.16,0.94]].forEach(function(b){
-    about("gold",13.5,19.3,b[0],b[2],1.55+b[3],1.55+b[3]+b[1]); });
-  [-0.1,0.1].forEach(function(x){ about("flame",13.5+x,19.48,0.07,0.03,2.13,2.19); });
+  var idol=new THREE.Group(); idol.position.set(13.5,1.55,19.3); plan.add(idol);
+  if (addModel("vidol",idol,1.05)) idol.traverse(function(o){ if (o.isMesh){ o.material=o.material.clone(); o.material.emissive.setHex(0x8a6a30); } });
+  else {
+    [[0.5,0.16,0.4,0],[0.36,0.3,0.28,0.16],[0.44,0.28,0.34,0.46],[0.62,0.1,0.2,0.74],[0.5,0.1,0.18,0.84],[0.34,0.1,0.16,0.94]].forEach(function(b){
+      about("gold",13.5,19.3,b[0],b[2],1.55+b[3],1.55+b[3]+b[1]); });
+    [-0.1,0.1].forEach(function(x){ about("flame",13.5+x,19.48,0.07,0.03,2.13,2.19); });
+  }
   L.ROCKS.forEach(function(r){
     var y=L.planFloor(r[0],r[1]), g=new THREE.DodecahedronGeometry(r[2],1), p=g.attributes.position;
     for (var i=0;i<p.count;i++){
@@ -158,7 +127,7 @@ export function buildTemple(){
   });
 
   /* ---- trees: the trunks are cover, the leaves stay above your head ---- */
-  function tree(x,z,floor,leaves,size){
+  function tree(x,z,floor,count,size){
     var h=8.5+R()*2.5-floor, bend=R()*6, i;
     var g=new THREE.CylinderGeometry(0.42*size,0.66*size,h,12,6), p=g.attributes.position;
     for (i=0;i<p.count;i++){
@@ -166,26 +135,21 @@ export function buildTemple(){
       p.setX(i,p.getX(i)*flare+Math.sin(q*3+bend)*0.3*q*q); p.setZ(i,p.getZ(i)*flare);
     }
     g.computeVertexNormals(); g.translate(x,floor+h/2,z); put("bark",g);
-    if (size>1.05) return crown(x,floor+h,z,leaves,size);
+    if (size>1.05) return crown(x,floor+h,z,count,size);
     for (var r=0;r<5;r++){                                                       /* roots */
       var f=new THREE.BoxGeometry(1.1,0.5,0.22); f.rotateZ(-0.45); f.translate(0.75,0.1,0); f.rotateY(r/5*6.28+bend);
       f.translate(x,floor,z); put("bark",f);
     }
-    crown(x,floor+h,z,leaves,size);
+    crown(x,floor+h,z,count,size);
   }
-  function crown(x,y,z,leaves,size){
-    for (var i=0;i<leaves;i++){
-      var th=R()*6.28, ph=Math.acos(1-R()*1.35), d=(2.6+R()*0.8)*size, l=new THREE.PlaneGeometry(1.15*size,0.55*size);
-      l.rotateX(-1.2+R()*1.6); l.rotateY(R()*6.28);
-      l.translate(x+Math.sin(ph)*Math.cos(th)*d,y-0.6+Math.cos(ph)*d*0.62,z+Math.sin(ph)*Math.sin(th)*d);
-      put(i%3?"leaf":"leaf2",l);
-    }
+  function crown(x,y,z,count,size){
+    var g=leaves(count,4.2*size,2.6*size,3.2*size,R); g.translate(x,y-0.5,z); put("bough",g);
   }
-  L.TREES.forEach(function(t){ tree(t[0],t[1],L.planFloor(t[0],t[1]),300,1); });
+  L.TREES.forEach(function(t){ tree(t[0],t[1],L.planFloor(t[0],t[1]),96,1); });
   for (n=0;n<46;n++){                                                            /* jungle beyond the walls */
     var a=n/46*6.283, far=5+R()*9, ex=36+Math.cos(a)*(40+far), ez=39+Math.sin(a)*(43+far);
     if (ex<8&&ez>12&&ez<62&&ex>-3) ex-=8;
-    tree(ex,ez,3.4,120,1.15+R()*0.6);
+    tree(ex,ez,3.4,46,1.15+R()*0.6);
   }
 
   /* ---- bridges ---- */
@@ -202,7 +166,11 @@ export function buildTemple(){
   L.PARAPETS.forEach(function(r){ box("stone",r[0],0,r[1],r[2],L.PARAPET,r[3],3); });
 
   /* ---- vines, ferns, torches ---- */
-  function vine(x,zv,len,turn,top){ var g=new THREE.PlaneGeometry(0.36,len); if (turn) g.rotateY(Math.PI/2); g.translate(x,top-len/2,zv); put(R()<0.5?"leaf":"leaf2",g); }
+  function vine(x,zv,len,turn,top){
+    var w=0.7+R()*0.6, g=new THREE.PlaneGeometry(w,len,1,3), u=g.attributes.uv, from=R(), up=R();
+    for (var i=0;i<u.count;i++) u.setXY(i,from+u.getX(i)*w/1.3,up+u.getY(i)*len/1.3);
+    if (turn) g.rotateY(Math.PI/2); g.translate(x,top-len/2,zv); put("vine",g);
+  }
   for (n=0;n<90;n++) vine(R()<0.5?5.06:29.94,39+R()*15,0.8+R()*2.2,true,L.CEILING-0.1);
   for (n=0;n<60;n++) vine(13+R()*8,61.05,0.5+R()*1.6,false,L.CEILING);
   for (n=0;n<26;n++) vine(26.05,34+R()*5,0.5+R()*1.4,true,L.CEILING);
@@ -212,10 +180,7 @@ export function buildTemple(){
     var r=L.GRASS[Math.floor(R()*L.GRASS.length)], edge=R()<0.5;
     var fx=edge?(R()<0.5?r[0]+0.4:r[2]-0.4):r[0]+R()*(r[2]-r[0]), fz=edge?r[1]+R()*(r[3]-r[1]):(R()<0.5?r[1]+0.4:r[3]-0.4);
     if (blockers.some(function(q){ return fx>q[0]-1&&fx<q[2]+1&&fz>q[1]-2&&fz<q[3]+2; })) continue;
-    for (var i=0;i<5;i++){
-      var f=new THREE.PlaneGeometry(0.14,0.7); f.translate(0,0.33,0); f.rotateX(0.6); f.rotateY(i*1.25+n); f.translate(fx,0,fz);
-      put(n%2?"leaf":"leaf2",f);
-    }
+    var f=n%3?fern(7,0.75+R()*0.5,R):tuft(0.5+R()*0.4,R); f.translate(fx,-0.02,fz); put(n%3?"fern":"grass",f);
   }
   TORCHES.forEach(function(t){
     var x=t[0]+t[2]*0.12, zt=t[1]+t[3]*0.12;
@@ -230,12 +195,11 @@ export function buildTemple(){
       ["position","normal","uv","color"].forEach(function(name){ o.setAttribute(name,g.attributes[name]); });
       return o;
     })),mats[k]);
-    m.castShadow=k!=="flame"&&k!=="gold"; m.receiveShadow=true; plan.add(m);
+    m.castShadow=["flame","gold","fern","grass","vine"].indexOf(k)<0; m.receiveShadow=true; m.userData.noShot=!!mats[k].userData.noShot; plan.add(m);
   });
 
   /* ---- water ---- */
-  var flow=tex("#2f6660",function(g,n){ speck(g,n,["#1f4d4a","#5d9a8c","#3f7d73"],600,20); speck(g,n,["#cfe9df"],200,2); });
-  var wet=new THREE.MeshStandardMaterial({map:flow,roughness:0.14,metalness:0.25,transparent:true,opacity:0.84});
+  var river=water(0x2f4a3c), wet=river.mat;
   [[38,37,52,51],[52,31,70,45],[52,45,56,51]].forEach(function(r){
     var g=new THREE.PlaneGeometry(r[2]-r[0],r[3]-r[1]); g.rotateX(-Math.PI/2); g.translate((r[0]+r[2])/2,LOW+L.WATER,(r[1]+r[3])/2);
     var m=new THREE.Mesh(wrap(g,8),wet); m.receiveShadow=true; plan.add(m);
@@ -257,7 +221,7 @@ export function buildTemple(){
   group.visible=false; scene.add(group);
   var solid=L.solids();
   built={group:group,marks:marks,obstacles:solid.obstacles,platforms:solid.platforms,ramps:solid.ramps,
-    tick:function(dt){ flow.offset.x-=dt*0.035; rain.fall(dt); }};
+    tick:function(dt){ river.tick(dt); rain.fall(dt); }};
   return built;
 }
 
