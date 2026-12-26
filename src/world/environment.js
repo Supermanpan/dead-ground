@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { choice, lerp, rand } from "../core/utils";
 import { canvasTex, glowSprite, soft } from "../render/textures.js";
 import { buildRuins } from "./ruins.js";
-import { mirrorSky, skyPicture, surface } from "../render/surfaces.js";
+import { mirrorSky, skyGlow, skyPicture, surface } from "../render/surfaces.js";
 import { MAT, addObstacle, box, cyl, mesh, scene } from "../render/renderer.js";
 
 export var ARENA;
@@ -42,7 +42,7 @@ ARENA = 88;
 
   /* smoke-choked dusk over the burnt-out city */
   var sky=skyPicture("city");
-  scene.background=sky; scene.environment=sky; scene.environmentIntensity=0.55; mirrorSky(sky);
+  scene.background=sky; scene.environment=skyGlow(sky); scene.environmentIntensity=0.55; mirrorSky(scene.environment);
   var moonSpr=glowSprite("rgba(190,210,240,.55)",46,0.8);
   moonSpr.position.set(-150,175,-120); moonSpr.material.fog=false; scene.add(moonSpr);
   var moonDisc=new THREE.Mesh(new THREE.SphereGeometry(7,32,20), new THREE.MeshBasicMaterial({fog:false,

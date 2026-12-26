@@ -4,7 +4,7 @@ import { warmUp } from "../render/warmUp.js";
 import { S } from "../core/state.js";
 import { amb, hemi, moon, obstacles, renderer, scene } from "../render/renderer.js";
 import { PLATFORMS, RAMPS } from "../world/zones.js";
-import { mirrorSky, skyPicture } from "../render/surfaces.js";
+import { mirrorSky, skyGlow, skyPicture } from "../render/surfaces.js";
 import { ashPS } from "../render/particles.js";
 import { buildInferno } from "./infernoMap.js";
 import { buildDuneside } from "./dunesideMap.js";
@@ -37,7 +37,7 @@ function restoreCity(){
   ashPS.points.visible=true;
   current.build().group.visible=false; useShotWorld(null);
   if (current.jungle) jungleStop();
-  scene.background=scene.environment=city.background; scene.environmentIntensity=city.light; mirrorSky(city.background);
+  scene.background=city.background; scene.environment=skyGlow(city.background); scene.environmentIntensity=city.light; mirrorSky(scene.environment);
   scene.fog.color.setHex(city.fogColor); scene.fog.density=city.fogDensity;
   renderer.toneMappingExposure=city.exposure;
   city.lights.forEach(function(s){
@@ -86,7 +86,7 @@ export function setArena(mode){
   ashPS.points.visible=false;
   built.group.visible=true; useShotWorld(built.group);
   if (built.marks) built.marks.visible=mode==="defuse";
-  scene.background=scene.environment=skyPicture(map.sky); scene.environmentIntensity=map.light; mirrorSky(scene.background);
+  scene.background=skyPicture(map.sky); scene.environment=skyGlow(scene.background); scene.environmentIntensity=map.light; mirrorSky(scene.environment);
   scene.fog.color.setHex(map.fog); scene.fog.density=map.density;
   renderer.toneMappingExposure=1.0;
   hemi.color.setHex(0xdfeeff); hemi.groundColor.setHex(map.ground); hemi.intensity=1.0;

@@ -138,6 +138,20 @@ export function skyPicture(name){
   t.mapping=THREE.EquirectangularReflectionMapping; t.colorSpace=THREE.SRGBColorSpace;
   return t;
 }
+var glows={};
+/** A small copy of a sky for lighting and reflections. three.js blurs a reflection picture on the graphics card with
+    hundreds of samples for every point: from the full-size sky that is a very heavy burst of work, from this very little. */
+export function skyGlow(sky){
+  if (glows[sky.uuid]) return glows[sky.uuid];
+  var c=document.createElement("canvas"); c.width=256; c.height=128;
+  var t=glows[sky.uuid]=new THREE.CanvasTexture(c);
+  t.mapping=THREE.EquirectangularReflectionMapping; t.colorSpace=THREE.SRGBColorSpace;
+  (function copy(){
+    if (!sky.image||!sky.image.width){ setTimeout(copy,40); return; }
+    c.getContext("2d").drawImage(sky.image,0,0,256,128); t.needsUpdate=true; t.userData.ready=true;
+  })();
+  return t;
+}
 /** What the puddles mirror from now on. */
 export function mirrorSky(t){ sky=t; wet.forEach(function(m){ m.envMap=t; m.needsUpdate=true; }); }
 /** A copy that keeps its pictures; three.js leaves them behind when it clones. */

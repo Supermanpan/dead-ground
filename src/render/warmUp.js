@@ -41,7 +41,7 @@ export async function warmUp(){
     await pause(0);
     /* the sky lights everything: shaders made before it arrives would all have to be made again */
     var sky=scene.background;
-    if (sky&&sky.isTexture) for (var t=performance.now()+8000;go()&&!sky.image&&performance.now()<t;) await pause(40);
+    if (sky&&sky.isTexture) for (var t=performance.now()+8000;go()&&!(sky.image&&scene.environment&&scene.environment.userData.ready)&&performance.now()<t;) await pause(40);
     var list=kinds();
     for (var i=0;i<list.length&&go();i+=FEW)
       await Promise.race([Promise.all(list.slice(i,i+FEW).map(function(o){ return renderer.compileAsync(o,camera,scene); })),pause(4000)]);
