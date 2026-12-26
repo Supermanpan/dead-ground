@@ -183,6 +183,11 @@ function sparesOf(gm,gun){
   if (!magazines.has(gun)) magazines.set(gun,[0,1].map(function(){ var m=gm.anim.mag.clone(true); m.visible=false; viewmodel.add(m); return m; }));
   return magazines.get(gun);
 }
+/* The gun has a new look, so its spare magazines are copied again. */
+export function forgetMagazine(gun){
+  (magazines.get(gun)||[]).forEach(function(m){ viewmodel.remove(m); });
+  magazines.delete(gun);
+}
 /* The parts and hands: call once the gun, and the second pistol if there is one, are where they belong.
    o: {id, gun, t, rp, cp, pump, two, second: {group, mag, action}, show, left} */
 export function poseParts(gm,move,o){

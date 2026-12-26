@@ -356,7 +356,7 @@ test('strafing reaches run speed, a jump keeps it, and a counter-strafe stops', 
 test('every zombie and prop model loads, and a shot to the head counts as one', async ({ page }) => {
   const errors = collectErrors(page);
   await deploy(page);
-  await expect.poll(() => page.evaluate(() => (window as any).__deadGround.test.models().length), { timeout: 45_000 }).toBe(24);
+  await expect.poll(() => page.evaluate(() => (window as any).__deadGround.test.models().length), { timeout: 45_000 }).toBe(56);
   const heads = await page.evaluate(() => {
     const t = (window as any).__deadGround.test;
     return ['walker', 'runner', 'screamer', 'spitter', 'exploder', 'leaper', 'bloater', 'armored', 'stalker', 'brute'].map((k) => {

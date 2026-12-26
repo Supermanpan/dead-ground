@@ -114,6 +114,8 @@ export function gunParts(i){
   var box=new THREE.Box3(); list.forEach(function(o){ box.expandByObject(o); });
   return guns[i]={meshes:weld(list,new THREE.Matrix4(),function(m){ return m; }),tip:box.max.z};
 }
+/* The gun has a new look: build it afresh for the next hand that takes it. */
+export function forgetGun(i){ delete guns[i]; }
 export function holdGun(av,i){
   if (!gunModels[i]) return;
   if (av.held) av.gunG.remove(av.held);

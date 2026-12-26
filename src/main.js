@@ -47,7 +47,8 @@ import { initGameLoop } from "./game/loop.js";
 import { useShotWorld } from "./world/shotWorld.js";
 import { initBulletHoles } from "./render/bulletHoles.js";
 import { standOnProps } from "./world/props.js";
-import { loadModels } from "./render/models.js";
+import { loadModels } from './render/models.js';
+import { dressGuns } from './render/gunDress.js';
 
 // Order matters: it is the order the original single script ran in.
 initAudioEngine();
@@ -113,4 +114,5 @@ initUiShop();
 initGameLoop();
 initOutlinePicker();
 initTabScreen();
+dressGuns();
 prewarmZombies();

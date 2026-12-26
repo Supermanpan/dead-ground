@@ -38,6 +38,12 @@ export function addModel(name,parent,scale,y){
   parent.add(c);
   return true;
 }
+/** The meshes of a gun by part: body, mag, action (or the kinds of grenade). */
+export function partsOf(name){
+  var out={};
+  models[name].traverse(function(o){ if (o.isMesh) out[o.name.split("_")[1]]=o; });
+  return out;
+}
 /** One body: its joints by name, sharing geometry and pictures with every other body of its kind. */
 export function cloneBody(type){
   var src=models[type]; if (!src) return null;

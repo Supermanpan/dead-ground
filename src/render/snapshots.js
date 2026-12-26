@@ -44,6 +44,7 @@ export function silhouette(key,object){
   cam.position.set(mid.x+3,mid.y,mid.z); cam.lookAt(mid);
   return silhouettes[key]=snap(s,cam,240,120,false).toDataURL();
 }
+export function forgetPictures(){ silhouettes={}; }
 export function gunSilhouette(i){ return silhouette("gun"+i,gunModels[i].group); }
 export function nadeSilhouette(kind){
   var o=gunModels[9].kinds[kind];

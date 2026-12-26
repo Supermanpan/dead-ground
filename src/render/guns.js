@@ -44,6 +44,8 @@ function studioEnvironment(){
   return tex;
 }
 
+/** What the metal reflects, and where the bought scope sits on each gun: [height, z]. */
+export var gunShine, opticAt={};
 export var viewmodel, gunMetal, gunMetal2, gloveMat, sleeveMat, gunModels, akimboModel, dualModel, knuckleMat, muzzleFlash, flashSprite, flashCore, flashLight;
 
 export function vmMesh(geo,mat,x,y,z,parent){
@@ -358,7 +360,7 @@ export function initRenderGuns() {
 viewmodel = new THREE.Group();
 camera.add(viewmodel);
 /* A small studio environment so the metal has something to reflect. */
-var env=studioEnvironment();
+var env=gunShine=studioEnvironment();
 var std=function(o){ var m=new THREE.MeshStandardMaterial(o); m.envMap=env; return m; };
 gunMetal = std({color:0x2b2e33,roughness:0.36,metalness:0.9});
 gunMetal2 = std({color:0x44484f,roughness:0.42,metalness:0.85});
@@ -393,6 +395,7 @@ gunModels = [buildRifle(),buildShotgun(),buildPistol(),buildSMG(),buildSniper(),
   tube(0.019,y,z-0.06,z-0.085,gunMetal,g,0,0.027); tube(0.027,y,z-0.085,z-0.11,gunMetal,g);
   tube(0.023,y,z-0.108,z-0.112,lensMat,g); tube(0.02,y,z+0.055,z+0.059,lensMat,g);
   vmMesh(new THREE.CylinderGeometry(0.009,0.009,0.018,12),gunMetal2,0,y+0.024,z,g);
+  opticAt[o[0]]=[o[1],z];
   var optic=part(g,from); optic.visible=false; gunModels[o[0]].optic=optic;
 });
 /* akimbo: second USP in the left hand */
