@@ -6,7 +6,8 @@ import { clamp, lerp, rand } from "../core/utils";
 import { sfx } from "../audio/gunSounds.js";
 import { scene } from "../render/renderer.js";
 import { barrels } from "../world/props.js";
-import { groundHeightAt, zoneOf } from "../world/zones.js";
+import { pathStep, pathTick } from "./paths.js";
+import { groundHeightAt } from "../world/zones.js";
 import { bloodPS, sparkPS, spawnParticles } from "../render/particles.js";
 import { removeZombie, animateZombie } from "./zombies.js";
 import { collideCircle } from "../game/collision.js";
@@ -90,6 +91,7 @@ export function updateZombies(dt){
     return true;
   });
 
+  pathTick(S.perfNow,netAllPlayerPositions().filter(function(p){ return !p.dead; }).concat([{id:"ramp",x:43.2,z:0}]));
   S.G.zombies.forEach(function(z){
     if (z.dead){
       animateZombie(z,dt);
@@ -141,7 +143,6 @@ export function updateZombies(dt){
     /* ---- movement + special behaviors ---- */
     z.buffT=Math.max(0,z.buffT-dt);
     z.screamAnim=Math.max(0,z.screamAnim-dt);
-    z.navPass=Math.max(0,z.navPass-dt);
     var tp=netZombieTarget(z);
     var pdx=tp.x-z.pos.x, pdz=tp.z-z.pos.z;
     var pDist=Math.hypot(pdx,pdz)||0.001;
@@ -158,33 +159,28 @@ export function updateZombies(dt){
     });
     var lure=targetDecoy?null:nadeLure(z.pos);
     if (lure){ tx=lure.x; tz=lure.z; targetDecoy=lure; }
-    if (!targetDecoy&&z.navPass<=0){
-      var zz=zoneOf(z.pos.x,z.pos.z,z.pos.y);
-      var pz=zoneOf(tp.x,tp.z,tp.y);
-      var portal=null;
-      var gates={Warehouse:[0,-43],"Parking Garage":[43,0],"Garage Rooftop":[43,0],
-        "Subway Concourse":[0,43],"Back Alley":[-43,0]};
-      if (zz!==pz){
-        if (zz==="Warehouse"&&z.pos.z<-52) portal=[z.pos.x<0?-14:14,-50];
-        else if (zz==="Subway Concourse"&&z.pos.z>52) portal=[z.pos.x<0?-12:12,50];
-        else if (gates[zz]) portal=gates[zz];
-        else if (zz==="Outer Streets"){
-          var allG=[[0,-43],[0,43],[-43,0],[43,0]];
-          portal=allG.sort(function(a,b){
-            return Math.hypot(a[0]-z.pos.x,a[1]-z.pos.z)-
-                   Math.hypot(b[0]-z.pos.x,b[1]-z.pos.z); })[0];
-        } else if (gates[pz]) portal=gates[pz];
-        else if (pz==="Outer Streets") portal=[tp.x,tp.z];
+    if (!targetDecoy){
+      /* the garage roof is a floor of its own, reached by the ramp in the middle of its west side */
+      var up=z.pos.y>3, high=tp.y>3&&tp.x>44, rampFoot=[43.2,0], rampTop=[55.5,0];
+      var climbing=z.pos.x>43.5&&z.pos.x<54.6&&Math.abs(z.pos.z)<5&&z.pos.y>0.2;
+      var way=null, caught=z.caughtT>0; z.caughtT=z.stuckT>0.25?0.8:Math.max(0,(z.caughtT||0)-dt);
+      if (high){
+        if (up||climbing) way=climbing?rampTop:null;
+        else {                                       /* round to the foot, then straight up */
+          way=Math.hypot(rampFoot[0]-z.pos.x,rampFoot[1]-z.pos.z)<2.5||(z.pos.x>43&&z.pos.x<46&&Math.abs(z.pos.z)<4.6)?rampTop:pathStep("ramp",z.pos.x,z.pos.z,rampFoot[0],rampFoot[1],caught);
+        }
+      } else if (climbing) way=rampFoot;
+      else if (up) way=z.pos.x<57&&Math.abs(z.pos.z)<4.4?rampFoot:rampTop;
+      else if (pDist>1.6) way=pathStep(tp.id,z.pos.x,z.pos.z,tp.x,tp.z,caught);
+      /* wedged into a corner for four seconds: put it on the next bit of open ground */
+      z.lastT=(z.lastT||0)+dt;
+      if (z.lastT>4){
+        var stood=z.lastX!==undefined&&Math.hypot(z.pos.x-z.lastX,z.pos.z-z.lastZ)<0.7&&pDist>4&&!up&&!climbing&&z.frozenT<=0&&z.stunT<=0;
+        var free=stood&&pathStep(high?"ramp":tp.id,z.pos.x,z.pos.z,high?rampFoot[0]:tp.x,high?rampFoot[1]:tp.z,true);
+        if (free&&!barricadeNear(z.pos.x,z.pos.z,z.pos.y,z.radius+0.6)){ z.pos.x=free[0]; z.pos.z=free[1]; }
+        z.lastT=0; z.lastX=z.pos.x; z.lastZ=z.pos.z;
       }
-      /* garage deck <-> ground routing via the ramp */
-      if (!portal&&zz.indexOf("Garage")>=0||!portal&&pz.indexOf("Garage")>=0){
-        if (z.pos.y<2&&tp.y>3) portal=z.pos.x<46?[45,0]:[56,0];
-        else if (z.pos.y>3&&tp.y<2) portal=z.pos.x>54?[56,0]:[45,0];
-      }
-      if (portal){
-        tx=portal[0]; tz=portal[1];
-        if (Math.hypot(tx-z.pos.x,tz-z.pos.z)<3) z.navPass=2.2;
-      }
+      if (way){ tx=way[0]; tz=way[1]; }
     }
     var dx=tx-z.pos.x, dz=tz-z.pos.z;
     var dist=Math.hypot(dx,dz)||0.001;
@@ -286,9 +282,10 @@ export function updateZombies(dt){
       }
     }
     var wobble=z.type==="runner"||z.type==="stalker"?0.05:0.16;
-    var ang=Math.atan2(dx,dz)+Math.sin(S.perfNow*0.9+z.seed*3)*wobble;
+    var around=!targetDecoy&&(tx!==tp.x||tz!==tp.z);      /* following a path: no swaying into the wall */
+    var ang=Math.atan2(dx,dz)+Math.sin(S.perfNow*0.9+z.seed*3)*(around?0.03:wobble);
     /* STALKER: flank wide until close */
-    if (z.type==="stalker"&&!targetDecoy&&pDist>6)
+    if (z.type==="stalker"&&!targetDecoy&&!around&&pDist>6)
       ang+=z.sideSign*clamp((pDist-6)/14,0,1)*0.85;
     var mx=Math.sin(ang), mz=Math.cos(ang);
     if (backAway){ mx=-Math.sin(Math.atan2(pdx,pdz)); mz=-Math.cos(Math.atan2(pdx,pdz)); }
@@ -310,7 +307,7 @@ export function updateZombies(dt){
         damageBarricade(wall,z.boss?z.dmg*4:z.dmg*(z.type==="brute"?2:1));
       }
     } else if (z.leapState!=="air"){
-      if ((dist>reach||backAway)&&speed>0&&!holdMove){
+      if ((dist>reach||backAway||(around&&!(targetDist<=reach+0.25&&sameLevel)))&&speed>0&&!holdMove){
         var ox=z.pos.x, oz=z.pos.z;
         z.pos.x+=mx*speed*dt;
         z.pos.z+=mz*speed*dt;

@@ -257,7 +257,7 @@ test('chat goes to everyone, or only to your team, and the dead watch a team-mat
   });
   await expect.poll(async () => (await hooks(page)).ffa.df.phase, slow).toBe('live');
   await expect.poll(async () => {
-    await page.evaluate(({ foe, me }) => (window as any).guests[foe].send({ t: 'ffaHit', target: me, weapon: 'pistol', heads: 1, bodies: 0 }), info);
+    await page.evaluate(({ foe, me }) => (window as any).guests[foe].send({ t: 'ffaHit', target: me, weapon: 'pistol', hit: { head: 1 } }), info);
     return page.evaluate(() => (window as any).__deadGround.net.state().dead);
   }, slow).toBe(true);
   const before = (await hooks(page)).player;
@@ -834,4 +834,121 @@ test('hitboxes follow the model: the head counts, the air beside it does not', a
   expect(r.above).toBeNull();
   expect(r.chest.head).toBe(false);
   expect(r.wide).toBeNull();
+});
+
+/* A co-op game hosted here with one pretend friend. */
+async function squad(page: import('@playwright/test').Page, mode: string) {
+  await open(page);
+  await page.locator(`.mode[data-mode="${mode}"]`).click();
+  await page.locator('#coopname').fill('Host');
+  await page.evaluate(() => {
+    const w = window as any, net = w.__deadGround.net;
+    net.blockTransports({ peerjs: true, mqtt: true });
+    net.host(); w.guest = net.mockGuest('Ann'); net.startCoop();
+    w.say = (more: object) => {
+      const me = w.__deadGround.state().player;
+      w.guest.send({ t: 'input', x: me.x + 2, y: me.y, z: me.z + 2, yaw: 0, pitch: 0, weapon: 2, hp: 100, maxhp: 100, grounded: true, ...more });
+    };
+    w.sent = (t: string) => w.guest.sent.filter((m: { t: string }) => m.t === t);
+  });
+  await expect.poll(async () => (await hooks(page)).wave > 0 || (await hooks(page)).ffa !== null, slow).toBe(true);
+}
+const net3 = (page: import('@playwright/test').Page) => page.evaluate(() => (window as any).__deadGround.test.net3());
+
+test('the squad levels together and the game waits until everyone has picked', async ({ page }) => {
+  await squad(page, 'zombies');
+  await page.evaluate(() => { (window as any).__deadGround.test.killAll(); (window as any).say({}); (window as any).__deadGround.test.gainXP(24); });
+  await expect.poll(async () => (await net3(page)).hold, slow).toEqual(['Host']);
+  await page.evaluate(() => (window as any).say({ leveling: true }));
+  await expect.poll(async () => (await net3(page)).hold, slow).toEqual(['Host', 'Ann']);
+  const still = (await hooks(page)).time;
+  await expect.poll(() => page.evaluate(() => (window as any).sent('snap').pop()?.lv?.[0]), slow).toBe(2); // the guest is told the level
+  await page.evaluate(() => (document.querySelector('#cards .card') as HTMLElement).click());
+  await page.evaluate(() => (document.querySelector('#confirmup') as HTMLElement).click());
+  await expect.poll(async () => (await net3(page)).hold, slow).toEqual(['Ann']);
+  await expect(page.locator('#holdnote')).toHaveText('Waiting for Ann to pick a skill');
+  expect((await hooks(page)).time).toBe(still);
+  await page.evaluate(() => { (window as any).say({}); });
+  await expect.poll(async () => (await net3(page)).hold, slow).toBeNull();
+});
+
+test('downed players crawl and shoot, and the dead watch a friend', async ({ page }) => {
+  await squad(page, 'zombies');
+  await page.evaluate(() => { const t = (window as any).__deadGround.test; t.killAll(); (window as any).say({}); t.teleport(0, 10, 0, 0); t.hurt(500); });
+  await expect.poll(async () => (await net3(page)).downed, slow).toBe(true);
+  const from = (await hooks(page)).player;
+  await page.evaluate(() => { const w = window as any; w.keep = setInterval(() => { w.say({}); w.__deadGround.test.killAll(); w.__deadGround.test.keys.w = true; }, 100); });
+  await expect.poll(async () => { const p = (await hooks(page)).player; return Math.hypot(p.x - from.x, p.z - from.z); }, slow).toBeGreaterThan(0.6);
+  const ammo = (await hooks(page)).shots;
+  await page.evaluate(() => (window as any).__deadGround.test.fire());
+  await expect.poll(async () => (await hooks(page)).shots, slow).toBeGreaterThan(ammo);
+  await page.evaluate(() => (window as any).__deadGround.test.bleedOut());
+  await expect.poll(async () => (await net3(page)).dead, slow).toBe(true);
+  await expect.poll(async () => (await net3(page)).spec !== null, slow).toBe(true);
+  await expect(page.locator('#downedsub')).toContainText('Watching Ann');
+});
+
+test('the game goes on for everyone while the host looks at another tab', async ({ page }) => {
+  await squad(page, 'zombies');
+  await page.evaluate(() => { window.requestAnimationFrame = () => 0; });
+  await page.waitForTimeout(3000); // the browser draws nothing any more
+  const time = async () => (await hooks(page)).time;
+  const before = await time();
+  await page.waitForTimeout(1500);
+  expect(await time()).toBe(before);
+  await page.evaluate(() => Object.defineProperty(document, 'hidden', { value: true, configurable: true }));
+  await expect.poll(time, slow).toBeGreaterThan(before + 2);
+});
+
+test('the menu button never breaks up the group, and a guest can leave a match and come back', async ({ page }) => {
+  await squad(page, 'ffa');
+  await page.evaluate(() => (window as any).guest.send({ t: 'away' }));
+  await expect.poll(() => page.evaluate(() => (window as any).sent('snap').pop()?.players.find((p: { name: string }) => p.name === 'Ann')?.away), slow).toBe(true);
+  const starts = await page.evaluate(() => (window as any).sent('start').length);
+  await page.evaluate(() => (window as any).guest.send({ t: 'rejoin' }));
+  await expect.poll(() => page.evaluate(() => (window as any).sent('start').length), slow).toBe(starts + 1);
+  await page.evaluate(() => (window as any).__deadGround.test.endMatch());
+  await expect(page.locator('#ffaover')).toBeVisible(slow);
+  await page.evaluate(() => (document.querySelector('#ffa-menu') as HTMLElement).click());
+  await expect(page.locator('#lobbyplayers')).toContainText('Ann', slow);
+  expect((await net3(page)).mode).toBe('host');
+  expect(await page.evaluate(() => (window as any).sent('toLobby').length)).toBe(1);
+  expect(await page.evaluate(() => (window as any).sent('hostleft').length)).toBe(0);
+});
+
+test('a knife hit shows a hit marker, and does knife damage', async ({ page }) => {
+  await squad(page, 'ffa');
+  await page.evaluate(() => {
+    const w = window as any, ann = w.__deadGround.net.state().players.find((p: { name: string }) => p.name === 'Ann');
+    w.__deadGround.test.teleport(ann.x, ann.z + 1.2, ann.y, 0);
+    w.stay = setInterval(() => w.guest.send({ t: 'input', x: ann.x, y: ann.y, z: ann.z, yaw: Math.PI, pitch: 0, weapon: 0, hp: 100, maxhp: 100, grounded: true }), 100);
+  });
+  await page.waitForTimeout(6000); // past the spawn shield
+  await page.keyboard.press('3');
+  await expect.poll(async () => { const s = await hooks(page); return s.weapon === 'knife' && s.switchT <= 0; }, slow).toBe(true);
+  await expect.poll(() => page.evaluate(() => {
+    const w = window as any;
+    w.__deadGround.test.fire();
+    return w.__deadGround.state().hits;
+  }), slow).toBeGreaterThan(0);
+  // the spawn shield runs on the game's slow clock, so keep at it
+  await expect.poll(() => page.evaluate(() => {
+    const w = window as any;
+    w.__deadGround.test.fire();
+    return w.sent('ffaState').some((m: { stats: Record<string, number[]> }) => Object.values(m.stats).some((s) => s[0]! < 100));
+  }), { timeout: 150_000 }).toBe(true);
+});
+
+test('grenades leave the hand like in Counter-Strike: far, short and in between', async ({ page }) => {
+  await deploy(page);
+  await page.evaluate(() => { const t = (window as any).__deadGround.test; t.killAll(); t.teleport(0, 10, 0, 0); });
+  await page.keyboard.press('4');
+  await expect.poll(async () => { const s = await hooks(page); return s.weapon === 'nade' && s.switchT <= 0; }, slow).toBe(true);
+  await page.mouse.down({ button: 'right' });
+  await page.waitForTimeout(3000);
+  expect(await page.evaluate(() => (window as any).__deadGround.test.nadesLive().length)).toBe(0); // still in the hand
+  await page.mouse.up({ button: 'right' });
+  await expect.poll(() => page.evaluate(() => (window as any).__deadGround.test.nadesLive().length), { ...slow, intervals: [50] }).toBe(1);
+  const v = await page.evaluate(() => (window as any).__deadGround.test.nadesLive()[0]);
+  expect(Math.hypot(v.vx, v.vz)).toBeLessThan(5.5); // underhand: 202.5 units a second
 });

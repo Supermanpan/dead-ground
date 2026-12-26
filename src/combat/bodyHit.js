@@ -2,6 +2,7 @@
    thigh, shin) is measured once and wrapped in a few stacked elliptical slices. They hang on the same
    joints that move the model, so a hit is where the body is drawn: crouched, reaching or mid-stride. */
 import * as THREE from "three";
+import { MeshBVH } from "three-mesh-bvh";
 import { S } from "../core/state.js";
 
 var BANDS={head:4,torso:5,arm:2,leg:3}, PAD=0.012;
@@ -74,7 +75,23 @@ function raySlice(o,d,s,pad){
   }
   return t0>t1||t1<=0?-1:Math.max(t0,1e-4);
 }
-/* Where a shot meets a body: {t, head} or null.
+/* The drawn surface itself. The slices only say which joints are worth testing: a bullet that passes
+   between an arm and the ribs, or over a shoulder, misses, and one that touches the skin hits. */
+var trees=new WeakMap(), ray=new THREE.Ray();
+function skin(joint,k){
+  var best=-1;
+  joint.children.forEach(function(m){
+    if (!m.isMesh||!m.visible||!m.material.depthWrite||m.userData.noHit) return;
+    var tree=trees.get(m.geometry);
+    if (!tree) trees.set(m.geometry,tree=new MeshBVH(m.geometry.clone()));
+    m.updateMatrix(); toJoint.copy(m.matrix).invert();
+    ray.origin.copy(o).applyMatrix4(toJoint); ray.direction.copy(d).transformDirection(toJoint);
+    var hit=tree.raycastFirst(ray,THREE.DoubleSide);
+    if (hit&&(best<0||hit.distance*k<best)) best=hit.distance*k;
+  });
+  return best;
+}
+/* Where a shot meets a body: {t, head, part} or null. exact: test the drawn skin, not only the slices.
    key: bodies with the same key share one set of slices. tall: rough height, to skip far ones quickly.
    pad widens everything, for blades. skip: parts that are not flesh, such as a riot shield. */
 export function hitBody(key,rig,origin,dir,opts){
@@ -87,26 +104,28 @@ export function hitBody(key,rig,origin,dir,opts){
   if (ex*ex+ey*ey+ez*ez>reach*reach) return null;
   var shape=shapes[key]||(shapes[key]=measure(rig,opts.skip||[]));
   if (rig.posedAt!==S.perfNow||!rig.posedAt){ g.updateWorldMatrix(true,true); rig.posedAt=S.perfNow; }
-  var head=-1, body=-1, arm=-1;
+  var head=-1, body=-1, arm=-1, part="body", exact=opts.exact&&!pad, seen=exact?0.03:pad;
   jointsOf(rig).forEach(function(j,i){
     if (!shape[i].length) return;
     inv.copy(j[1].matrixWorld).invert();
     o.copy(origin).applyMatrix4(inv);
     d.copy(dir).transformDirection(inv);                    /* unit length, so distances need the scale back */
     var k=j[1].matrixWorld.getMaxScaleOnAxis();
-    shape[i].forEach(function(s){
-      var t=raySlice(o,d,s,pad/k);
-      if (t<0) return;
-      t*=k;
-      if (j[0]==="head"){ if (head<0||t<head) head=t; }
-      else if (j[0]==="arm"){ if (arm<0||t<arm) arm=t; }
-      else if (body<0||t<body) body=t;
+    var near=-1, low=false;
+    shape[i].forEach(function(s,n){
+      var t=raySlice(o,d,s,seen/k);
+      if (t>=0&&(near<0||t*k<near)){ near=t*k; low=n<2; }
     });
+    if (near<0) return;
+    if (exact&&(near=skin(j[1],k))<0) return;
+    if (j[0]==="head"){ if (head<0||near<head) head=near; }
+    else if (j[0]==="arm"){ if (arm<0||near<arm) arm=near; }
+    else if (body<0||near<body){ body=near; part=j[0]==="leg"?"leg":low?"stomach":"body"; }
   });
   /* raised arms do not protect the head; a chest in front of it does */
-  if (head>0&&(body<0||head<body+0.08)) return {t:head,head:true};
-  if (body<0||(arm>0&&arm<body)) body=arm;
-  return body>0?{t:body,head:false}:null;
+  if (head>0&&(body<0||head<body+0.08)) return {t:head,head:true,part:"head"};
+  if (body<0||(arm>0&&arm<body)){ body=arm; part="body"; }
+  return body>0?{t:body,head:false,part:part}:null;
 }
 /* Measures a body ahead of time, so the first shot does not have to wait for it. */
 /* A new body for this kind has arrived: measure it afresh. */

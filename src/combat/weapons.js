@@ -38,6 +38,7 @@ import { gainXP } from "../game/leveling.js";
 import { feedItem, launchGrenade, meleeSwing, onBossKilled, onNestZombieKilled } from "../game/meta.js";
 import { NET, netBroadcastShotFx, netCreditKill, netFx, netHurtAllInRadius, netPlayerName, netRewardGuests, netSend, netSendTo } from "../net/common.js";
 
+var _right=new THREE.Vector3(), _upward=new THREE.Vector3();
 export var _origin, _shootDir, _hitPoint, _muzzleWorld;
 
 
@@ -70,7 +71,7 @@ export function currentSpread(){
   var w=WEAPONS[S.G.weapon], st=S.G.stats;
   if (w.melee) return 0;
   var spread=aimSpread(w.id,{ads:S.G.ads,speed:Math.hypot(S.player.vel.x,S.player.vel.z)/runSpeed(w.id),
-    air:!S.player.grounded,crouch:!!(keys["control"]||keys["c"]),bloom:S.G.spreadBloom,settled:w.pellets>1?0:settled(S.G.sinceShot)});
+    air:!S.player.grounded,crouch:!!keys["c"],bloom:S.G.spreadBloom,settled:w.pellets>1?0:settled(S.G.sinceShot)});
   if (st.laser) spread*=0.55;
   spread*=1-(1-gunMods(w).hipSpread)*(1-S.G.ads);   /* the laser helps the hip, not the sights */
   return spread;
@@ -103,7 +104,7 @@ export function tryFire(dt){
   /* coming out of a sprint or slide takes a beat; the click is kept */
   if (S.G.sprintOut>0) return;
   if (S.G.reloadT>0||S.G.switchT>0||S.paused||S.leveling||S.G.over||
-      (NET.mode!=="solo"&&(NET.downed||NET.dead))||S.holdStill){ S.mouseClicked=false; return; }
+      (NET.mode!=="solo"&&NET.dead)||S.holdStill){ S.mouseClicked=false; return; }
   /* A click that starts and ends between frames still fires once:
      mouseClicked alone is enough, holding only repeats auto weapons. */
   if (((want&&w.auto)||S.mouseClicked)&&S.G.fireT<=0){
@@ -147,7 +148,11 @@ export function fireWeapon(w){
   S.G.leftShot=!!w.dual&&!S.G.leftShot;          /* a pair fires in turn */
   var from=S.G.leftShot?dualModel.group:gm.group;
   _muzzleWorld.copy(gm.muzzle);
+  from.updateWorldMatrix(true,false);            /* where the barrel is now, not where it was drawn last */
   from.localToWorld(_muzzleWorld);
+  if (S.G.ads>0.8&&w.scope){                     /* scoped: the gun is hidden, so it comes from just under the lens */
+    _muzzleWorld.set(0,-0.05,-0.5).applyMatrix4(camera.matrixWorld);
+  }
   muzzleFlash.position.copy(from.position).add(gm.muzzle);
   muzzleFlash.position.z-=0.04;
   flashSprite.material.opacity=w.melee?0:0.95;
@@ -180,10 +185,10 @@ export function fireWeapon(w){
   var yaw=S.player.yaw+off.yaw, pitch=S.player.pitch+off.pitch;
   for (var p=0;p<pellets;p++){
     _shootDir.set(-Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),-Math.cos(yaw)*Math.cos(pitch));
-    _shootDir.x+=rand(-spread,spread);
-    _shootDir.y+=rand(-spread,spread);
-    _shootDir.z+=rand(-spread,spread);
-    _shootDir.normalize();
+    /* scatter in a round cone about the aim, thicker towards the middle, as Counter-Strike does */
+    var turnBy=rand(0,6.2832), off2=Math.random()*spread;
+    _right.set(Math.cos(yaw),0,-Math.sin(yaw)); _upward.crossVectors(_right,_shootDir);
+    _shootDir.addScaledVector(_right,Math.cos(turnBy)*off2).addScaledVector(_upward,Math.sin(turnBy)*off2).normalize();
     dirs.push([_shootDir.x,_shootDir.y,_shootDir.z]);
     var shot=shootRay(_origin,_shootDir,w);
     if (shot.hits){ landed=true; if (shot.head) S.G.headHits++; }
@@ -197,13 +202,18 @@ export function fireWeapon(w){
 }
 /* A knife reaches a little to each side, but not through walls. */
 function knifeStab(w){
-  for (var i=0;i<3;i++){
-    var yaw=S.player.yaw+[0,-0.16,0.16][i];
+  for (var i=0;i<5;i++){
+    var yaw=S.player.yaw+[0,-0.16,0.16,-0.32,0.32][i];
     _shootDir.set(-Math.sin(yaw)*Math.cos(S.player.pitch),Math.sin(S.player.pitch),-Math.cos(yaw)*Math.cos(S.player.pitch));
     var reach=KNIFE_REACH;
     var wall=solidRay(_origin,_shootDir,reach);
     if (wall) reach=wall.t;
-    if (ffaTrace(_origin,_shootDir,reach,0.14)) break;
+    var on=ffaTrace(_origin,_shootDir,reach,0.14);
+    if (!on) continue;
+    _hitPoint.copy(_origin).addScaledVector(_shootDir,on.t);
+    spawnParticles(bloodPS,_hitPoint.x,_hitPoint.y,_hitPoint.z,10,0x8a0f0a,2.6,0.45,7);
+    showHitmarker(on.head?"head":""); sfx.hit(); S.G.shotsHit++; S.G.hits++;
+    break;
   }
   ffaFlush(w);
 }

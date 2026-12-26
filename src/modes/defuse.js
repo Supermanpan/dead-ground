@@ -118,6 +118,12 @@ export function dfLateJoin(id){
   netSendTo(id,{t:"ffaKill",killer:id,victim:id,late:true});
   netBroadcastRoster();
 }
+/* Somebody went back to the lobby: they drop what they carry, and the round goes on without them. */
+export function dfOnAway(id){
+  if (!df()||!S.ffa.stats[id]) return;
+  var s=stat(id), was=s.dead; s.dead=true; s.hp=0;
+  if (!was) dfOnKill(id,id);
+}
 export function dfOnKill(killer,victim){
   var d=df();
   if (killer!==victim&&!sameTeam(killer,victim)) d.money[killer]=pay(d.money[killer]||0,KILL_MONEY);

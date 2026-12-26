@@ -7,7 +7,7 @@ import { ffaBlast } from "../modes/ffa.js";
 import * as THREE from "three";
 import { S } from "../core/state.js";
 import { $, REDUCED, clamp, rand } from "../core/utils";
-import { camera, obstacles, scene } from "../render/renderer.js";
+import { camera, scene } from "../render/renderer.js";
 import { groundHeightAt } from "../world/zones.js";
 import { addDecal, sparkPS, spawnParticles } from "../render/particles.js";
 import { flashLight } from "../render/guns.js";
@@ -15,21 +15,26 @@ import { canvasTex, glowSprite } from "../render/textures.js";
 import { sfx } from "../audio/gunSounds.js";
 import { nadeSfx } from "../audio/cs2Sounds.js";
 import { damageZombie } from "./weapons.js";
-import { NADE_KINDS, NADE_NAMES, nextNade } from "./nades";
-import { overBox, rayBox } from "../game/collision.js";
+import { FLASH_REACH, NADE_KINDS, NADE_NAMES, flashBlind, nextNade } from "./nades";
+import { solidRay } from "../world/shotWorld.js";
+import { ARENA } from "../world/environment.js";
+import { NADE } from "../modes/loadout";
+import { BLAST_KILLS, BLAST_RADIUS, blastDamage } from "../modes/ffaRules";
 import { hurtPlayer } from "../entities/player.js";
 import { playActive } from "../input/input.js";
 import { updateHUD, showKillPop } from "../ui/hud.js";
 import { NET, netBroadcast, netSend } from "../net/common.js";
 
 var live=[], areas=[], smokeTex=null;
-var GRAVITY=8.1;                 /* CS2 grenades fall at 40% of player gravity */
+/* Counter-Strike 2's own numbers (measured by memorin.app from recordings and the server code), in metres. */
+var UNIT=0.0254, TICK=1/128, GRAVITY=320*UNIT;   /* 40% of what players feel, and no air drag */
+var THROW=675*UNIT, BOUNCE=0.45, REST=20*UNIT, SIZE=2*UNIT;
 var COLORS={he:0x3f4a2c,flash:0x8d949c,smoke:0x57606a,molotov:0x7a3b16,decoy:0x6b6f3a};
 
 export function clearNades(){
   live.forEach(function(n){ scene.remove(n.mesh); });
   areas.forEach(function(a){ a.sprites.forEach(function(s){ scene.remove(s); }); });
-  live=[]; areas=[];
+  live=[]; areas=[]; flashEnd=0;
   var f=$("flashfx"); if (f){ f.style.transition="none"; f.style.opacity=0; }
 }
 export function cycleNade(){
@@ -37,8 +42,20 @@ export function cycleNade(){
   S.G.nadeSel=nextNade(S.G.nades,S.G.nadeSel);
   sfx.swap(); updateHUD();
 }
-export function throwNade(){
+/* Left button throws far, right tosses underhand, both together something between. The pin comes out
+   when you press and the grenade leaves your hand when you let go. */
+export function nadeHold(){
+  var nade=S.G.weapon===NADE;
+  if (!nade||!S.nadePull||!playActive()||S.G.switchT>0){ if (!nade||!S.nadePull) S.nadePull=0; S.nadeCocked=0; return; }
+  S.nadeCocked=1;
+  if (S.mouseDown||S.rmbHeld) return;
+  var strength=S.nadePull===3?0.5:S.nadePull===2?0:1;
+  S.nadePull=0; S.nadeCocked=0;
+  throwNade(strength);
+}
+export function throwNade(strength){
   if (!playActive()||S.G.switchT>0||S.holdStill||NET.downed||NET.dead) return false;
+  if (typeof strength!=="number") strength=1;
   var G=S.G;
   if (!G.nades[G.nadeSel]) G.nadeSel=nextNade(G.nades,G.nadeSel);
   var kind=G.nadeSel;
@@ -48,10 +65,15 @@ export function throwNade(){
   G.reloadT=0; G.zoom=0; G.switchT=0.55;      /* the gun is away while you throw */
   S.mouseDown=false; S.rmbHeld=false;          /* the same press must not fire the gun that comes back */
   afterThrow();
-  var dir=camera.getWorldDirection(new THREE.Vector3());
-  var lob=S.G.crouching?0.5:1;                 /* crouch for a short underhand toss */
-  var pos=[S.player.pos.x+dir.x*0.5,S.player.pos.y+S.player.eyeH-0.1+dir.y*0.5,S.player.pos.z+dir.z*0.5];
-  var vel=[dir.x*17*lob+S.player.vel.x*0.8,(dir.y*17+2.6)*lob,dir.z*17*lob+S.player.vel.z*0.8];
+  /* it leaves a little above where you look: 10 degrees at eye level, less and less towards straight up or down */
+  var look=S.player.pitch, pitch=look+(Math.PI/2-Math.abs(look))/9, yaw=S.player.yaw;
+  var dir=new THREE.Vector3(-Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),-Math.cos(yaw)*Math.cos(pitch));
+  var from=new THREE.Vector3(S.player.pos.x,S.player.pos.y+S.player.eyeH-12*UNIT*(1-strength),S.player.pos.z);
+  var wall=solidRay(from,dir,22*UNIT), reach=Math.max(0,(wall?wall.t-SIZE:22*UNIT)-6*UNIT);
+  from.addScaledVector(dir,reach);
+  var speed=THROW*(0.3+0.7*strength), v=S.player.vel, up=S.player.grounded?0:S.player.vy;
+  var pos=[from.x,from.y,from.z];
+  var vel=[dir.x*speed+v.x*1.25,dir.y*speed+up*1.25,dir.z*speed+v.z*1.25];   /* running and jumping carry into it */
   nadeSfx.pin();
   addNade(kind,pos,vel,NET.myId||null);
   if (NET.mode==="guest") netSend({t:"nade",kind:kind,pos:pos,vel:vel});
@@ -72,36 +94,35 @@ export function addNade(kind,pos,vel,owner){
   if (kind==="molotov"){ var flame=glowSprite("rgba(255,160,60,.95)",0.5,0.9); flame.position.y=0.16; mesh.add(flame); }
   mesh.position.set(pos[0],pos[1],pos[2]); scene.add(mesh);
   live.push({kind:kind,mesh:mesh,p:new THREE.Vector3(pos[0],pos[1],pos[2]),
-    v:new THREE.Vector3(vel[0],vel[1],vel[2]),t:0,owner:owner,bounces:0});
+    v:new THREE.Vector3(vel[0],vel[1],vel[2]),t:0,owner:owner,bounces:0,ticks:0,still:false});
 }
-function inBox(p,b){
-  return p.y>(b.y0||0)&&p.y<b.h&&overBox(b,p.x,p.z);
-}
-function blockedAt(p){
-  for (var i=0;i<obstacles.length;i++) if (!obstacles[i].barrel&&inBox(p,obstacles[i])) return true;
-  return false;
-}
-/* One physics step. Returns true when it struck something. */
-function step(n,dt){
-  var hit=false, probe=new THREE.Vector3();
-  n.v.y-=GRAVITY*dt;
-  ["x","z","y"].forEach(function(ax){
-    probe.copy(n.p); probe[ax]+=n.v[ax]*dt;
-    if (ax!=="y"&&blockedAt(probe)){ n.v[ax]*=-0.45; hit=true; return; }
-    if (ax==="y"){
-      var floor=groundHeightAt(probe.x,probe.z,n.p.y)+0.07;
-      if (probe.y<floor||blockedAt(probe)){
-        var fell=n.v.y<0;
-        if (probe.y<floor) n.p.y=floor;
-        n.v.y=Math.abs(n.v.y)>1.2?-n.v.y*0.42:0;
-        n.v.x*=0.72; n.v.z*=0.72;
-        if (fell) hit=true;
-        return;
-      }
-    }
-    n.p[ax]=probe[ax];
-  });
-  return hit;
+/* One 1/128 s step: fall, sweep to the first surface, and leave it at 0.45 of the speed, mirrored.
+   Slow on anything that is not a wall, it lies still. Returns what it struck. */
+var way=new THREE.Vector3(), norm=new THREE.Vector3();
+function step(n){
+  if (n.still) return null;
+  var before=n.v.y; n.v.y-=GRAVITY*TICK;
+  way.set(n.v.x*TICK,(before+n.v.y)/2*TICK,n.v.z*TICK);
+  var far=way.length(), hit=null;
+  if (far>1e-6){
+    way.multiplyScalar(1/far);
+    hit=solidRay(n.p,way,far+SIZE);
+  }
+  if (!hit){
+    n.p.addScaledVector(way,far);
+    /* ground that is only known to the walking code, and the edge of the world */
+    var floor=groundHeightAt(n.p.x,n.p.z,n.p.y+0.05);
+    if (n.p.y>=floor+SIZE*0.5&&Math.abs(n.p.x)<ARENA&&Math.abs(n.p.z)<ARENA) return null;
+    if (n.p.y<floor+SIZE*0.5){ n.p.y=floor+SIZE; hit={nx:0,ny:1,nz:0}; }
+    else { hit={nx:Math.abs(n.p.x)>=ARENA?-Math.sign(n.p.x):0,ny:0,nz:Math.abs(n.p.z)>=ARENA?-Math.sign(n.p.z):0};
+      n.p.x=clamp(n.p.x,-ARENA+0.05,ARENA-0.05); n.p.z=clamp(n.p.z,-ARENA+0.05,ARENA-0.05); }
+  } else n.p.addScaledVector(way,Math.max(0,hit.t-SIZE));
+  norm.set(hit.nx,hit.ny,hit.nz).normalize();
+  var into=n.v.dot(norm);
+  if (into<0) n.v.addScaledVector(norm,-2*into);
+  n.v.multiplyScalar(BOUNCE);
+  if (norm.y>0.1&&n.v.length()<REST){ n.v.set(0,0,0); n.still=true; }
+  return {up:norm.y,speed:Math.abs(into)};
 }
 var authority=function(){ return NET.mode!=="guest"; };
 function eachZombie(at,radius,fn){
@@ -120,16 +141,17 @@ function burst(at,color,count,size,life){
   S.tempGlows.push({sprite:glow,t:0,life:life});
   flashLight.position.set(at.x,at.y+1,at.z); flashLight.intensity=110;
 }
+var SMOKE_RADIUS=5.4;             /* half as big again as before */
 function makeSmoke(at){
   if (!smokeTex) smokeTex=canvasTex(128,128,function(g){
     var gr=g.createRadialGradient(64,64,6,64,64,63);
     gr.addColorStop(0,"rgba(132,134,136,1)"); gr.addColorStop(0.6,"rgba(112,114,118,.85)"); gr.addColorStop(1,"rgba(100,104,108,0)");
     g.fillStyle=gr; g.fillRect(0,0,128,128); });
   var sprites=[];
-  for (var i=0;i<34;i++){
+  for (var i=0;i<64;i++){
     var s=new THREE.Sprite(new THREE.SpriteMaterial({map:smokeTex,transparent:true,opacity:0,depthWrite:false}));
-    var a=rand(0,6.283), r=Math.sqrt(Math.random())*3.6;
-    s.userData={x:Math.cos(a)*r,y:rand(0.2,2.7),z:Math.sin(a)*r,size:rand(2.4,3.8),spin:rand(-0.2,0.2)};
+    var a=rand(0,6.283), r=Math.sqrt(Math.random())*SMOKE_RADIUS;
+    s.userData={x:Math.cos(a)*r,y:rand(0.2,4),z:Math.sin(a)*r,size:rand(3.2,5),spin:rand(-0.2,0.2)};
     scene.add(s); sprites.push(s);
   }
   return sprites;
@@ -145,27 +167,30 @@ function makeFire(at){
   return sprites;
 }
 function smokeAt(x,z){
-  return areas.some(function(a){ return a.kind==="smoke"&&Math.hypot(a.at.x-x,a.at.z-z)<4.4; });
+  return areas.some(function(a){ return a.kind==="smoke"&&Math.hypot(a.at.x-x,a.at.z-z)<SMOKE_RADIUS*1.2; });
 }
 function detonate(n){
   var at=n.p.clone(), owner=n.owner;
   scene.remove(n.mesh);
   if (n.kind==="he"){
-    nadeSfx.he(); burst(at,0xff9a3d,60,6.5,0.3); addDecal(at.x,at.z,2.2,groundHeightAt(at.x,at.z,at.y));
-    if (authority()) eachZombie(at,9,function(z,d){
-      damageZombie(z,98*(1-d/9*0.7),{point:at.clone(),knock:7*(1-d/9),ownerId:owner}); });
+    nadeSfx.he(); burst(at,0xff9a3d,90,9,0.34); addDecal(at.x,at.z,2.2,groundHeightAt(at.x,at.z,at.y));
+    /* close by it kills whatever is not a boss; further out it hurts less and less */
+    if (authority()) eachZombie(at,BLAST_RADIUS,function(z,d){
+      var dmg=blastDamage(d);
+      if (d<=BLAST_KILLS) dmg=z.boss?400:Math.max(dmg,z.maxhp*3);
+      damageZombie(z,dmg,{point:at.clone(),knock:7*(1-d/BLAST_RADIUS),ownerId:owner}); });
     var pd=selfDistance(at);
     if (isPvp()&&(!owner||owner===NET.myId)) ffaBlast(at);
     if (pd<9) hurtSelf(57*(1-pd/9),at);   /* CS2: your own HE hurts you */
     if (!REDUCED) S.G.shake=Math.min(1,S.G.shake+clamp(1-pd/22,0,0.7));
   } else if (n.kind==="flash"){
     nadeSfx.flash(); burst(at,0xffffff,24,9,0.14);
-    if (authority()) eachZombie(at,15,function(z,d){ z.stunT=Math.max(z.stunT,z.boss?1:3.8-d*0.12); });
+    if (authority()) eachZombie(at,26,function(z,d){ z.stunT=Math.max(z.stunT,z.boss?1:4.4-d*0.1); });
     flashPlayer(at);
   } else if (n.kind==="smoke"){
     nadeSfx.smoke();
     areas=areas.filter(function(a){                  /* smoke puts out fire */
-      if (a.kind!=="fire"||Math.hypot(a.at.x-at.x,a.at.z-at.z)>5) return true;
+      if (a.kind!=="fire"||Math.hypot(a.at.x-at.x,a.at.z-at.z)>SMOKE_RADIUS*1.4) return true;
       a.sprites.forEach(function(s){ scene.remove(s); }); return false;
     });
     areas.push({kind:"smoke",at:at,t:0,life:18,sprites:makeSmoke(at),owner:owner});
@@ -183,31 +208,36 @@ function detonate(n){
 function flashPlayer(at){
   var eye=new THREE.Vector3(S.player.pos.x,S.player.pos.y+S.player.eyeH,S.player.pos.z);
   var to=at.clone().sub(eye), d=to.length();
-  if (d>26||NET.dead) return;
+  if (d>FLASH_REACH||NET.dead) return;
   to.normalize();
-  for (var i=0;i<obstacles.length;i++){
-    var t=rayBox(eye,to,obstacles[i]);
-    if (t>0.3&&t<d-0.4) return;              /* something is in the way */
-  }
+  if (d>0.5&&solidRay(eye,to,d-0.25)) return;              /* something is in the way */
   var facing=camera.getWorldDirection(new THREE.Vector3()).dot(to);
-  var power=clamp(1-d/30,0.25,1)*(facing>0.35?1:(facing>-0.3?0.55:0.2));
-  var f=$("flashfx");
-  f.style.transition="none"; f.style.opacity=(REDUCED?0.6:1)*Math.min(1,power*1.2);
+  var b=flashBlind(d,facing), f=$("flashfx");
+  if (b.fade<=0||b.hold+b.fade<flashLeft()) return;          /* a weak flash does not cut a strong one short */
+  flashEnd=S.perfNow+b.hold+b.fade;
+  f.style.transition="none"; f.style.opacity=(REDUCED?0.6:1)*b.white;
   void f.offsetWidth;
-  f.style.transition="opacity "+(1+power).toFixed(2)+"s ease-in "+(power*1.4).toFixed(2)+"s";
+  f.style.transition="opacity "+b.fade.toFixed(2)+"s cubic-bezier(.45,0,.7,.6) "+b.hold.toFixed(2)+"s";
   f.style.opacity=0;
 }
+var flashEnd=0;
+export function flashLeft(){ return Math.max(0,flashEnd-S.perfNow); }
 export function updateNades(dt){
   live=live.filter(function(n){
     n.t+=dt;
-    var struck=step(n,dt);
+    /* the same steps on every computer, whatever its frame rate, so everybody sees it land in the same spot */
+    var done=false;
+    while (!done&&(n.ticks+1)*TICK<=n.t){
+      n.ticks++;
+      var struck=step(n), age=n.ticks*TICK;
+      if (struck&&n.bounces<9&&struck.speed>0.6&&n.kind!=="molotov"){ n.bounces++; nadeSfx.bounce(selfDistance(n.p)); }
+      if (n.kind==="he"||n.kind==="flash") done=age>=1.625;
+      else if (n.kind==="molotov") done=age>=2||(struck&&struck.up>0.866);   /* breaks on ground, bounces off walls */
+      else done=(age>=1.5&&n.still)||age>=6;
+    }
     n.mesh.position.copy(n.p);
-    if (n.v.lengthSq()>0.5){ n.mesh.rotation.x+=dt*11; n.mesh.rotation.z+=dt*5; }
-    if (struck&&n.bounces++<6&&n.kind!=="molotov") nadeSfx.bounce(selfDistance(n.p));
-    var done;
-    if (n.kind==="he"||n.kind==="flash") done=n.t>1.6;
-    else if (n.kind==="molotov") done=struck||n.t>3;
-    else done=(n.t>1.5&&n.v.lengthSq()<1)||n.t>5;
+    var spin=Math.min(1,n.v.length()/8);
+    n.mesh.rotation.x+=dt*11*spin; n.mesh.rotation.z+=dt*5*spin;
     if (!done) return true;
     detonate(n);
     return false;
@@ -265,3 +295,6 @@ export function nadeLabel(){
     return k===S.G.nadeSel?"<b>"+txt+"</b>":txt;
   }).join(" \u00b7 ");
 }
+/* For checks: every grenade in the air or lying about. */
+export function liveNades(){ return live.map(function(n){ return {kind:n.kind,x:n.p.x,y:n.p.y,z:n.p.z,vx:n.v.x,vy:n.v.y,vz:n.v.z,t:n.ticks/128,bounces:n.bounces,still:n.still}; }); }
+export function nadeAreas(){ return areas.map(function(a){ return {kind:a.kind,x:a.at.x,y:a.at.y,z:a.at.z}; }); }

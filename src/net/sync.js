@@ -1,3 +1,5 @@
+import { squadLevel } from "../game/leveling.js";
+import { setHold } from "./hold.js";
 import { clearNades } from "../combat/grenades.js";
 import { barricades, clearBarricades, syncBarricades } from "../world/barricades.js";
 import { addCoins, bankCoins, dropCoins } from "../game/coins.js";
@@ -41,7 +43,7 @@ export function netBuildSnapshot(){
       vx:r2(pl.vx||0),vz:r2(pl.vz||0),weapon:pl.weapon||0,
       hp:Math.round(pl.hp||0),maxhp:Math.round(pl.maxhp||100),
       armor:Math.round(pl.armor||0),downed:!!pl.downed,dead:!!pl.dead,
-      level:pl.level||1,kills:pl.kills||0,
+      level:pl.level||1,kills:pl.kills||0,away:!!pl.away,
       crouch:!!pl.crouch,grounded:pl.grounded!==false,
       reviveFrac:r2(NET.reviveProgress[id]||0),
       bleedFrac:r2(pl.bleedFrac||0)};
@@ -103,7 +105,8 @@ export function netBuildSnapshot(){
       left:Math.max(0,Math.ceil(o.dur-o.t)),extra:extra,
       x:r2(o.x),y:r2(o.y||0),z:r2(o.z),r:o.r||0};
   }
-  return {t:"snap",seq:++NET.seq,wave:S.G.wave,kills:S.G.kills,
+  return {t:"snap",seq:++NET.seq,lv:[S.G.level,r2(S.G.xp),S.G.xpNext],hold:NET.hold,
+    wave:S.G.wave,kills:S.G.kills,
     weather:S.G.weather,blackout:!!S.G.blackout,gen:!!S.G.generatorOn,
     players:players,zombies:zombies,comps:comps,
     boss:S.G.boss&&!S.G.boss.dead?{name:S.G.boss.bossName,
@@ -182,6 +185,7 @@ export function netApplySnapshot(msg){
     setTimeout(function(){ b.style.opacity=0; },2300);
   }
   S.G.kills=msg.kills||0;
+  if (!isPvp()){ setHold(msg.hold||null); if (msg.lv) squadLevel(msg.lv[0],msg.lv[1],msg.lv[2]); }
   if (msg.weather&&msg.weather!==S.G.weather){
     S.G.weather=msg.weather;
     if (!S.G.blackout) scene.fog.density=S.G.weather==="fog"?0.0135:baseFog;
@@ -691,7 +695,7 @@ export function netApplyReward(msg){
 }
 /* ---- host: guest action handlers ---- */
 export function netHostHandleShot(pl,msg){
-  if (!S.G||S.G.over||pl.downed||pl.dead) return;
+  if (!S.G||S.G.over||pl.dead) return;          /* downed players may still shoot */
   var wi=msg.weapon|0;
   if (wi<0||wi>=WEAPONS.length) return;
   var w=WEAPONS[wi];
@@ -711,6 +715,8 @@ export function netHostHandleShot(pl,msg){
   if (!dirs.length) return;
   var fx=-Math.sin(pl.yaw||0), fz=-Math.cos(pl.yaw||0);
   _muzzleWorld.set(pl.x+fx*0.7,pl.y+1.45,pl.z+fz*0.7);
+  var arm=NET.avatars[pl.id];                  /* from the barrel you see in their hands */
+  if (arm&&!pl.downed) arm.flash.getWorldPosition(_muzzleWorld);
   var total={hits:0,head:false,kill:false,dmg:0,point:null};
   netWithGuestCtx(pl,function(){
     dirs.forEach(function(da){

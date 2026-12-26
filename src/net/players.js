@@ -141,6 +141,8 @@ export function netUpdateAvatars(dt){
     av.hips.rotation.x=lerp(av.hips.rotation.x,down?-1.45:0.05,Math.min(1,dt*8));
     av.hips.position.y=lerp(av.hips.position.y,
       down?0.24:(pl.crouch?0.62:0.98+Math.abs(Math.sin(t))*0.04*gait),Math.min(1,dt*10));
+    if (pl.away){ av.group.visible=false; av.gone=true; return; }
+    if (av.gone){ av.group.visible=true; } av.gone=false;
     av.gunG.visible=!down;
     if (down){
       bend(av.armL.sh,-0.5,-0.9,dt); bend(av.armL.el,-0.4,0,dt);
@@ -182,9 +184,9 @@ export function netGoDown(){
   closeShop(false);
   if (NET.downed||NET.dead) return;
   NET.downed=true; NET.bleedT=45;
-  S.player.hp=0; S.mouseDown=false; S.rmbHeld=false;
+  S.player.hp=0; S.mouseDown=false; S.rmbHeld=false; S.G.slideT=0;
   $("downedtitle").textContent="You are down";
-  $("downedsub").textContent="Crawl with WASD — a teammate holding E next to you revives you";
+  $("downedsub").textContent="Crawl with WASD, keep shooting — a teammate holding E next to you revives you";
   $("downedbanner").style.display="block";
   sfx.hurt(); feedItem(NET.myName+" is DOWN","boss");
   if (NET.mode==="guest") netSend({t:"downed"});

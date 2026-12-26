@@ -3,7 +3,7 @@ import { S } from "../core/state.js";
 import { $ } from "../core/utils";
 import { audio } from "../audio/engine.js";
 import { buildMetaUI } from "../game/meta.js";
-import { NET } from "./common.js";
+import { NET, netSend } from "./common.js";
 import { netCallout } from "./players.js";
 import { netCloseManual, netCopyWithFeedback, netInviteLink, netOpenManual, netRequireName, netSelectField, netShowView, netStatus } from "./lobby.js";
 import { netRenderTransports } from "./signaling.js";
@@ -166,6 +166,7 @@ export function initNetUi() {
     netShowView("home");
     netStatus("You left. Host or join whenever you're ready.");
   });
+  $("rejoinbtn").addEventListener("click",function(){ netSend({t:"rejoin"}); });
   $("leavesquadbtn").addEventListener("click",function(){
     netLeaveSession(false);
     netCloseManual();

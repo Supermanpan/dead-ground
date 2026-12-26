@@ -44,6 +44,8 @@ import { netBroadcastStart, netHostAcceptConn, netHostGame, netJoinGame, netLeav
 import { netHostHandleMessage } from "../net/messages.js";
 import { gameOver, startGame } from "../game/flow.js";
 import { hitBody } from "../combat/bodyHit.js";
+import { liveNades, nadeAreas } from "../combat/grenades.js";
+import { hiddenTick } from "../game/loop.js";
 import { addCoins } from "../game/coins.js";
 import { buyShop } from "../ui/shop.js";
 import { barricades, placeBarricade } from "../world/barricades.js";
@@ -95,7 +97,7 @@ window.__deadGround.state=function(){
     speed:Math.hypot(S.player.vel.x,S.player.vel.z),
     paused:S.paused, leveling:S.leveling, inMenu:S.inMenu, over:!!(S.G&&S.G.over),
     xp:S.G?S.G.xp:0, xpNext:S.G?S.G.xpNext:0, pendingLevels:S.G?S.G.pendingLevels:0,
-    shots:S.G?S.G.shots:0, hits:S.G?S.G.hits:0,
+    time:S.G?S.G.t:0, shots:S.G?S.G.shots:0, hits:S.G?S.G.hits:0,
     ammo:S.G?S.G.ammo.slice():[], reserve:S.G?S.G.reserve.slice():[],
     weaponIdx:S.G?S.G.weapon:-1, ads:S.G?S.G.ads:0, fov:camera.fov,
     spread:S.G?currentSpread():0, reloadT:S.G?S.G.reloadT:0, switchT:S.G?S.G.switchT:0,
@@ -165,6 +167,9 @@ window.__deadGround.test={
   nextWave:function(){ nextWave(); },
   endMatch:function(){ if (S.ffa) S.ffa.time=0; else gameOver(); },
   bodyHit:function(z,from,dir){ z.mesh.posedAt=0; return hitBody(z.type,z.mesh,new THREE.Vector3(from.x,from.y,from.z),new THREE.Vector3(dir.x,dir.y,dir.z)); },
+  nadesLive:liveNades, nadeAreas:nadeAreas, hidden:hiddenTick,
+  net3:function(){ return {hold:NET.hold,downed:NET.downed,dead:NET.dead,spec:S.spec,started:NET.started,mode:NET.mode,leveling:S.leveling}; },
+  bleedOut:function(){ NET.bleedT=0.01; },
   failObjective:function(){ endObjective(false); },
   zombies:function(){ return S.G.zombies.filter(function(z){ return !z.dead; }).map(function(z){ return [z.type,z.maxhp,z.speed]; }); },
   keys:keys

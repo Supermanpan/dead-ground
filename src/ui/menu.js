@@ -7,7 +7,7 @@ import { OUTLINE_COLORS, outlineSetting, setOutline } from "../render/outline.js
 import { S } from "../core/state.js";
 import { $ } from "../core/utils";
 import { buildMetaUI, meta, saveMeta } from "../game/meta.js";
-import { exitToMenu, startGame, toLobby } from "../game/flow.js";
+import { startGame, toLobby, toMenu } from "../game/flow.js";
 import { netStartCoop } from "../net/session.js";
 import { NET, netBroadcast, netBroadcastRoster } from "../net/common.js";
 import { netRenderLobby, netStatus } from "../net/lobby.js";
@@ -149,14 +149,14 @@ export function initUiMenu() {
     });
   });
   showFov();
-  $("menubtn").addEventListener("click",exitToMenu);
+  $("menubtn").addEventListener("click",toMenu);
   ["lobbyplayers","lobbyplayersguest"].forEach(function(id){
     $(id).addEventListener("click",function(e){
       var b=e.target.closest("[data-team]");
       if (b) chooseTeam(b.dataset.team);
     });
   });
-  $("ffa-menu").addEventListener("click",exitToMenu);
+  $("ffa-menu").addEventListener("click",toMenu);
   document.querySelectorAll(".tolobby").forEach(function(b){ b.addEventListener("click",toLobby); });
   $("ffa-again").addEventListener("click",function(){
     if (NET.mode==="host") netStartCoop();
@@ -166,8 +166,8 @@ export function initUiMenu() {
      opening the pause menu again (showPause) disarms it */
   var xb=$("exitbtn");
   xb.addEventListener("click",function(){
-    if (xb.dataset.armed){ exitToMenu(); return; }
-    xb.dataset.armed="1"; xb.textContent="Click again to end run";
+    if (xb.dataset.armed){ toMenu(); return; }
+    xb.dataset.armed="1"; xb.textContent=NET.mode==="host"?"Click again: ends it for everyone":NET.mode==="guest"?"Click again to leave the match":"Click again to end run";
   });
   buildMetaUI();
 })();

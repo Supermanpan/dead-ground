@@ -1,5 +1,5 @@
 import { MATCH_GUNS } from '../game/arsenal';
-import { VIEW_SHARE, hasSpray, hipCone, sprayStep } from './spray';
+import { VIEW_SHARE, hasSpray, hipCone, runCone, sprayStep } from './spray';
 
 /** Gunfeel. Aimed: Call of Duty style, tight, with a kick you pull down. From the hip: Counter-Strike sprays (see spray). Radians. */
 export interface Offset {
@@ -81,16 +81,19 @@ export const FIRST_SHOT = 0.95;
 /** How far the gun has come to rest, given the seconds since it last fired. */
 export const settled = (since: number): number => Math.max(0, Math.min(1, (since - 0.2) / 0.25));
 
-/** Cone half-width. Moving barely matters down the sights; from the hip you have to stand still to shoot straight. */
+/** Aiming steadies a run a little, but you still have to stop to shoot straight. */
+const AIMED_RUN = 0.4;
+/** Cone half-width. Every shot, the first one too, is only straight once you have (nearly) stopped: tap the opposite key. */
 export function aimSpread(id: string, s: Stance): number {
   const f = feel(id);
   const ads = Math.max(0, Math.min(1, s.ads));
   const speed = Math.max(0, Math.min(1.5, s.speed));
-  const hip = (f.hip * (1 + 0.45 * speed) + s.bloom) * (1 - FIRST_SHOT * (s.settled ?? 0));
-  const aimed = Math.min(hip, f.ads + (f.ads > 0.03 ? 0 : 0.003 * speed)); // aiming never makes it worse
-  const loose = hipCone(id, hip, f.hip, speed, s.bloom);
+  const hip = (f.hip + s.bloom) * (1 - FIRST_SHOT * (s.settled ?? 0));
+  const aimed = Math.min(hip, f.ads); // aiming never makes it worse
+  const loose = hipCone(id, hip, f.hip, s.bloom);
   let spread = loose + (aimed - loose) * ads;
   if (s.crouch) spread *= 0.75;
-  if (s.air) spread += 0.045;
+  spread += runCone(id, speed) * (1 - (1 - AIMED_RUN) * ads);
+  if (s.air) spread += 0.1;
   return spread;
 }

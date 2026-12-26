@@ -168,7 +168,11 @@ export function buildDuneside(){
       add(new THREE.CylinderGeometry(w/2,w/2,h,12),flat(0x5a7f8c),0,h/2,0,g);
       [0.3,0.7].forEach(function(k){ add(new THREE.CylinderGeometry(w/2+0.03,w/2+0.03,0.06,12),flat(0x3b4d54),0,h*k,0,g); });
     },
-    door:function(g,w,h,d){ add(block(w,h,d,0),skin.door,0,h/2,0,g); },
+    door:function(g,w,h,d){                        /* planks, two cross bars, and iron hinges at the wall end */
+      add(block(w,h,d,0),skin.door,0,h/2,0,g);
+      [0.2,0.8].forEach(function(k){ box(w*0.96,0.2,d+0.08,0x4a3520,0,h*k,0,g); box(0.5,0.09,d+0.14,0x2b2926,-w/2+0.25,h*k,0,g); });
+      box(0.16,h,d+0.12,0x3a2a1a,-w/2+0.08,h/2,0,g);
+    },
     car:function(g,w,h,d){
       box(w,h*0.42,d,0xc9c3b2,0,h*0.42,0,g); box(w*0.86,h*0.4,d*0.5,0xb8b2a2,0,h*0.8,-d*0.04,g);
       box(w*0.88,h*0.26,d*0.44,0x27343a,0,h*0.79,-d*0.04,g); wheels(g,w,d,h*0.24);

@@ -24,9 +24,10 @@ import { announce, feedItem, launchGrenade, meleeSwing } from "../game/meta.js";
 import { NET, netMaxPlayers, NET_COLORS, NET_SPAWNS, NET_VERSION, netBroadcast, netBroadcastRoster, netClampStats, netLocalRecord, netMakeProxy, netPlayerName, netRosterMsg, netSend, netSendStats, netSendTo, netSyncGuestCompanions, netSyncLocalRecord, netWithGuestCtx } from "./common.js";
 import { netCheckTeamWipe, netDie, netEnsureAvatars, netRespawnSelf, netReviveSelf, netShowCallout, netUpdateAvatars, netUpdateSquadHUD } from "./players.js";
 import { netApplyFx, netApplyInteractState, netApplyReward, netApplySnapshot, netBroadcastInteractState, netBuildSnapshot, netFlashAvatar, netHostHandleInteract, netHostHandlePickup, netHostHandleShot, netShotHeard, r2, r4 } from "./sync.js";
+import { holdTick, onHold } from "./hold.js";
 import { netCloseManual, netRenderLobby, netShowView, netStatus } from "./lobby.js";
 import { netGuestAttemptDone } from "./signaling.js";
-import { netGuestHostGone, netHostGuestLeft, netLeaveSession } from "./session.js";
+import { playerAway, netGuestHostGone, netHostGuestLeft, netLeaveSession } from "./session.js";
 import { gameOver, startGame, toLobby } from "../game/flow.js";
 
 
@@ -100,7 +101,7 @@ export function netHostHandleMessage(conn,msg){
       pl.hp=clamp(parseFloat(msg.hp)||0,0,2000);
       pl.maxhp=clamp(parseFloat(msg.maxhp)||100,50,2000);
       pl.armor=clamp(parseFloat(msg.armor)||0,0,2000);
-      pl.downed=!!msg.downed; pl.dead=!!msg.dead;
+      pl.downed=!!msg.downed; pl.dead=!!msg.dead; pl.leveling=!!msg.leveling;
       pl.level=clamp(msg.level|0,1,200);
       pl.crouch=!!msg.crouch;
       pl.grounded=msg.grounded!==false;
@@ -154,7 +155,7 @@ export function netHostHandleMessage(conn,msg){
     case "nade":
       if (S.G&&!S.G.over&&!pl.downed&&!pl.dead&&S.perfNow-(pl.lastNade||0)>0.4&&
           Array.isArray(msg.pos)&&Array.isArray(msg.vel)&&
-          Math.hypot(msg.pos[0]-pl.x,msg.pos[2]-pl.z)<4&&Math.hypot(msg.vel[0],msg.vel[2])<30){
+          Math.hypot(msg.pos[0]-pl.x,msg.pos[2]-pl.z)<4&&Math.hypot(msg.vel[0],msg.vel[2])<36){
         pl.lastNade=S.perfNow;
         addNade(msg.kind,msg.pos,msg.vel,pl.id);
         netBroadcast({t:"nadefx",kind:msg.kind,pos:msg.pos,vel:msg.vel,id:pl.id},pl.id);
@@ -233,6 +234,17 @@ export function netHostHandleMessage(conn,msg){
       break;
     case "ping":
       netSendTo(pl.id,{t:"pong",ts:msg.ts});
+      break;
+    case "picked": pl.leveling=false; break;
+    case "away": if (NET.started) playerAway(pl); break;
+    case "rejoin":
+      if (!NET.started||!S.G||S.G.over||!pl.away) break;
+      pl.away=false; pl.dead=false; pl.downed=false; pl.hp=pl.maxhp=100;
+      if (isDefuse()) assignTeams();
+      feedItem(pl.name+" is back","obj");
+      netSendTo(pl.id,{t:"start",wave:S.G.wave,hostLevel:S.G.level,lateJoin:true,mode:S.gameMode,map:S.mapId});
+      netBroadcastRoster();
+      if (isPvp()) ffaSpawn(pl.id); else netBroadcastInteractState();
       break;
     case "restartRequest":
       feedItem(pl.name+" wants a restart","obj");
@@ -415,14 +427,15 @@ export function netTick(dt){
     });
   }
   if (!S.G||S.inMenu) return;
+  holdTick();
   /* bleed-out */
-  if (NET.downed&&!S.G.over){
+  if (NET.downed&&!S.G.over&&!onHold()){
     NET.bleedT-=dt;
     $("bleedfill").style.width=clamp(NET.bleedT/45*100,0,100)+"%";
     var me=netLocalRecord();
     $("downedsub").textContent=(me.reviveFrac>0.02
       ? "Reviving… "+Math.round(me.reviveFrac*100)+"%"
-      : "Crawl with WASD — a teammate holding E next to you revives you")+
+      : "Crawl with WASD, keep shooting — a teammate holding E next to you revives you")+
       " · bleed-out "+Math.ceil(Math.max(0,NET.bleedT))+"s";
     if (NET.bleedT<=0) netDie();
   }
@@ -459,9 +472,9 @@ export function netTick(dt){
         z:r2(S.player.pos.z),yaw:r4(S.player.yaw),pitch:r4(S.player.pitch),
         vx:r2(S.player.vel.x),vz:r2(S.player.vel.z),weapon:S.G.weapon,
         hp:Math.round(S.player.hp),maxhp:Math.round(S.player.maxhp),
-        armor:Math.round(S.player.armor),downed:NET.downed,dead:NET.dead,
+        armor:Math.round(S.player.armor),downed:NET.downed,dead:NET.dead,leveling:S.leveling,
         level:S.G.level,
-        crouch:!!(keys["control"]||keys["c"]),grounded:S.player.grounded,
+        crouch:!!keys["c"],grounded:S.player.grounded,
         bleedFrac:r2(NET.downed?NET.bleedT/45:0),
         revive:NET.reviveIntent});
     }

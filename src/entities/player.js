@@ -4,7 +4,7 @@ import { attachmentMods } from "../game/attachments";
 import { isPvp } from "../core/state.js";
 import { adsSpeed } from "../combat/ballistics";
 import * as THREE from "three";
-import { updateNades } from "../combat/grenades.js";
+import { updateNades, nadeHold } from "../combat/grenades.js";
 import { gunReloadMul } from "../game/economy";
 import { S } from "../core/state.js";
 import { $, REDUCED, clamp, lerp, rand } from "../core/utils";
@@ -60,10 +60,10 @@ export function fullSpeed(){
 }
 /* You land on anything part of you is over, not only what is under your exact middle.
    Without this a jump from a standstill drifts too little to get onto a log or a crate. */
-var FOOTING=0.36;
+var FOOTING=0.36, CRAWL=1.7;
 export function updatePlayer(dt){
   var st=S.G.stats;
-  var crouch=keys["control"]||keys["c"];
+  var crouch=keys["c"];
   var fwd=0,str=0;
   if (keys["w"]) fwd+=1;
   if (keys["s"]) fwd-=1;
@@ -96,7 +96,6 @@ export function updatePlayer(dt){
   else S.G.sprintOut=Math.max(0,S.G.sprintOut-dt);
   var full=fullSpeed();
   var maxSpeed=full*(crouch?CROUCH_FACTOR:(S.G.sprinting?SPRINT_FACTOR:1));
-  if (NET.downed) maxSpeed=1.15;
   /* Jump is decided before friction, so a buffered press on the landing frame keeps all
      the speed (bunny hop). */
   if (keys[" "]&&!S.G.jumpHeld) S.G.jumpBufferT=MOVE.jumpBuffer;
@@ -119,6 +118,9 @@ export function updatePlayer(dt){
     var wl=Math.hypot(wishX,wishZ);
     if (wl>1){ wishX/=wl; wishZ/=wl; }
     if (sliding){ var drag=Math.exp(-h*1.7); S.player.vel.x*=drag; S.player.vel.z*=drag; }
+    else if (NET.downed&&S.player.grounded){          /* dragging yourself along: too slow for the normal friction to let you move at all */
+      S.player.vel.x+=(wishX*CRAWL-S.player.vel.x)*Math.min(1,h*8); S.player.vel.z+=(wishZ*CRAWL-S.player.vel.z)*Math.min(1,h*8);
+    }
     else (S.player.grounded?groundMove:airMove)(S.player.vel,wishX,wishZ,maxSpeed,h);
     var toX=S.player.pos.x+S.player.vel.x*h, toZ=S.player.pos.z+S.player.vel.z*h;
     S.player.pos.x=toX; S.player.pos.z=toZ;
@@ -166,8 +168,8 @@ export function updatePlayer(dt){
   S.G.cycleT=Math.max(0,S.G.cycleT-dt);
   /* hold right click to aim down sights, with any gun */
   var w=WEAPONS[S.G.weapon];
-  var wantAds=(S.rmbHeld||S.touchAds)&&!w.melee&&S.G.reloadT<=0&&S.G.switchT<=0&&
-    !S.G.sprinting&&!NET.dead&&!NET.downed;
+  var wantAds=(S.rmbHeld||S.touchAds)&&!w.melee&&!w.dual&&!(w.id==="pistol"&&st.akimbo)&&S.G.reloadT<=0&&S.G.switchT<=0&&
+    !S.G.sprinting&&!NET.dead;
   S.G.zoom=wantAds?1:0;
   var rateIn=adsSpeed(w.id)*attachmentMods(S.G.stats["att"+S.G.weapon]).adsSpeed;
   S.G.ads=clamp(S.G.ads+(wantAds&&S.G.boltT<=0?dt*rateIn:-dt*rateIn*1.3),0,1);
@@ -204,6 +206,7 @@ export function updatePlayer(dt){
   S.G.spreadBloom=Math.max(0,S.G.spreadBloom-dt*0.07);
   S.G.recoil=lerp(S.G.recoil,0,dt*9);
   updateRecoil(dt);
+  nadeHold();
   tryFire(dt);
   updateNades(dt);
   /* static field strikes (guest static fields run on the host) */

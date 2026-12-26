@@ -243,6 +243,7 @@ export function netRenderLobby(){
       "</div>";
   $("lobbymode").textContent="Mode: "+(S.gameMode==="zombies"?"Zombie Survival":(S.gameMode==="defuse"?"Bomb Defusal":"Free For All")+" · "+mapName(S.gameMode,S.mapId))+
     (isHost&&!NET.started?" — you can still change it at the top":"");
+  $("rejoinbtn").classList.toggle("hidden",!NET.canRejoin);
   $("lobbyplayers").innerHTML=html;
   $("lobbyplayersguest").innerHTML=html;
   var count=rows.length+"/"+netMaxPlayers();

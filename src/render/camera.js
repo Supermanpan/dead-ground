@@ -17,6 +17,7 @@ function pumpStroke(p){       /* back, hold, forward */
   return ease((p-0.25)/0.25)*(1-ease((p-0.55)/0.3));
 }
 
+var cocked=0;
 export function updateCameraAndGun(dt){
   updateOutlines();
   var feel=REDUCED?sprintFeel("off"):sprintFeel(S.sprintFeel), run=shape(S.G.sprintK||0)*(1-S.G.ads);
@@ -83,10 +84,11 @@ export function updateCameraAndGun(dt){
   if (gm.optic) gm.optic.visible=!!S.G.scopes[w.id];
   if (w.scope) $("cross").style.visibility=S.G.ads>0.5?"hidden":"visible";
   S.swayX=lerp(S.swayX,0,dt*7); S.swayY=lerp(S.swayY,0,dt*7);
+  cocked=lerp(cocked,S.nadeCocked?1:0,Math.min(1,dt*14));       /* drawn back, ready to throw */
   gm.group.position.set(
     base.x+S.swayX*(1-adsT)+bobX*0.55+px0,
-    base.y+S.swayY*(1-adsT)+bobY*0.7-switchDip+py0+jolt.y,
-    base.z+jolt.z+pz0);
+    base.y+S.swayY*(1-adsT)+bobY*0.7-switchDip+py0+jolt.y+cocked*0.05,
+    base.z+jolt.z+pz0+cocked*0.1);
   gm.group.rotation.set(jolt.pitch+pose.r[0]+kick[3]+cycle*0.05,
     S.swayX*1.6+0.13*(1-adsT)+pose.r[1]+kick[4]+jolt.yaw,pose.r[2]+kick[5]+jolt.roll);
   var cut=bladePose(w.id,dt);

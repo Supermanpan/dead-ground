@@ -26,6 +26,8 @@ import { updateDmgNumbers, updateHUD, updateWeaponUI } from "../ui/hud.js";
 import { menuMusicTick } from "../audio/menuMusic.js";
 import { updateExpansion } from "../ui/minimap.js";
 import { NET } from "../net/common.js";
+import { onHold } from "../net/hold.js";
+import { spectateTick } from "../entities/spectate.js";
 import { netUpdateSquadHUD } from "../net/players.js";
 import { netUpdateGuestWorld } from "../net/sync.js";
 import { netTick } from "../net/messages.js";
@@ -37,12 +39,31 @@ export var last, hudT, menuAngle;
 
 export function frame(now){
   requestAnimationFrame(frame);
+  if (now>last) tick(now,false);
+}
+/* A hidden tab gets no frames, and the host's tab runs the zombies for everyone. A worker keeps time
+   instead: it is not slowed down in the background. Nothing is drawn then. */
+var ticker=null;
+function keepTime(){
+  if (ticker||typeof Worker==="undefined") return;
+  try{
+    var url=URL.createObjectURL(new Blob(["setInterval(function(){ postMessage(0); },33);"],{type:"text/javascript"}));
+    ticker=new Worker(url);
+    ticker.onmessage=function(){ if (document.hidden) hiddenTick(performance.now()); };
+  }catch(e){ ticker=null; }
+}
+export function hiddenTick(now){
+  if (NET.mode==="solo"||now-last<20) return;
+  if (now-last>1000) last=now-1000;
+  while (now-last>=20) tick(Math.min(now,last+33),true);
+}
+function tick(now,unseen){
   var real=(now-last)/1000;
   var dt=Math.min(0.033,real);
-  tuneQuality(real);
+  if (!unseen) tuneQuality(real);
   last=now; S.perfNow=now/1000;
   /* nothing is drawn until the shaders are ready; alone, the game waits too */
-  if (warming()&&(S.inMenu||NET.mode==="solo")){ if (S.inMenu) netTick(dt); return; }
+  if (!unseen&&warming()&&(S.inMenu||NET.mode==="solo")){ if (S.inMenu) netTick(dt); return; }
   try{
     updateCursorState(); buyMenuTick(); menuMusicTick(Math.min(0.25,real));
     /* ambient world life */
@@ -92,13 +113,14 @@ export function frame(now){
         z.mesh.group.rotation.y=Math.atan2(dx,dz);
         animateZombie(z,dt);
       });
-    } else if (S.G&&(NET.mode!=="solo"||(!S.paused&&!S.leveling))){
+    } else if (S.G&&(NET.mode!=="solo"?!onHold():(!S.paused&&!S.leveling))){
       if (!S.G.over){
         S.G.t+=dt;
         updateKeyLook(dt);
         if (!NET.dead) updatePlayer(dt);
         if (isPvp()) ffaTick(dt);
         else {
+          spectateTick();
           chargeZeus(dt);
           if (NET.mode==="guest"){
             netUpdateGuestWorld(dt);
@@ -127,12 +149,13 @@ export function frame(now){
       hudT+=dt;
       if (hudT>0.2){ hudT=0; updateHUD(); updateWeaponUI(); netUpdateSquadHUD(); renderTabScreen(); }
     } else if (S.G){
+      S.mouseClicked=false; S.mouseDown=false; S.nadePull=0;
       netTick(dt);
       updateCameraAndGun(dt);
       updateInteractables(0);
     }
     if (S.inMenu) netTick(dt);
-    if (!warming()) renderer.render(scene,camera);
+    if (!unseen&&!warming()) renderer.render(scene,camera);
   }catch(err){
     var b=$("errbox");
     b.style.display="block";
@@ -148,5 +171,6 @@ export function initGameLoop() {
 spawnMenuZombies();
 viewmodel.visible=false;
 last = performance.now(); hudT = 0; menuAngle = 0.6;
+keepTime();
 requestAnimationFrame(frame);
 }

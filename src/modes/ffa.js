@@ -25,8 +25,8 @@ import { camera } from "../render/renderer.js";
 import { clearDamageDir, showDamageFrom } from "../ui/damageDir.js";
 import { ffaSpawns, layoutFor, spawnHeight } from "./layouts";
 import { dfHud, dfLateJoin, dfOnKill, dfReset, dfSetup, dfSpawn, dfStartMatch, dfTick, dfGuestMessage, isDefuse, sameTeam, teamOf } from "./defuse.js";
-import { BACKSTAB, BLAST_RADIUS, KNIFE_REACH, MATCH_SECONDS, MAX_HP, REGEN_DELAY, REGEN_PER_SECOND, RESPAWN_SECONDS, SCORE_LIMIT,
-  SPAWN_SHIELD, blastDamage, pickSpawn, pvpDamage, standings } from "./ffaRules";
+import { BLAST_RADIUS, KNIFE_REACH, MATCH_SECONDS, MAX_HP, REGEN_DELAY, REGEN_PER_SECOND, RESPAWN_SECONDS, SCORE_LIMIT,
+  SPAWN_SHIELD, blastDamage, knifeDamage, pickSpawn, pvpDamage, standings } from "./ffaRules";
 
 var pending={};          /* this trigger pull: target -> pellets landed */
 var sendT=0, hudT=0, respawnT=0, mapImage=null, mapFor=null;
@@ -35,7 +35,7 @@ export var me=function(){ return NET.myId||"p0"; };
 var authority=function(){ return NET.mode!=="guest"; };
 var active=function(){ return isPvp()&&S.G&&S.ffa; };
 export function ids(){
-  return NET.mode==="solo"?[me()]:Object.keys(NET.players);
+  return NET.mode==="solo"?[me()]:Object.keys(NET.players).filter(function(id){ return !NET.players[id].away; });
 }
 export function stat(id){
   return S.ffa.stats[id]||(S.ffa.stats[id]={hp:MAX_HP,kills:0,deaths:0,dead:false,respawnT:0,
@@ -118,18 +118,18 @@ export function ffaTrace(origin,dir,maxT,pad){
   Object.keys(NET.avatars).forEach(function(id){
     var pl=NET.players[id];
     if (id===me()||!pl||pl.dead||(isDefuse()&&sameTeam(id,me()))) return;
-    var av=NET.avatars[id], on=hitBody("man:"+av.character,av,origin,dir,{pad:pad,skip:[av.gunG]});
-    if (on&&on.t<maxT&&(!best||on.t<best.t)) best={id:id,t:on.t,head:on.head};
+    var av=NET.avatars[id], on=hitBody("man:"+av.character,av,origin,dir,{pad:pad,exact:true,skip:[av.gunG]});
+    if (on&&on.t<maxT&&(!best||on.t<best.t)) best={id:id,t:on.t,head:on.head,part:on.part};
   });
   if (!best) return null;
-  var rec=pending[best.id]||(pending[best.id]={heads:0,bodies:0});
-  if (best.head) rec.heads++; else rec.bodies++;
+  var rec=pending[best.id]||(pending[best.id]={head:0,body:0,stomach:0,leg:0});
+  rec[best.part]++;
   return best;
 }
 export function ffaFlush(w){
   if (!active()) return;
   Object.keys(pending).forEach(function(id){
-    report({t:"ffaHit",target:id,weapon:w.id,heads:pending[id].heads,bodies:pending[id].bodies});
+    report({t:"ffaHit",target:id,weapon:w.id,hit:pending[id],stab:!!S.G.meleeStab});
   });
   pending={};
 }
@@ -142,18 +142,19 @@ export function ffaBlast(at){
     if (!p) return;
     var to=new THREE.Vector3(p.x,p.y+1,p.z).sub(from), d=to.length();
     if (d>=BLAST_RADIUS) return;
+    var full=d;
     to.normalize();
     for (var i=0;i<obstacles.length;i++){
       var t=rayBox(from,to,obstacles[i]);
       if (t>0.2&&t<d-0.3) return;
     }
-    report({t:"ffaHit",target:id,weapon:"he",at:[at.x,at.z]});
+    report({t:"ffaHit",target:id,weapon:"he",at:[at.x,at.z],d:full});
   });
 }
 function report(msg){
   if (authority()) applyHit(me(),msg); else netSend(msg);
 }
-export function ffaClaim(id,weapon,heads){ report({t:"ffaHit",target:id,weapon:weapon,heads:heads,bodies:0}); }
+export function ffaClaim(id,weapon,heads){ report({t:"ffaHit",target:id,weapon:weapon,hit:{head:heads}}); }
 export function ffaHostMessage(fromId,msg){
   if (active()&&msg.t==="ffaHit") applyHit(fromId,msg);
 }
@@ -167,15 +168,16 @@ function applyHit(attacker,m){
     var phase=S.ffa.df.phase;
     if (phase==="freeze"||(attacker!==m.target&&sameTeam(attacker,m.target))) return;
   }
-  var dmg=0, heads=Number(m.heads)|0, bodies=Number(m.bodies)|0;
+  var dmg=0, hit={}, landed=0;
+  ["head","body","stomach","leg"].forEach(function(k){ var n=Math.max(0,Number(m.hit&&m.hit[k])|0); hit[k]=n; landed+=n; });
   if (m.weapon==="he"){
     var at=Array.isArray(m.at)?m.at.map(Number):[];
     if (!at.every(isFinite)||at.length!==2||Math.hypot(at[0]-from.x,at[1]-from.z)>45) return;
-    dmg=blastDamage(Math.hypot(at[0]-to.x,at[1]-to.z));
+    dmg=blastDamage(Math.max(Math.hypot(at[0]-to.x,at[1]-to.z),Number(m.d)||0));
     from={x:at[0],z:at[1]};
   } else {
     var w=WEAPONS.filter(function(x){ return x.id===m.weapon; })[0];
-    if (!w||a.dead||heads<0||bodies<0||heads+bodies<1||heads+bodies>w.pellets) return;
+    if (!w||a.dead||landed<1||landed>w.pellets) return;
     if (w.id==="knife"&&Math.hypot(to.x-from.x,to.z-from.z,to.y-from.y)>KNIFE_REACH+1.5) return;
     /* one shot per target per cycle of the gun, with slack for network jitter */
     if (now-(a.lastShot[m.target]||-9)<0.5/w.rate) return;
@@ -183,10 +185,9 @@ function applyHit(attacker,m){
     a.shield=0;
     var tyaw=m.target===me()?S.player.yaw:(NET.players[m.target]||{}).yaw||0, away=Math.hypot(to.x-from.x,to.z-from.z)||1;
     var behind=(-Math.sin(tyaw)*(to.x-from.x)-Math.cos(tyaw)*(to.z-from.z))/away>0.5;
-    if (w.id==="knife"&&behind) dmg=BACKSTAB;
-    else dmg=pvpDamage(w.id,Math.hypot(to.x-from.x,to.z-from.z),heads,bodies);
+    dmg=w.id==="knife"?knifeDamage(!!m.stab,behind):pvpDamage(w.id,Math.hypot(to.x-from.x,to.z-from.z,to.y-from.y),hit);
   }
-  applyDamage(attacker,m.target,dmg,from,m.weapon,heads>0);
+  applyDamage(attacker,m.target,dmg,from,m.weapon,hit.head>0);
 }
 export function applyDamage(attacker,target,dmg,from,weapon,head){
   var t=stat(target);

@@ -67,11 +67,22 @@ export function sprayStep(id: string, index: number, up: number, side: number): 
 export const VIEW_SHARE = 0.45;
 
 /** Below this share of run speed a gun is as steady as when standing. */
-const STEADY = 0.34;
-/** Random scatter from the hip: small while you stand, back to the full `cone` on the move. Shotguns always scatter. */
-export function hipCone(id: string, cone: number, base: number, speed: number, bloom: number): number {
+export const STEADY = 0.34;
+/** What running adds, in radians at full speed: the "inaccuracy move" of each gun in Counter-Strike's own files. */
+const MOVING: Record<string, number> = {
+  rifle: 0.175, m4a4: 0.138, m4a1s: 0.093, famas: 0.114, aug: 0.135, scar20: 0.19,
+  sniper: 0.176, ssg08: 0.123,
+  smg: 0.03, ump45: 0.04, mp9: 0.028, bizon: 0.03, mp7: 0.028, p90: 0.044,
+  pistol: 0.022, p250: 0.024, dualies: 0.026, fiveseven: 0.02, cz75: 0.026, deagle: 0.048, r8: 0.05,
+  shotgun: 0.044, mag7: 0.045, xm1014: 0.05, lmg: 0.161, negev: 0.125,
+};
+/** Speed is a share of the gun's own top speed. Nothing up to 34%, then it jumps: a fourth root, as in Counter-Strike. */
+export function runCone(id: string, speed: number): number {
+  const over = (speed - STEADY) / (0.95 - STEADY);
+  return over <= 0 ? 0 : (MOVING[id] ?? 0) * Math.min(1, over) ** 0.25;
+}
+/** Random scatter from the hip: small. Shotguns and scoped guns keep their wide cone. Running comes on top (runCone). */
+export function hipCone(id: string, cone: number, base: number, bloom: number): number {
   if (!hasSpray(id) || NEEDS_SCOPE.has(id) || id === 'shotgun' || matchGun(id)?.pellets) return cone;
-  const still = Math.min(cone, base * 0.16 + bloom * 0.3);
-  const moving = Math.max(0, Math.min(1, (speed - STEADY) / 0.5));
-  return still + (cone - still) * moving;
+  return Math.min(cone, base * 0.16 + bloom * 0.3);
 }

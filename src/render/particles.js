@@ -84,11 +84,23 @@ export function fireTracer(from,to,color,opts){
   tr.mesh.material.opacity=tr.baseOpacity;
   tr.life=opts.life||0.09;
   tr.mesh.visible=true; tr.t=0;
+  /* a bullet is a short streak that flies from the barrel to exactly where it landed; beams stay whole */
+  tr.fly=!opts.life; tr.len=len; tr.from.copy(from); tr.dir.copy(_dir); tr.w=w;
+  tr.mesh.material.blending=tr.fly?THREE.NormalBlending:THREE.AdditiveBlending;     /* must show against bright sand too */
+  if (tr.fly) streak(tr,Math.min(len,STREAK));
+}
+var STREAK=7, BULLET=230;                        /* metres, metres per second */
+function streak(tr,head){
+  var tail=Math.max(0,head-STREAK), tip=Math.min(tr.len,head);
+  tr.mesh.position.copy(tr.from).addScaledVector(tr.dir,tail);
+  tr.mesh.scale.set(tr.w,Math.max(0.01,tip-tail),tr.w);
+  return tail<tr.len;
 }
 export function updateTracers(dt){
   tracers.forEach(function(tr){
     if (!tr.mesh.visible) return;
     tr.t+=dt;
+    if (tr.fly){ if (!streak(tr,Math.min(tr.len,STREAK)+tr.t*BULLET)) tr.mesh.visible=false; return; }
     tr.mesh.material.opacity=(tr.baseOpacity||0.85)*Math.max(0,1-tr.t/tr.life);
     if (tr.t>=tr.life) tr.mesh.visible=false;
   });
@@ -151,13 +163,13 @@ for (ai = 0;ai<260;ai++){
 /* tracers */
 tracers = [];
 (function(){
-  var geo=new THREE.CylinderGeometry(0.016,0.016,1,6,1,true);
+  var geo=new THREE.CylinderGeometry(0.02,0.007,1,6,1,true);
   geo.translate(0,0.5,0);
   for (var i=0;i<80;i++){
     var m=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color:0xffd98a,transparent:true,
       opacity:0,blending:THREE.AdditiveBlending,depthWrite:false}));
     m.visible=false; m.frustumCulled=false; scene.add(m);
-    tracers.push({mesh:m,t:0,life:0.09,baseOpacity:0.85});
+    tracers.push({mesh:m,from:new THREE.Vector3(),dir:new THREE.Vector3(),t:0,life:0.09,baseOpacity:0.85});
   }
 })();
 tracerCursor = 0;

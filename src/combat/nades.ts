@@ -24,3 +24,17 @@ export function nextNade(bag: NadeBag, from: NadeKind): NadeKind {
   }
   return from;
 }
+
+/** Metres a flashbang still reaches your eyes. */
+export const FLASH_REACH = 60;
+/**
+ * How a flash blinds: fully white for `hold` seconds, then fading for `fade`.
+ * `facing` is 1 when you look straight at it and -1 with your back to it. Distance matters little until far away.
+ */
+export function flashBlind(distance: number, facing: number): { white: number; hold: number; fade: number } {
+  if (distance > FLASH_REACH) return { white: 0, hold: 0, fade: 0 };
+  const near = Math.min(1, 1.25 - distance / 75);
+  const seen = facing > 0.45 ? 1 : facing > -0.2 ? 0.5 : 0.18;
+  const power = near * seen;
+  return { white: Math.min(1, 0.25 + power * 1.1), hold: 2.6 * power * power, fade: 0.7 + 2.9 * power };
+}

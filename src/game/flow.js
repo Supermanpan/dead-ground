@@ -19,7 +19,7 @@ import { dmgNums, updateHUD, updateWeaponUI } from "../ui/hud.js";
 import { buildMetaUI, endObjective, meta, saveMeta, setBlackout } from "./meta.js";
 import { NET, netBroadcast } from "../net/common.js";
 import { showTab } from "../ui/menu.js";
-import { netBackToLobby, netLeaveSession, netOnRunStart } from "../net/session.js";
+import { netBackToLobby, netGuestToLobby, netLeaveSession, netOnRunStart } from "../net/session.js";
 import { clearCompanions } from "../entities/companions.js";
 import { clearNades } from "../combat/grenades.js";
 import { clearCoins } from "./coins.js";
@@ -107,6 +107,13 @@ export function exitToMenu(stay){
   $("start").classList.remove("hidden");
   buildMetaUI();
   if (!menuZombies.length) spawnMenuZombies();
+}
+/* Every "menu" button. Alone it ends the run; with friends it never breaks up the group: the host takes
+   everybody back to the lobby, a guest goes there alone. */
+export function toMenu(){
+  if (NET.mode==="host"&&NET.started) toLobby();
+  else if (NET.mode==="guest"&&NET.started) netGuestToLobby();
+  else exitToMenu();
 }
 /* The match is over: everybody back to the lobby, still connected, where the host picks what comes next. */
 export var LOBBY_SECONDS=15;

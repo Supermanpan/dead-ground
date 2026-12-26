@@ -61,12 +61,20 @@ describe('movement', () => {
 
 describe('ballistics', () => {
   const stance = { ads: 0, speed: 0, air: false, crouch: false, bloom: 0 };
-  it('from the hip is steady standing still and loose on the move; down the sights it is tight either way', () => {
+  it('from the hip is steady standing still and loose on the move; aiming only helps a little on the move', () => {
     expect(aimSpread('rifle', stance)).toBeLessThan(0.01);
-    expect(aimSpread('rifle', { ...stance, speed: 1 })).toBeGreaterThan(0.045);
+    expect(aimSpread('rifle', { ...stance, speed: 1 })).toBeGreaterThan(0.17);
     expect(aimSpread('sniper', stance)).toBeGreaterThan(0.08); // no scope, no chance
     expect(aimSpread('shotgun', stance)).toBe(0.055);
-    expect(aimSpread('rifle', { ...stance, ads: 1, speed: 1 })).toBeLessThan(0.006);
+    expect(aimSpread('rifle', { ...stance, ads: 1 })).toBeLessThan(0.006);
+  });
+  it('spoils the first shot of a runner too, until he has almost stopped', () => {
+    const first = (speed: number, ads = 0) => aimSpread('rifle', { ...stance, ads, speed, settled: 1 });
+    expect(first(0.33)).toBe(first(0)); // a counter-strafe gets you here
+    expect(first(0.5)).toBeGreaterThan(0.1); // and it goes wrong at once above it
+    expect(first(1)).toBeGreaterThan(first(0) * 50);
+    expect(first(1, 1)).toBeGreaterThan(0.05); // sights do not make a runner a marksman
+    expect(aimSpread('mp9', { ...stance, speed: 1, settled: 1 })).toBeLessThan(first(1) / 4); // SMGs are for running
   });
   it('puts the first shot from the hip almost exactly on the crosshair, and loosens in a burst', () => {
     for (const id of ['rifle', 'pistol', 'smg', 'lmg']) {

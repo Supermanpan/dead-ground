@@ -155,16 +155,20 @@ export function makeDoor(x,z,w,ry,label,gate){
   var g=new THREE.Group(); g.position.set(x,0,z); g.rotation.y=ry||0; scene.add(g);
   var doorMat=new THREE.MeshStandardMaterial({color:gate?0x39424e:0x5a4632,roughness:0.6,metalness:0.55});
   if (gate){
-    mesh(box(w,0.22,0.14),doorMat,0,3.1,0,g);
+    mesh(box(w,0.22,0.14),doorMat,0,3.16,0,g);
     mesh(box(w,0.22,0.14),doorMat,0,0.25,0,g);
     for (var i=0;i<Math.floor(w/0.45);i++)
-      mesh(cyl(0.045,0.045,2.9,8),doorMat,-w/2+0.3+i*0.45,1.65,0,g);
+      mesh(cyl(0.045,0.045,3.1,8),doorMat,-w/2+0.2+i*0.45,1.65,0,g);
   } else {
     mesh(box(w,3.3,0.16),doorMat,0,1.65,0,g);
     mesh(box(w*0.86,0.5,0.2),MAT.rust,0,2.55,0,g);
     mesh(box(0.5,0.09,0.24),MAT.steel,w/2-0.55,1.55,0,g);
     var win=mesh(box(w*0.4,0.7,0.2),MAT.glass,-w*0.18,2.1,0,g); win.castShadow=false;
   }
+  /* a steel frame fixed to the wall, so the door hangs in something */
+  var frame=new THREE.Group(); frame.position.copy(g.position); frame.rotation.y=ry||0; scene.add(frame);
+  [-1,1].forEach(function(s){ mesh(box(0.14,3.36,0.78),MAT.steel,s*(w/2+0.01),1.68,0,frame); });
+  mesh(box(w+0.16,0.14,0.78),MAT.steel,0,3.31,0,frame); mesh(box(w,0.03,0.78),MAT.steel,0,0.015,0,frame);
   var alongX=Math.abs(Math.cos(ry||0))>0.7;
   var ob=addObstacle(x,z,alongX?w/2:0.1,alongX?0.1:w/2,3.3,0);
   ob.mover=true; ob.door=!gate; g.userData.noShot=true;
@@ -428,11 +432,15 @@ warehouseLights = [];
   var rampLen=Math.hypot(10,deckY);
   var rampMesh=mesh(box(rampLen,0.3,10),MAT.concrete,49,deckY/2-0.15,0);
   rampMesh.rotation.z=Math.atan2(deckY,10);
-  [-5.15,5.15].forEach(function(zo){
-    for (var seg=0;seg<3;seg++){
-      var sx=45.7+seg*3.4, sy=(sx-44)/10*deckY;
-      var rail=mesh(box(3.5,0.85,0.24),MAT.concrete,sx,sy+0.42,zo);
-      addObstacle(sx,zo,1.75,0.16,sy+0.85,Math.max(0,sy-0.2));
+  /* solid walls up both sides: they stand on the ground and their tops follow the slope */
+  [-5.17,5.17].forEach(function(zo){
+    var side=new THREE.Shape(), above=0.95, thick=0.34;
+    side.moveTo(44,0); side.lineTo(54.2,0); side.lineTo(54.2,deckY+1.05); side.lineTo(54,deckY+1.05); side.lineTo(44,above);
+    var geo=new THREE.ExtrudeGeometry(side,{depth:thick,bevelEnabled:false}), uv=geo.attributes.uv;
+    for (var u=0;u<uv.count;u++) uv.setXY(u,uv.getX(u)/6,uv.getY(u)/6);
+    var wall=new THREE.Mesh(geo,MAT.concrete); wall.position.z=zo-thick/2; wall.castShadow=wall.receiveShadow=true; scene.add(wall);
+    for (var seg=0;seg<17;seg++){                       /* short steps, so the invisible wall follows the visible one */
+      var sx=44.3+seg*0.6; addObstacle(sx,zo,0.3,thick/2,(sx-44)/10*deckY+above+0.05,0);
     }
   });
   /* pillars + under-deck */

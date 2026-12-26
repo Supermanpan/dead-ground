@@ -9,40 +9,47 @@ export const REGEN_DELAY = 4;
 export const REGEN_PER_SECOND = 45;
 export const MAX_HP = 100;
 
-interface Damage {
-  near: number;
-  far: number;
-  /** Full damage up to `from` metres, falling to `far` at `to`. */
-  from: number;
-  to: number;
-  head: number;
-}
-
-/** Per pellet, by weapon id. */
-const DAMAGE: Record<string, Damage> = {
-  rifle: { near: 34, far: 25, from: 22, to: 45, head: 1.4 },
-  shotgun: { near: 17, far: 4, from: 7, to: 18, head: 1.15 },
-  pistol: { near: 34, far: 20, from: 12, to: 30, head: 1.5 },
-  smg: { near: 28, far: 18, from: 10, to: 28, head: 1.4 },
-  sniper: { near: 110, far: 100, from: 40, to: 80, head: 1.6 },
-  knife: { near: 40, far: 40, from: 3, to: 4, head: 1 },
-  lmg: { near: 30, far: 24, from: 28, to: 55, head: 1.35 },
+/** [damage, range modifier] of the first guns; the rest are in the arsenal. Counter-Strike 2 values, per pellet. */
+const DAMAGE: Record<string, readonly [number, number]> = {
+  rifle: [36, 0.98],
+  shotgun: [26, 0.7],
+  pistol: [35, 0.91],
+  smg: [28, 0.87],
+  sniper: [115, 0.99],
+  lmg: [32, 0.97],
 };
+/** Where pellets landed. Chest and arms count the same. */
+export interface Landed {
+  head?: number;
+  body?: number;
+  stomach?: number;
+  leg?: number;
+}
+const METRES_PER_500 = 12.7;
 
-export function pvpDamage(id: string, distance: number, heads: number, bodies: number): number {
-  const d = DAMAGE[id] ?? matchGun(id)?.hurt;
-  if (!d) return 0;
-  const t = Math.max(0, Math.min(1, (distance - d.from) / (d.to - d.from)));
-  const per = d.near + (d.far - d.near) * t;
-  return Math.round(per * (bodies + heads * d.head));
+/** Nobody wears armour in matches, so this is Counter-Strike's damage to an unarmoured player. */
+export function pvpDamage(id: string, distance: number, hit: Landed): number {
+  const own = matchGun(id);
+  const [base, range] = DAMAGE[id] ?? (own ? [own.dmg, own.range] : [0, 1]);
+  if (!base || (own?.reach !== undefined && distance > own.reach)) return 0;
+  const per = base * range ** (distance / METRES_PER_500);
+  const at = (n: number | undefined, times: number) => (n ?? 0) * Math.floor(per * times);
+  return at(hit.head, own?.head ?? 4) + at(hit.body, 1) + at(hit.stomach, 1.25) + at(hit.leg, 0.75);
 }
 
 export const KNIFE_REACH = 2.1;
-export const BACKSTAB = 150;
+/** Left button slashes, right button stabs. */
+export const knifeDamage = (stab: boolean, behind: boolean): number => (stab ? (behind ? 180 : 65) : behind ? 90 : 40);
 
-export const BLAST_RADIUS = 7;
-export const blastDamage = (distance: number): number =>
-  distance >= BLAST_RADIUS ? 0 : Math.round(140 * (1 - (distance / BLAST_RADIUS) * 0.75));
+/** Metres. Counter-Strike's blast reaches 9.75 m; this one is stronger on purpose. */
+export const BLAST_RADIUS = 12;
+/** This close, nobody walks away. */
+export const BLAST_KILLS = 2.6;
+export function blastDamage(distance: number): number {
+  if (distance >= BLAST_RADIUS) return 0;
+  if (distance <= BLAST_KILLS) return 200;
+  return Math.round(98 * (1 - (distance - BLAST_KILLS) / (BLAST_RADIUS - BLAST_KILLS)) ** 1.25);
+}
 
 export interface Point {
   x: number;

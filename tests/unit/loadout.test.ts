@@ -38,13 +38,13 @@ describe('the full arsenal', () => {
   });
   it('gives every gun on sale complete numbers', () => {
     for (const g of MATCH_GUNS) {
-      expect(pvpDamage(g.id, 3, 0, 1), g.id).toBeGreaterThan(10);
-      expect(pvpDamage(g.id, 60, 0, 1), g.id).toBeLessThanOrEqual(pvpDamage(g.id, 3, 0, 1));
+      expect(pvpDamage(g.id, 3, { body: 1 }), g.id).toBeGreaterThan(10);
+      expect(pvpDamage(g.id, 60, { body: 1 }), g.id).toBeLessThanOrEqual(pvpDamage(g.id, 3, { body: 1 }));
       expect(BUY_ITEMS.find((i) => i.id === g.id)?.gun, g.id).toBe(gunIndex(g.id));
       expect(aimSpread(g.id, { ads: 1, speed: 0, air: false, crouch: false, bloom: 0 })).toBeLessThan(aimSpread(g.id, { ads: 0, speed: 1, air: false, crouch: false, bloom: 0 }));
     }
     expect(new Set(BUY_ITEMS.map((i) => i.id)).size).toBe(BUY_ITEMS.length);
-    expect(pvpDamage('zeus', 8, 0, 1)).toBe(0);
+    expect(pvpDamage('zeus', 8, { body: 1 })).toBe(0);
   });
 });
 

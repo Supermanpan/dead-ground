@@ -2,6 +2,7 @@ import { mapId } from "../modes/layouts";
 import { placeSettings } from "../ui/menu.js";
 import { ffaSpawnAll } from "../modes/ffa.js";
 import { Peer } from "peerjs";
+import { dfOnAway, isDefuse } from "../modes/defuse.js";
 import { S } from "../core/state.js";
 import { $, rand } from "../core/utils";
 import { scene } from "../render/renderer.js";
@@ -14,7 +15,7 @@ import { netClearGuestWorld } from "./sync.js";
 import { netCopyWithFeedback, netFlashManual, netOpenManual, netPeerId, netReadName, netRenderLobby, netRequireName, netRoomCode, netShowView, netStatus } from "./lobby.js";
 import { NET_MQTT_BROKERS, NET_SERVICE_COUNT, netCleanupPeer, netMakeRtcConn, netMqttClient, NET_TURN, netMqttTopic, netNewPeerConnection, netPackCode, netPeerOptions, netRenderTransports, netSetConnectButtons, netTimer, netTransportSet, netTransportsSettled, netTransportsUp, netUnpackCode, netWaitIce } from "./signaling.js";
 import { netGuestHandleMessage, netHostHandleMessage } from "./messages.js";
-import { menuZombies, spawnMenuZombies, startGame } from "../game/flow.js";
+import { exitToMenu, menuZombies, spawnMenuZombies, startGame } from "../game/flow.js";
 
 
 /* ---- hosting ---- */
@@ -890,16 +891,35 @@ export function netGuestHostGone(reason){
     "and send your friends the new invite.</span>");
   netRenderLobby();
 }
+/* Host: a guest went back to the lobby while the match runs. Still in the room, no longer in the fight. */
+export function playerAway(pl){
+  pl.away=true; pl.dead=true; pl.downed=false; pl.leveling=false; pl.hp=0;
+  netClearGuestCompanions(pl);
+  if (isDefuse()) dfOnAway(pl.id);
+  feedItem(pl.name+" went back to the lobby","boss");
+  netBroadcastRoster(); netCheckTeamWipe();
+}
+/* Guest: leave the match but not the friends. The door back stays open while it runs. */
+export function netGuestToLobby(){
+  var over=!S.G||S.G.over;
+  if (!over) netSend({t:"away"});
+  exitToMenu(true);
+  netBackToLobby();
+  NET.canRejoin=!over;
+  netRenderLobby();
+  netStatus(over?"<b>You are back in the lobby.</b> Waiting for the host to pick the next game."
+    :"<b>You are in the lobby.</b> The others are still playing. Rejoin whenever you like.");
+}
 /* Out of the match but still together: the room as it was before the start. */
 export function netBackToLobby(){
   Object.keys(NET.players).forEach(function(id){
     var pl=NET.players[id];
     if (id!==NET.myId) netClearGuestCompanions(pl);
-    pl.downed=false; pl.dead=false; pl.hp=pl.maxhp=100; pl.kills=0; pl.level=1; pl.armor=0;
+    pl.away=false; pl.leveling=false; pl.downed=false; pl.dead=false; pl.hp=pl.maxhp=100; pl.kills=0; pl.level=1; pl.armor=0;
   });
   Object.keys(NET.avatars).forEach(function(id){ netDropAvatar(NET.avatars[id]); });
   NET.avatars={}; netClearGuestWorld();
-  NET.returned=true;
+  NET.returned=true; NET.canRejoin=false; NET.hold=null;
   NET.started=false; NET.lobby=true; NET.downed=false; NET.dead=false; NET.pauseOverlay=false;
   document.body.classList.remove("coop");
   $("squad").style.display="none"; $("callouts").style.display="none";
@@ -921,7 +941,7 @@ export function netLeaveSession(silent){
   });
   NET.avatars={};
   netClearGuestWorld();
-  NET.mode="solo"; NET.lobby=false; NET.started=false; NET.returned=false;
+  NET.mode="solo"; NET.lobby=false; NET.started=false; NET.returned=false; NET.canRejoin=false; NET.hold=null;
   document.body.classList.remove("coop");
   NET.players={}; NET.downed=false; NET.dead=false; NET.pauseOverlay=false;
   $("downedbanner").style.display="none";
@@ -957,7 +977,7 @@ export function netOnRunStart(){
     $("callouts").style.display="none";
     return;
   }
-  NET.started=true;
+  NET.started=true; NET.canRejoin=false; NET.hold=null;
   var spawn=NET_SPAWNS[NET.mySlot]||NET_SPAWNS[0];
   S.player.pos.set(spawn[0],0,spawn[1]);
   S.player.vel.set(0,0,0); S.player.yaw=0; S.player.pitch=0;
@@ -968,6 +988,7 @@ export function netOnRunStart(){
     Object.keys(NET.players).forEach(function(id){
       if (id===NET.myId) return;
       var pl=NET.players[id];
+      pl.away=false; pl.leveling=false;
       var sp=NET_SPAWNS[pl.slot]||NET_SPAWNS[1];
       pl.x=sp[0]; pl.z=sp[1]; pl.y=0; pl.downed=false; pl.dead=false;
       pl.hp=pl.maxhp||100; pl.kills=0;
@@ -987,7 +1008,7 @@ export function netOnNewWave(wave){
   /* respawn the dead, tell guests to resupply + bank wave cores */
   Object.keys(NET.players).forEach(function(id){
     var pl=NET.players[id];
-    if (!pl.dead) return;
+    if (!pl.dead||pl.away) return;
     pl.dead=false; pl.downed=false; pl.hp=pl.maxhp||100;
     var anchor=netZombieTarget({pos:S.player.pos});
     var ax=S.player.pos.x+rand(-3,3), az=S.player.pos.z+rand(-3,3);

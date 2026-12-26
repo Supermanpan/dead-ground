@@ -8,7 +8,7 @@ import { exitLock, hideLockHint, requestLock } from "../input/input.js";
 import { syncCompanions } from "../entities/companions.js";
 import { updateBuffBar, updateHUD, updateWeaponUI } from "../ui/hud.js";
 import { LEGENDARY, checkEvolutions, feedItem } from "./meta.js";
-import { NET, netSendStats } from "../net/common.js";
+import { NET, netSend, netSendStats } from "../net/common.js";
 
 /* Share of the original XP that every source now awards. */
 export const XP_RATE = 0.25;
@@ -18,14 +18,24 @@ export var draftBanishMode;
 
 /* ============================== leveling ============================== */
 export function gainXP(v){
-  if (!S.G||S.G.over) return;
-  S.G.xp+=v*XP_RATE*(S.G.stats.xpMul||1);
+  if (!S.G||S.G.over||NET.mode==="guest") return;      /* a squad levels together: the host counts for everyone */
+  var mul=S.G.stats.xpMul||1;
+  if (NET.mode==="host") Object.keys(NET.players).forEach(function(id){ var st=NET.players[id].stats; if (st) mul=Math.max(mul,st.xpMul||1); });
+  S.G.xp+=v*XP_RATE*mul;
   while (S.G.xp>=S.G.xpNext){
     S.G.xp-=S.G.xpNext; S.G.level++; S.G.pendingLevels++;
     S.G.xpNext=Math.round(6+S.G.level*4.6);
   }
   updateHUD();
   if (S.G.pendingLevels>0&&!S.leveling) showLevelUp();
+}
+/* Guests: the squad's level as the host counts it. */
+export function squadLevel(level,xp,next){
+  if (!S.G||S.G.over) return;
+  S.G.xp=xp; S.G.xpNext=next;
+  if (level<=S.G.level) return;
+  S.G.pendingLevels+=level-S.G.level; S.G.level=level;
+  if (!S.leveling) showLevelUp();
 }
 export function upgradeRarity(u){
   if (u.rarity) return u.rarity;
@@ -149,7 +159,7 @@ export function applyUpgrade(u){
   } else{
     S.leveling=false;
     $("levelup").classList.add("hidden");
-    if (NET.mode==="guest") netSendStats();
+    if (NET.mode==="guest"){ netSendStats(); netSend({t:"picked"}); }
     requestLock();
   }
 }

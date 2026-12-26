@@ -94,7 +94,7 @@ export function showPause(){
   S.mouseDown=false; S.rmbHeld=false;
   placeSettings("pausesettings");
   $("paused").classList.remove("hidden");
-  delete $("exitbtn").dataset.armed; $("exitbtn").textContent="Exit to menu";
+  delete $("exitbtn").dataset.armed; $("exitbtn").textContent=NET.mode==="solo"?"Exit to menu":"Back to lobby";
   $("pausehint").textContent="Click Resume to lock the mouse and keep playing. Esc pauses.";
   hideLockHint();
 }
@@ -175,7 +175,7 @@ export function bindHold(id,down,up){
 export function initInputInput() {
 
 /* ============================== input ============================== */
-keys = {}; S.mouseDown = false; S.mouseClicked = false; S.rmbHeld = false;
+keys = {}; S.mouseDown = false; S.mouseClicked = false; S.rmbHeld = false; S.nadePull = 0; S.nadeCocked = 0;
 locked = false; S.paused = false; S.leveling = false; S.inMenu = true;
 isTouch = false;
 joyVec = {x:0,y:0,active:false}; touchFire = false; S.touchAds = false; touchSprint = false;
@@ -219,8 +219,10 @@ renderer.domElement.addEventListener("mousedown", function(e){
   if (!S.G||S.paused||S.leveling||S.inMenu||NET.pauseOverlay) return;
   /* The click that locks the mouse does not also fire. */
   if (usesMouse()&&!locked){ requestLock(); return; }
-  if (e.button===0){ S.mouseDown=true; S.mouseClicked=true; }
-  if (e.button===2){ S.rmbHeld=true; if (WEAPONS[S.G.weapon].nade) S.mouseClicked=true; }   /* either button throws */
+  if (NET.dead&&!isPvp()){ S.specTurn=(S.specTurn||0)+(e.button===2?-1:1); return; }     /* watching: next player */
+  var nade=WEAPONS[S.G.weapon].nade;             /* thrown when you let go: see nadeHold */
+  if (e.button===0){ S.mouseDown=true; if (nade) S.nadePull|=1; else S.mouseClicked=true; }
+  if (e.button===2){ S.rmbHeld=true; if (nade) S.nadePull|=2; }
 });
 window.addEventListener("mouseup", function(e){
   if (e.button===0) S.mouseDown=false;

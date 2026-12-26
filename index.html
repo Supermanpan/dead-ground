@@ -68,6 +68,7 @@
   <div id="zonetoast"></div>
   <div id="prompt"></div>
   <div id="abilitybar"></div>
+  <div id="holdnote" class="hidden" role="status"></div>
   <div id="downedbanner"><div class="big2" id="downedtitle">You are down</div>
     <div class="sub2" id="downedsub">A teammate can revive you — hold on</div>
     <div id="bleedwrap"><div id="bleedfill"></div></div></div>
@@ -216,6 +217,7 @@
               Sit tight — it starts for everyone at the same time.</div>
             <div id="lobbycountguest"></div>
             <div id="lobbyplayersguest"></div>
+            <button class="coopbtn primary hidden" id="rejoinbtn" type="button">Rejoin the match</button>
           </div>
           <div style="text-align:center">
             <button class="textlink" id="leavelobbybtn" type="button">Leave</button>
@@ -288,14 +290,14 @@
       <section class="tabpage hidden" id="tab-controls" role="tabpanel">
         <div class="controls" id="controlsbody">
           <div><b>Move</b><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move, mouse to look, <kbd>Space</kbd> jump,
-            <kbd>C</kbd> or <kbd>Ctrl</kbd> crouch. Hold <kbd>Tab</kbd> for stats, guns and skills.</div>
+            <kbd>C</kbd> crouch. Hold <kbd>Tab</kbd> for stats, guns and skills.</div>
           <div><b>Sprint and slide</b>Hold <kbd>Shift</kbd> going forward, or set it to toggle in Settings. Press <kbd>C</kbd> while running or sprinting to slide the way you are moving, sideways and backwards too.</div>
           <div><b>Strafe and hop</b>Tap the opposite direction to stop fast. In the air, hold <kbd>A</kbd> or <kbd>D</kbd>
             and turn the mouse the same way (no <kbd>W</kbd>) to gain speed. Press <kbd>Space</kbd> just before landing to keep it.</div>
           <div><b>Shoot</b>Left click fires, <b class="in">hold right click</b> aims down sights, <kbd>R</kbd> reloads.
             Pull the mouse down against the recoil.</div>
           <div><b>Weapons</b><kbd>1</kbd>–<kbd>9</kbd>, scroll wheel or <kbd>Q</kbd> swaps.
-            <kbd>4</kbd> takes out a grenade (again for the next kind), either mouse button throws it.</div>
+            <kbd>4</kbd> takes out a grenade (again for the next kind), then throws it: left button far, right button a short toss, both together in between. It leaves your hand when you let go.</div>
           <div><b>Health</b>Comes back on its own if you stay out of trouble for a few seconds.</div>
           <div><b>Matches</b><kbd>B</kbd> buy menu (free in Free-for-all), <kbd>1</kbd> main gun, <kbd>2</kbd> pistol, <kbd>3</kbd> knife, <kbd>4</kbd> grenades (again for the next kind),
             <kbd>5</kbd> second main gun. Walk over a dropped gun to take it; <kbd>E</kbd> swaps if you carry two.</div>
@@ -404,7 +406,7 @@
          <button class="ghost" id="restartbtn2">Restart run</button>
          <button class="ghost" id="exitbtn" type="button">Exit to menu</button>
          <button class="ghost" id="mutebtn">Sound: on</button>
-         <button class="ghost hidden" id="leavesquadbtn" type="button">Leave squad</button></p>
+         <button class="ghost hidden" id="leavesquadbtn" type="button">Leave friends</button></p>
       <p class="tag hidden" id="pausecoopnote" style="font-size:13px;color:#bfeaff">The game does <b>not</b> pause for other players while this menu is open — you can be hit. Resume fast.</p>
       <h2 class="steph">Settings</h2>
       <div id="pausesettings"></div>
