@@ -69,6 +69,8 @@ export function buyMenuTick(){
   if (open&&(S.inMenu||!S.G||S.G.over)) closeBuyMenu(false);
 }
 export function noteBought(id){ bought.push(id); }
+/* A new match: nothing bought yet. Not left to the first tick, because people shop before it. */
+export function buyMenuNewMatch(){ bought=[]; previous=[]; lastRound=1; }
 /* Remember last round's shopping for Re-buy. */
 export function buyMenuRound(round){
   if (round===lastRound) return;

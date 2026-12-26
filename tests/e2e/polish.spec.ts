@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { open } from './open';
 
 const hooks = (page: Page) => page.evaluate(() => (window as any).__deadGround.state());
-const slow = { timeout: 60_000 }; // the game runs in slow motion without a GPU
+const slow = { timeout: 170_000 }; // the game runs in slow motion without a GPU
 const deploy = async (page: Page) => {
   await open(page);
   await page.locator('#startbtn').click();
@@ -132,9 +132,11 @@ test('only the maps that exist are offered, and a saved deleted map moves to a r
   await page.locator('#startbtn').click();
   await expect.poll(async () => (await hooks(page)).locked, slow).toBe(true);
   await page.reload();
+  await page.locator('#startbtn:enabled').waitFor({ timeout: 60_000 });
   await page.locator('.mode[data-mode="ffa"]').click();
   await page.locator('#maprow button[data-map="temple"]').click();
   await page.reload();
+  await page.locator('#startbtn:enabled').waitFor({ timeout: 60_000 });
   await page.locator('.mode[data-mode="defuse"]').click();
   await expect(page.locator('#maprow button[data-map="temple"]')).toHaveAttribute('aria-pressed', 'true');
 });
@@ -358,6 +360,8 @@ test('defusal buy menu: columns, no armour, auto-buy, re-buy and a gun for a tea
   expect(await mine('money')).toBe(9000 - 2700);
   await page.keyboard.press('F3');
   await expect.poll(async () => (await mine('guns')).primary, slow).toBe(0);
+  await page.locator('[data-id="deagle"]').click();
+  await expect.poll(async () => (await mine('guns')).pistol, slow).toBe(15);
   await page.keyboard.press('Escape');
   await expect(page.locator('#buymenu')).toBeHidden();
 
@@ -366,11 +370,15 @@ test('defusal buy menu: columns, no armour, auto-buy, re-buy and a gun for a tea
   await expect.poll(async () => (await df()).phase, slow).toBe('live');
   const id = Object.keys((await df()).guns)[0]!;
   await expect.poll(async () => { await page.evaluate((i) => (window as any).__deadGround.test.claim(i, 'sniper', 1), id); return (await mine('guns')).primary; }, slow).toBeNull();
-  await expect.poll(async () => { await page.evaluate(() => (window as any).__deadGround.test.roundTime(0.05)); return (await df()).round; }, slow).toBe(2);
+  await expect.poll(async () => {
+    const d = await df();
+    if (d.round < 2) await page.evaluate(() => (window as any).__deadGround.test.roundTime(0.05)); // but leave round 2 its buy time
+    return d.round;
+  }, slow).toBe(2);
   await page.evaluate(() => (window as any).__deadGround.test.money(9000));
   await expect.poll(async () => { if (!(await page.locator('#buymenu').isVisible())) await page.keyboard.press('b'); return page.locator('#buymenu').isVisible(); }, slow).toBe(true);
   await page.keyboard.press('F4');
-  await expect.poll(async () => (await mine('guns')).primary, slow).toBe(0);
+  await expect.poll(async () => (await mine('guns')).pistol, slow).toBe(15); // the main gun may have been picked up instead of bought
 });
 
 test('every gun on sale can be fired, and shows its name', async ({ page }) => {

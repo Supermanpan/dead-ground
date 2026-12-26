@@ -79,10 +79,10 @@ test('the first hip shot is tight, the next ones spread, and aiming is never wor
   }));
   expect(fired).toBeGreaterThan(hip * 2);
   await page.mouse.down({ button: 'right' });
-  await expect.poll(async () => (await hooks(page)).ads, { timeout: 60_000 }).toBe(1);
-  await expect.poll(async () => (await hooks(page)).spread, { timeout: 60_000 }).toBeLessThanOrEqual(hip * 1.01); // once it has settled
+  await expect.poll(async () => (await hooks(page)).ads, { timeout: 150_000 }).toBe(1);
+  await expect.poll(async () => (await hooks(page)).spread, { timeout: 150_000 }).toBeLessThanOrEqual(hip * 1.01); // once it has settled
   await page.mouse.up({ button: 'right' });
-  await expect.poll(async () => (await hooks(page)).ads, { timeout: 60_000 }).toBe(0);
+  await expect.poll(async () => (await hooks(page)).ads, { timeout: 150_000 }).toBe(0);
 });
 
 test('XP is awarded at a quarter rate', async ({ page }) => {
@@ -182,7 +182,7 @@ test('a thrown grenade leaves the bag', async ({ page }) => {
   expect((await hooks(page)).nades.he).toBe(1);
   await page.keyboard.press('g'); // G does nothing any more
   await page.keyboard.press('4');
-  await expect.poll(async () => { const s = await hooks(page); return s.weapon === 'nade' && s.switchT <= 0; }, { timeout: 60_000 }).toBe(true);
+  await expect.poll(async () => { const s = await hooks(page); return s.weapon === 'nade' && s.switchT <= 0; }, { timeout: 150_000 }).toBe(true);
   expect((await hooks(page)).nades.he).toBe(1);
   await page.mouse.click(400, 300, { button: 'right' });
   await expect.poll(async () => (await hooks(page)).nades.he).toBe(0);
@@ -199,9 +199,9 @@ test('the Nova reloads one shell at a time', async ({ page }) => {
   await deploy(page);
   await page.evaluate(() => (window as any).__deadGround.test.unlock(1));
   await page.keyboard.press('2');
-  await expect.poll(async () => (await hooks(page)).switchT, { timeout: 60_000 }).toBeLessThanOrEqual(0);
+  await expect.poll(async () => (await hooks(page)).switchT, { timeout: 150_000 }).toBeLessThanOrEqual(0);
   await page.mouse.down();
-  await expect.poll(async () => (await hooks(page)).ammo[1], { timeout: 60_000 }).toBe(7);
+  await expect.poll(async () => (await hooks(page)).ammo[1], { timeout: 150_000 }).toBe(7);
   await page.mouse.up();
   await page.keyboard.press('r');
   await expect.poll(async () => (await hooks(page)).ammo[1], { timeout: 90_000 }).toBe(8);
@@ -341,7 +341,7 @@ test('bomb defusal: a guest joins the other team', async ({ page }) => {
 
 test('strafing reaches run speed, a jump keeps it, and a counter-strafe stops', async ({ page }) => {
   await deploy(page);
-  const slow = { timeout: 60_000 }; // the game runs in slow motion without a GPU
+  const slow = { timeout: 150_000 }; // the game runs in slow motion without a GPU
   const speed = async () => (await hooks(page)).speed;
   await page.keyboard.down('a');
   await expect.poll(speed, slow).toBeGreaterThan(4);

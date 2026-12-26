@@ -24,7 +24,7 @@ import { restGun } from "../combat/restGun.js";
 import { canCarry, nadeCount, startNades } from "../combat/nades";
 import { clearNades } from "../combat/grenades.js";
 import { ZEUS } from "../game/arsenal";
-import { buyClock, buyMenuRound, closeBuyMenu, noteBought, registerShop, renderBuyMenu } from "./buyMenu.js";
+import { buyClock, buyMenuNewMatch, buyMenuRound, closeBuyMenu, noteBought, registerShop, renderBuyMenu } from "./buyMenu.js";
 import { chargeZeus } from "./ffaBuy.js";
 import { drawDrops } from "./drops.js";
 import { groundHeightAt } from "../world/zones.js";
@@ -69,6 +69,7 @@ export function dfReset(){
   ["df-prompt","df-bar","df-money"].forEach(function(i){ $(i).classList.add("hidden"); });
 }
 export function dfSetup(){
+  buyMenuNewMatch();
   dfReset();
   S.ffa.df={round:0,phase:"freeze",t:FREEZE_SECONDS,score:{ct:0,t:0},teams:{},money:{},kit:{},use:{},guns:{},drops:[],
     had:{ct:0,t:0},bomb:{carrier:null,x:0,y:0,z:0,planted:false,site:null},prog:0,who:null,need:1};
