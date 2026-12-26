@@ -205,10 +205,11 @@ document.addEventListener("mousemove", function(e){
   var dx=clamp(e.movementX,-500,500), dy=clamp(e.movementY,-500,500);
   var sens=S.mouseSens*0.022*Math.PI/180*zoomSens();
   S.player.yaw-=dx*sens;
-  /* pulling down against recoil uses up the kick before it moves your own aim */
+  /* down the sights, pulling down against recoil uses up the kick before it moves your own aim;
+     from the hip the mouse only moves your aim, as in Counter-Strike */
   var down=dy*sens;
   if (down>0&&S.G&&S.G.punchPitch>0){
-    var eaten=Math.min(S.G.punchPitch,down); S.G.punchPitch-=eaten; down-=eaten;
+    var eaten=Math.min(S.G.punchPitch,down*S.G.ads); S.G.punchPitch-=eaten; down-=eaten;
   }
   S.player.pitch=clamp(S.player.pitch-down,-1.45,1.45);
   S.swayX=clamp(S.swayX-dx*0.00035,-0.05,0.05);

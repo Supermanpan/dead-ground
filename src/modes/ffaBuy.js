@@ -5,12 +5,12 @@ import { magSize } from "../game/upgrades.js";
 import { ZEUS } from "../game/arsenal";
 import { NADE_MAX, NADE_NAMES, nadeCount, startNades } from "../combat/nades";
 import { sfx } from "../audio/gunSounds.js";
-import { NET, netSend, netSendStats } from "../net/common.js";
+import { NET, netSendStats } from "../net/common.js";
 import { showKillPop, updateHUD, updateWeaponUI } from "../ui/hud.js";
 import { BUY_CATEGORIES, BUY_ITEMS } from "./defuseRules";
 import { KNIFE, NADE, bestGun, owns, takeGun } from "./loadout";
 import { canHandOver, pickNade, startKit } from "./freeKit";
-import { me, wearArmor } from "./ffa.js";
+import { me } from "./ffa.js";
 import { registerShop, renderBuyMenu } from "./buyMenu.js";
 
 var kit=startKit(), given=startNades(), told=false;
@@ -20,7 +20,6 @@ function rack(){
   var G=S.G;
   G.unlocked=WEAPONS.map(function(w,i){ return i===KNIFE||(i===NADE?nadeCount(G.nades)>0:owns(kit.guns,i)); });
 }
-function sendWear(){ if (NET.mode==="guest") netSend({t:"ffaWear",wear:kit.wear}); else wearArmor(me(),kit.wear); }
 /* Every spawn: full magazines and a fresh bag of the grenades you picked. */
 export function ffaEquip(){
   var G=S.G;
@@ -33,7 +32,7 @@ export function ffaEquip(){
 export function ffaKitSpawned(){
   netSendStats();
   if (told) return;
-  told=true; sendWear();                 /* the host starts every match not knowing what you wear */
+  told=true;
   showKillPop("Press B to pick any gun — free");
 }
 function buy(item){
@@ -57,9 +56,6 @@ function buy(item){
     else if (alive) showKillPop(NADE_NAMES[item.nade]+" ready for your next life");
     var held=G.weapon; rack();
     if (held===NADE&&!G.unlocked[NADE]) G.weapon=bestGun(kit.guns);
-  } else {
-    kit.wear=kit.wear===item.id?"":item.id;
-    sendWear();
   }
   sfx.pickup(); updateHUD(); updateWeaponUI(); renderBuyMenu();
 }
@@ -70,12 +66,12 @@ export function initFfaBuy(){
     card:function(item){
       if (item.gun!==undefined) return owns(kit.guns,item.gun)?{label:"Equipped",owned:true,off:true}:{label:"Free"};
       if (item.nade) return kit.nades[item.nade]?{label:"×"+kit.nades[item.nade]+(NADE_MAX[item.nade]>1?" of "+NADE_MAX[item.nade]:""),owned:true}:{label:"Free"};
-      return kit.wear===item.id?{label:"Wearing",owned:true}:{label:"Free"};
+      return {label:"Free"};
     },
     buy:buy,
     money:function(){ return "Everything is free"; },
     clock:function(){ return ["Your picks stay after you die",""]; },
-    hint:"Two main guns, one pistol, four grenades. Click armour or grenades again to put them back.",
+    hint:"Two main guns, one pistol, four grenades. Click grenades again to put them back.",
     color:function(){ return (NET.players[me()]||{}).color||"#e08a2a"; },
     blocked:function(){ return !S.ffa||S.ffa.over||S.paused||NET.pauseOverlay?"":false; }
   });

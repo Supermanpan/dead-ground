@@ -57,7 +57,7 @@ export function newGame(){
     reserve:WEAPONS.map(function(w){ return w.reserve; }),
     unlocked:[false,false,true,false,false,false,false,false],
     fireT:0, reloadT:0, switchT:0, ads:0, adsHeld:false,
-    recoil:0, recoilIdx:0, sinceShot:9, punchYaw:0, punchPitch:0, spreadBloom:0, shake:0, over:false, started:true,
+    recoil:0, recoilIdx:0, sinceShot:9, punchYaw:0, punchPitch:0, sprayIdx:0, sprayYaw:0, sprayPitch:0, spreadBloom:0, shake:0, over:false, started:true,
     adrenalineT:0, groanT:2, decoyCd:0, orbitalCd:0, overdriveT:0,
     generatorOn:false, zone:"", staticT:0,
     coresRun:0, coresBanked:false, boss:null, objective:null,

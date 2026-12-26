@@ -338,7 +338,7 @@ test('defusal: the dead drop their guns and others pick them up', async ({ page 
   expect((await df()).drops).toEqual([]);
 });
 
-test('defusal buy menu: columns, armour, auto-buy, re-buy and a gun for a team-mate', async ({ page }) => {
+test('defusal buy menu: columns, no armour, auto-buy, re-buy and a gun for a team-mate', async ({ page }) => {
   await open(page);
   await page.locator('.mode[data-mode="defuse"]').click();
   await page.locator('#startbtn').click();
@@ -350,15 +350,13 @@ test('defusal buy menu: columns, armour, auto-buy, re-buy and a gun for a team-m
   await expect(page.locator('#buylist .buycol')).toHaveCount(6);
   await expect.poll(async () => (await hooks(page)).locked, slow).toBe(false); // the mouse is free to click
   await expect(page.locator('#paused')).toBeHidden();
-  await page.locator('[data-id="vest"]').click();
-  await expect.poll(() => mine('armor'), slow).toEqual({ points: 100, helmet: false });
-  await expect(page.locator('[data-id="helmet"] em')).toHaveText('$350');
+  await expect(page.locator('#buylist [data-id="vest"], #buylist [data-id="helmet"]')).toHaveCount(0);
+  await expect(page.locator('#armorstat')).toBeHidden();
   await page.locator('[data-id="rifle"]').click({ modifiers: ['Control'] });
   await expect.poll(async () => (await df()).drops.length, slow).toBe(1);
   expect((await mine('guns')).primary).toBeNull();
-  expect(await mine('money')).toBe(9000 - 650 - 2700);
+  expect(await mine('money')).toBe(9000 - 2700);
   await page.keyboard.press('F3');
-  await expect.poll(async () => (await mine('armor')).helmet, slow).toBe(true);
   await expect.poll(async () => (await mine('guns')).primary, slow).toBe(0);
   await page.keyboard.press('Escape');
   await expect(page.locator('#buymenu')).toBeHidden();
@@ -373,7 +371,6 @@ test('defusal buy menu: columns, armour, auto-buy, re-buy and a gun for a team-m
   await expect.poll(async () => { if (!(await page.locator('#buymenu').isVisible())) await page.keyboard.press('b'); return page.locator('#buymenu').isVisible(); }, slow).toBe(true);
   await page.keyboard.press('F4');
   await expect.poll(async () => (await mine('guns')).primary, slow).toBe(0);
-  expect((await mine('armor')).helmet).toBe(true);
 });
 
 test('every gun on sale can be fired, and shows its name', async ({ page }) => {
@@ -402,7 +399,7 @@ test('defusal: a bought pistol takes slot 2, and the Zeus shares slot 3', async 
   await expect.poll(async () => (await hooks(page)).locked, slow).toBe(true);
   await page.evaluate(() => (window as any).__deadGround.test.money(9000));
   await page.keyboard.press('b');
-  await expect(page.locator('#buylist .buycard')).toHaveCount(34); // everything but the defuse kit
+  await expect(page.locator('#buylist .buycard')).toHaveCount(32); // everything but the defuse kit
   await page.locator('[data-id="deagle"]').click();
   await page.locator('[data-id="zeus"]').click();
   await page.locator('[data-id="scar20"]').click();
@@ -435,14 +432,13 @@ test('free for all buy menu: everything is free, any time, and kept after dying'
   await expect.poll(async () => (await s()).weapon, slow).toBe('rifle');
   await page.keyboard.press('b');
   await expect(page.locator('#buylist .buycol')).toHaveCount(6);
-  await expect(page.locator('#buylist .buycard')).toHaveCount(34);
+  await expect(page.locator('#buylist .buycard')).toHaveCount(32);
   expect(await page.locator('#buylist .buycard em').allTextContents()).not.toContainEqual(expect.stringContaining('$'));
   await expect(page.locator('#buyauto')).toBeHidden();
-  for (const id of ['deagle', 'zeus', 'negev', 'helmet', 'smoke']) await page.locator(`#buylist [data-id="${id}"]`).click();
+  for (const id of ['deagle', 'zeus', 'negev', 'smoke']) await page.locator(`#buylist [data-id="${id}"]`).click();
   await expect.poll(async () => (await s()).weapon, slow).toBe('negev');
   expect((await s()).nades).toMatchObject({ he: 1, flash: 1, smoke: 1 });
   const id = await page.evaluate(() => (window as any).__deadGround.net.state().myId);
-  await expect.poll(async () => (await s()).ffa.stats[id].armor, slow).toEqual({ points: 100, helmet: true });
   await page.keyboard.press('b');
   await expect(page.locator('#buymenu')).toBeHidden();
   await expect(page.locator('#slots')).toContainText('Desert Eagle');
@@ -452,16 +448,10 @@ test('free for all buy menu: everything is free, any time, and kept after dying'
   await page.keyboard.press('b');
   await page.locator('#buylist [data-id="m4a4"]').click();
   await expect.poll(async () => (await s()).ffa.stats[id].dead, slow).toBe(false);
-  await expect.poll(async () => (await s()).ffa.stats[id].armor.points, slow).toBe(100);
   const guns = (await s()).ffa.kit.guns;
   expect(guns.zeus).toBe(true);
   expect((await s()).nades.smoke).toBe(1);
   await expect(page.locator('#slots')).toContainText('M4A4');
-
-  // a guest's armour is kept by the host, and nonsense is ignored
-  const guestId = Object.keys((await s()).ffa.stats).find((x) => x !== id)!;
-  await page.evaluate(() => (window as any).guest.send({ t: 'ffaWear', wear: 'vest' }));
-  await expect.poll(async () => (await s()).ffa.stats[guestId].armor.points, slow).toBe(100);
   expect(errors).toEqual([]);
 });
 
@@ -736,34 +726,6 @@ test('a failed objective makes the next wave harder, once', async ({ page }) => 
   expect((await hooks(page)).wave).toBe(3);
   expect((await hooks(page)).waveSize).toBeLessThan(hard * 1.4);
   expect(await run(brute + '[0][1]')).toBeLessThan(tough);
-});
-
-test('armour lies on the ground in free for all, refills you and comes back later', async ({ page }) => {
-  await open(page);
-  await page.locator('.mode[data-mode="ffa"]').click();
-  await page.locator('#coopname').fill('Host');
-  await page.evaluate(() => {
-    const w = window as any, net = w.__deadGround.net;
-    net.blockTransports({ peerjs: true, mqtt: true });
-    net.host(); w.guest = net.mockGuest('Ann'); net.startCoop();
-  });
-  const armor = () => page.evaluate(() => (window as any).__deadGround.test.armor());
-  await expect.poll(async () => (await armor()).length, slow).toBeGreaterThan(3);
-  const all = await armor(), [a, b] = all;
-  expect((await hooks(page)).armor).toBe(0);
-  await page.evaluate(([x, y, z]) => (window as any).__deadGround.test.teleport(x, z, y), a);
-  await expect.poll(async () => (await hooks(page)).armor, slow).toBe(100);
-  await expect.poll(async () => (await armor()).length, slow).toBe(all.length - 1);
-  // a guest takes one as well, and hears about it
-  await expect.poll(async () => page.evaluate(([x, y, z]) => {
-    const g = (window as any).guest;
-    const me = (Object.values((window as any).__deadGround.net.state().players) as any[]).find((p) => p.name === 'Ann');
-    const d = Math.hypot(x - me.x, z - me.z), k = Math.min(1, 20 / (d || 1)); // the host refuses longer leaps
-    g.send({ t: 'input', x: me.x + (x - me.x) * k, y, z: me.z + (z - me.z) * k, yaw: 0, pitch: 0, weapon: 0, hp: 100, maxhp: 100, grounded: true });
-    return g.sent.some((m: { t: string }) => m.t === 'ffaArmor');
-  }, b), slow).toBe(true);
-  const state = await page.evaluate(() => (window as any).guest.sent.filter((m: { t: string }) => m.t === 'ffaState').pop().ar);
-  expect(state.length).toBe(all.length);
 });
 
 test('other players can be heard running, and not when they crouch', async ({ page }) => {

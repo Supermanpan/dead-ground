@@ -1,6 +1,7 @@
 import { MATCH_GUNS } from '../game/arsenal';
+import { VIEW_SHARE, hasSpray, hipCone, sprayStep } from './spray';
 
-/** Call of Duty-style gunfeel: tight when aiming, loose from the hip, recoil you pull down. Radians. */
+/** Gunfeel. Aimed: Call of Duty style, tight, with a kick you pull down. From the hip: Counter-Strike sprays (see spray). Radians. */
 export interface Offset {
   /** Positive turns left, matching player yaw. */
   yaw: number;
@@ -47,6 +48,23 @@ export function recoilKick(id: string, index: number, ads: number): Offset {
   return { yaw: Math.sin(index * 0.7 + 0.6) * f.side * scale || 0, pitch: f.up * first * scale };
 }
 
+/**
+ * What a shot does to the next one: `view` turns the camera, `extra` bends the bullets further than the view shows.
+ * Down the sights that is the kick above and nothing else; from the hip it is the gun's spray.
+ */
+export function shotKick(id: string, index: number, sprayIndex: number, ads: number): { view: Offset; extra: Offset } {
+  const aimed = recoilKick(id, index, ads);
+  if (ads >= 1 || !hasSpray(id)) return { view: aimed, extra: { yaw: 0, pitch: 0 } };
+  const f = feel(id);
+  const step = sprayStep(id, sprayIndex, f.up * 1.15, f.side * 0.6);
+  const hip = 1 - Math.max(0, ads);
+  const mix = (a: number, b: number) => a * (1 - hip) + b * VIEW_SHARE * hip;
+  return {
+    view: { yaw: mix(aimed.yaw, step.yaw), pitch: mix(aimed.pitch, step.pitch) },
+    extra: { yaw: step.yaw * (1 - VIEW_SHARE) * hip, pitch: step.pitch * (1 - VIEW_SHARE) * hip },
+  };
+}
+
 export interface Stance {
   ads: number;
   /** Speed as a share of run speed, 0 to about 1.5. */
@@ -63,14 +81,15 @@ export const FIRST_SHOT = 0.95;
 /** How far the gun has come to rest, given the seconds since it last fired. */
 export const settled = (since: number): number => Math.max(0, Math.min(1, (since - 0.2) / 0.25));
 
-/** Cone half-width. Moving barely matters down the sights. */
+/** Cone half-width. Moving barely matters down the sights; from the hip you have to stand still to shoot straight. */
 export function aimSpread(id: string, s: Stance): number {
   const f = feel(id);
   const ads = Math.max(0, Math.min(1, s.ads));
   const speed = Math.max(0, Math.min(1.5, s.speed));
   const hip = (f.hip * (1 + 0.45 * speed) + s.bloom) * (1 - FIRST_SHOT * (s.settled ?? 0));
   const aimed = Math.min(hip, f.ads + (f.ads > 0.03 ? 0 : 0.003 * speed)); // aiming never makes it worse
-  let spread = hip + (aimed - hip) * ads;
+  const loose = hipCone(id, hip, f.hip, speed, s.bloom);
+  let spread = loose + (aimed - loose) * ads;
   if (s.crouch) spread *= 0.75;
   if (s.air) spread += 0.045;
   return spread;

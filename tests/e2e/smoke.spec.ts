@@ -77,7 +77,7 @@ test('the first hip shot is tight, the next ones spread, and aiming is never wor
     d.test.fire();
     (function look() { const s = d.state(); if (s.shots > before) done(s.spread); else requestAnimationFrame(look); })();
   }));
-  expect(fired).toBeGreaterThan(hip * 10);
+  expect(fired).toBeGreaterThan(hip * 2);
   await page.mouse.down({ button: 'right' });
   await expect.poll(async () => (await hooks(page)).ads, { timeout: 60_000 }).toBe(1);
   await expect.poll(async () => (await hooks(page)).spread, { timeout: 60_000 }).toBeLessThanOrEqual(hip * 1.01); // once it has settled

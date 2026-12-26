@@ -10,8 +10,6 @@ import { showKillPop } from "../ui/hud.js";
 
 /* drawn here, not taken from anywhere */
 var ART={
-  vest:'<path d="M14 8c3 3 5 4 10 4s7-1 10-4l7 4-2 9 2 5v14H7V26l2-5-2-9z"/>',
-  helmet:'<path d="M14 24c3 2 5 3 10 3s7-1 10-3l7 3-2 6 2 4v6H7v-6l2-4-2-6z"/><path d="M12 19C12 9 17 4 25 4s12 6 12 13v3h-7l-2-3H12z"/>',
   kit:'<path d="M12 6l14 17 3-3 3 3-4 4 14 9-3 5-15-11-3 3-3-3 2-3L8 9z"/><path d="M40 9L29 19l3 3L44 13z"/>',
   /* zombie supplies */
   armor:'<path d="M14 8c3 3 5 4 10 4s7-1 10-4l7 4-2 9 2 5v14H7V26l2-5-2-9z"/>',

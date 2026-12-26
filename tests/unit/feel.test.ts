@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { aimSpread, recoilKick, settled } from '../../src/combat/ballistics';
+import { aimSpread, recoilKick, settled, shotKick } from '../../src/combat/ballistics';
 import { MOVE, airMove, clipVelocity, groundMove, runSpeed, type Velocity } from '../../src/game/movement';
 
 const run = (vel: Velocity, wishX: number, seconds: number, max = runSpeed('rifle')) => {
@@ -61,14 +61,17 @@ describe('movement', () => {
 
 describe('ballistics', () => {
   const stance = { ads: 0, speed: 0, air: false, crouch: false, bloom: 0 };
-  it('is loose from the hip and tight down the sights, even on the move', () => {
-    expect(aimSpread('rifle', stance)).toBeGreaterThan(0.02);
+  it('from the hip is steady standing still and loose on the move; down the sights it is tight either way', () => {
+    expect(aimSpread('rifle', stance)).toBeLessThan(0.01);
+    expect(aimSpread('rifle', { ...stance, speed: 1 })).toBeGreaterThan(0.045);
+    expect(aimSpread('sniper', stance)).toBeGreaterThan(0.08); // no scope, no chance
+    expect(aimSpread('shotgun', stance)).toBe(0.055);
     expect(aimSpread('rifle', { ...stance, ads: 1, speed: 1 })).toBeLessThan(0.006);
   });
-  it('puts the first shot from the hip within 5% of the full cone, and loosens in a burst', () => {
+  it('puts the first shot from the hip almost exactly on the crosshair, and loosens in a burst', () => {
     for (const id of ['rifle', 'pistol', 'smg', 'lmg']) {
       const loose = aimSpread(id, stance);
-      expect(aimSpread(id, { ...stance, settled: 1 })).toBeCloseTo(loose * 0.05);
+      expect(aimSpread(id, { ...stance, settled: 1 })).toBeLessThan(0.003);
       expect(aimSpread(id, { ...stance, settled: settled(0.1) })).toBe(loose); // still firing
     }
     expect(settled(0.5)).toBe(1);
@@ -78,5 +81,34 @@ describe('ballistics', () => {
     expect(recoilKick('rifle', 3, 0).pitch).toBeGreaterThan(0);
     expect(recoilKick('rifle', 3, 1).pitch).toBeLessThan(recoilKick('rifle', 3, 0).pitch);
     expect(recoilKick('rifle', 3, 0)).toEqual(recoilKick('rifle', 3, 0));
+  });
+  it('leaves aimed fire exactly as it was', () => {
+    for (const id of ['rifle', 'm4a4', 'smg', 'pistol', 'shotgun', 'sniper', 'negev'])
+      for (const i of [0, 1, 9, 25]) expect(shotKick(id, i, i, 1)).toEqual({ view: recoilKick(id, i, 1), extra: { yaw: 0, pitch: 0 } });
+    expect(aimSpread('rifle', { ...stance, ads: 1 })).toBeCloseTo(0.0015);
+  });
+  it('sprays from the hip along a path: up first, then across, the same every time', () => {
+    const path = (id: string, n: number) => {
+      const at = { x: 0, y: 0, seen: 0 };
+      const all = [{ ...at }];
+      for (let i = 0; i < n; i++) {
+        const k = shotKick(id, i, i, 0);
+        at.x -= k.view.yaw + k.extra.yaw;
+        at.y += k.view.pitch + k.extra.pitch;
+        at.seen += k.view.pitch;
+        all.push({ ...at });
+      }
+      return all;
+    };
+    const ak = path('rifle', 29);
+    expect(ak[8]!.y).toBeGreaterThan(Math.abs(ak[8]!.x) * 5);
+    expect(ak[29]!.y - ak[12]!.y).toBeLessThan(ak[8]!.y * 0.35); // it stops climbing
+    const across = ak.slice(9).map((p) => p.x);
+    expect(Math.max(...across) - Math.min(...across)).toBeGreaterThan(0.08);
+    expect(ak[8]!.seen).toBeLessThan(ak[8]!.y * 0.6); // the bullets go higher than the view
+    expect(path('rifle', 29)).toEqual(ak);
+    const negev = path('negev', 149); // a long belt must not wander off
+    expect(Math.max(...negev.map((p) => Math.abs(p.x)))).toBeLessThan(0.25);
+    expect(negev[149]!.y).toBeLessThan(0.3);
   });
 });

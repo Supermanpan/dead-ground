@@ -47,8 +47,6 @@ export interface BuyItem {
 
 const own = (id: string, cat: BuyCategory, price: number): BuyItem => ({ id, name: matchGun(id)!.name, cat, price, gun: gunIndex(id) });
 export const BUY_ITEMS: ReadonlyArray<BuyItem> = [
-  { id: 'vest', name: 'Kevlar Vest', cat: 'equipment', price: 650 },
-  { id: 'helmet', name: 'Kevlar + Helmet', cat: 'equipment', price: 1000 },
   own('zeus', 'equipment', 200),
   { id: 'kit', name: 'Defuse Kit', cat: 'equipment', price: 400, ctOnly: true },
   { id: 'pistol', name: 'USP-S', cat: 'equipment', price: 200, gun: 2 },
@@ -84,30 +82,7 @@ export const BUY_ITEMS: ReadonlyArray<BuyItem> = [
   { id: 'decoy', name: 'Decoy', cat: 'grenades', price: 50, nade: 'decoy' },
 ];
 
-export interface Armor {
-  points: number;
-  helmet: boolean;
-}
-export const noArmor = (): Armor => ({ points: 0, helmet: false });
-/** Whether there is nothing left to gain from buying this. */
-export const armorOwned = (id: string, a: Armor): boolean => a.points >= 100 && (id === 'vest' || a.helmet);
-/** Adding a helmet to a fresh vest costs only the difference. */
-export const armorPrice = (item: BuyItem, a: Armor): number =>
-  item.id === 'helmet' && a.points >= 100 && !a.helmet ? 350 : item.price;
-
-/** Share of the damage that still reaches you through armour, by weapon. */
-const PIERCE: Record<string, number> = {
-  rifle: 0.775, shotgun: 0.5, pistol: 0.505, smg: 0.625, sniper: 0.975, lmg: 0.8, knife: 0.85, he: 0.6,
-};
-export function throughArmor(damage: number, weapon: string, head: boolean, a: Armor): { health: number; armor: Armor } {
-  const pierce = PIERCE[weapon] ?? matchGun(weapon)?.pierce;
-  if (pierce === undefined || a.points <= 0 || (head && !a.helmet)) return { health: damage, armor: a };
-  const health = Math.round(damage * pierce);
-  const points = Math.max(0, Math.round(a.points - (damage - health) / 2));
-  return { health, armor: { points, helmet: a.helmet && points > 0 } };
-}
-
-/** One sensible basket for the money: a gun, then armour, then a kit and grenades. */
+/** One sensible basket for the money: a gun, then a kit and grenades. */
 export function autoBuy(money: number, side: Side, owned: (id: string) => boolean): string[] {
   const out: string[] = [];
   const price = (id: string) => BUY_ITEMS.find((i) => i.id === id)!.price;
@@ -118,9 +93,8 @@ export function autoBuy(money: number, side: Side, owned: (id: string) => boolea
     return true;
   };
   if (!BUY_ITEMS.some((i) => ['smgs', 'midtier', 'rifles'].includes(i.cat) && owned(i.id))) {
-    if (!take('rifle')) for (const id of ['smg', 'shotgun']) if (money >= price(id) + 650 && take(id)) break;
+    if (!take('rifle')) for (const id of ['smg', 'shotgun']) if (take(id)) break;
   }
-  if (!take('helmet') && !owned('helmet')) take('vest');
   if (side === 'ct') take('kit');
   for (const id of ['smoke', 'flash', 'he', 'molotov']) take(id);
   return out;

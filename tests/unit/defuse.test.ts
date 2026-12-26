@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { autoBuy, canJoin, matchResult, pay, pickTeam, roundWinner, throughArmor, type RoundState } from '../../src/modes/defuseRules';
+import { autoBuy, canJoin, matchResult, pay, pickTeam, roundWinner, BUY_ITEMS, type RoundState } from '../../src/modes/defuseRules';
 import { CELL, PROPS, PROP_SIZE, SITES, SIZE, SPAWNS, cellX, cellZ, isOpen, siteAt } from '../../src/modes/infernoLayout';
 
 const live: RoundState = { phase: 'live', t: 60, aliveT: 2, aliveCt: 2, hadT: 2, hadCt: 2 };
@@ -26,18 +26,14 @@ describe('defusal rules', () => {
   });
 });
 
-describe('armour and auto-buy', () => {
-  it('softens hits, wears down, and leaves an uncovered head alone', () => {
-    const vest = { points: 100, helmet: false };
-    expect(throughArmor(34, 'rifle', false, vest)).toEqual({ health: 26, armor: { points: 96, helmet: false } });
-    expect(throughArmor(48, 'rifle', true, vest).health).toBe(48);
-    expect(throughArmor(48, 'rifle', true, { points: 100, helmet: true }).health).toBe(37);
-    expect(throughArmor(34, 'rifle', false, { points: 0, helmet: false }).health).toBe(34);
+describe('auto-buy', () => {
+  it('sells no armour', () => {
+    expect(BUY_ITEMS.filter((x) => /vest|helmet|armou?r/i.test(x.id + x.name))).toEqual([]);
   });
   it('never spends more than you have', () => {
-    expect(autoBuy(800, 't', () => false)).toEqual(['vest']);
-    expect(autoBuy(4100, 'ct', () => false)).toEqual(['rifle', 'helmet', 'kit']);
-    expect(autoBuy(2200, 't', () => false)).toEqual(['smg', 'vest']);
+    expect(autoBuy(800, 't', () => false)).toEqual(['smoke', 'flash', 'he']);
+    expect(autoBuy(4100, 'ct', () => false)).toEqual(['rifle', 'kit', 'smoke', 'flash', 'he']);
+    expect(autoBuy(2200, 't', () => false)).toEqual(['smg', 'smoke', 'flash']);
   });
 });
 

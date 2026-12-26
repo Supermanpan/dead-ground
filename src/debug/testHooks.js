@@ -12,7 +12,6 @@ import { modelNames } from "../render/models.js";
 import { menuMusicSeek, menuMusicState } from "../audio/menuMusic.js";
 import { heardSteps } from "../net/players.js";
 import { flyingCases } from "../render/gunKick.js";
-import { armorReady } from "../modes/armorSpots.js";
 import { endObjective } from "../game/meta.js";
 import { bulletHoles, setPaintball, updateBulletHoles } from "../render/bulletHoles.js";
 import { solidRay, wallBetween } from "../world/shotWorld.js";
@@ -81,7 +80,7 @@ window.__deadGround={gunSoundSel:gunSoundSel, GUN_PROFILES:GUN_PROFILES,
   }};
 window.__deadGround.move=MOVE;
 window.__deadGround.state=function(){
-  return {mode:S.gameMode, punch:S.G?S.G.punchPitch:0, slide:S.G?S.G.slideT:0, holdStill:!!S.holdStill, ffa:S.ffa?JSON.parse(JSON.stringify(S.ffa)):null, wave:S.G?S.G.wave:0,waveSize:S.G?S.G.waveSize:0,hardWave:S.G?S.G.hardWave||0:0,armor:S.player.armor,kills:S.G?S.G.kills:0,level:S.G?S.G.level:0,
+  return {mode:S.gameMode, punch:S.G?S.G.punchPitch:0, spray:S.G?S.G.sprayPitch:0, slide:S.G?S.G.slideT:0, holdStill:!!S.holdStill, ffa:S.ffa?JSON.parse(JSON.stringify(S.ffa)):null, wave:S.G?S.G.wave:0,waveSize:S.G?S.G.waveSize:0,hardWave:S.G?S.G.hardWave||0:0,armor:S.player.armor,kills:S.G?S.G.kills:0,level:S.G?S.G.level:0,
     zombies:S.G?S.G.zombies.filter(function(z){return !z.dead;}).length:0,
     types:S.G?S.G.zombies.filter(function(z){return !z.dead;}).map(function(z){return z.type;}):[],
     turrets:S.turrets.length,drones:S.drones.length,medDrones:S.medDrones.length,
@@ -163,7 +162,6 @@ window.__deadGround.test={
     return shielded(a,{x:x,y:y,z:z},{x:tx,y:ty,z:tz}); },
   steps:function(){ return heardSteps; }, cases:flyingCases, paint:setPaintball,
   marks:function(){ return bulletHoles().map(function(h){ return h.paint; }); },
-  armor:function(){ return armorReady().map(function(s){ return [s.x,s.y,s.z]; }); },
   nextWave:function(){ nextWave(); },
   endMatch:function(){ if (S.ffa) S.ffa.time=0; else gameOver(); },
   bodyHit:function(z,from,dir){ z.mesh.posedAt=0; return hitBody(z.type,z.mesh,new THREE.Vector3(from.x,from.y,from.z),new THREE.Vector3(dir.x,dir.y,dir.z)); },

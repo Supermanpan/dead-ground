@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canHandOver, cleanWear, pickNade, startKit } from '../../src/modes/freeKit';
+import { canHandOver, pickNade, startKit } from '../../src/modes/freeKit';
 import { MATCH_GUNS } from '../../src/game/arsenal';
 import { GUN_PRICES } from '../../src/game/economy';
 import { fits, ATTACHMENTS } from '../../src/game/attachments';
@@ -22,9 +22,6 @@ describe('free-for-all kit', () => {
     expect(canHandOver({ ...bag, he: 1 }, 'he')).toBe(false);
     expect(canHandOver({ ...bag, he: 1 }, 'smoke')).toBe(true);
     expect(canHandOver({ he: 1, flash: 2, smoke: 1, molotov: 0, decoy: 0 }, 'molotov')).toBe(false);
-  });
-  it('ignores nonsense armour from the network', () => {
-    expect([cleanWear('helmet'), cleanWear('tank'), cleanWear(undefined)]).toEqual(['helmet', '', '']);
   });
 });
 

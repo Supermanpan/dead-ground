@@ -15,11 +15,12 @@ import { showKillPop, updateHUD, updateWeaponUI } from "../ui/hud.js";
 import { NET, netBroadcast, netBroadcastRoster, netSend, netSendStats, netSendTo } from "../net/common.js";
 import { netRenderLobby } from "../net/lobby.js";
 import { applyDamage, ids, me, nameOf, position, showOver, standingsRows, stat } from "./ffa.js";
-import { BOMB_SECONDS, BUY_CATEGORIES, BUY_ITEMS, BUY_SECONDS, autoBuy, DEFUSE_SECONDS, armorOwned, armorPrice, noArmor, throughArmor, FREEZE_SECONDS, HALF_ROUNDS, KILL_MONEY,
+import { BOMB_SECONDS, BUY_CATEGORIES, BUY_ITEMS, BUY_SECONDS, autoBuy, DEFUSE_SECONDS, FREEZE_SECONDS, HALF_ROUNDS, KILL_MONEY,
   KIT_DEFUSE_SECONDS, LOSS_MONEY, OVER_SECONDS, PLANT_MONEY, PLANT_SECONDS, ROUND_SECONDS, START_MONEY,
   WIN_MONEY, canJoin, matchResult, pay, pickTeam, roundWinner } from "./defuseRules";
 import { defuseLayout, spawnHeight } from "./layouts";
 import { PISTOL, KNIFE, NADE, bestGun, gunToReplace, hasRoom, noGuns, owns, takeGun } from "./loadout";
+import { restGun } from "../combat/restGun.js";
 import { canCarry, nadeCount, startNades } from "../combat/nades";
 import { clearNades } from "../combat/grenades.js";
 import { ZEUS } from "../game/arsenal";
@@ -69,7 +70,7 @@ export function dfReset(){
 }
 export function dfSetup(){
   dfReset();
-  S.ffa.df={round:0,phase:"freeze",t:FREEZE_SECONDS,score:{ct:0,t:0},teams:{},money:{},kit:{},use:{},guns:{},armor:{},drops:[],
+  S.ffa.df={round:0,phase:"freeze",t:FREEZE_SECONDS,score:{ct:0,t:0},teams:{},money:{},kit:{},use:{},guns:{},drops:[],
     had:{ct:0,t:0},bomb:{carrier:null,x:0,y:0,z:0,planted:false,site:null},prog:0,who:null,need:1};
 }
 export function dfStartMatch(){
@@ -89,7 +90,7 @@ function startRound(wipe){
   ids().forEach(function(id){
     var s=stat(id), side=d.teams[id]||(d.teams[id]="t");
     var fresh=wipe||s.dead||!s.spawned;
-    if (fresh){ d.kit[id]=false; d.guns[id]=noGuns(); d.armor[id]=noArmor(); }
+    if (fresh){ d.kit[id]=false; d.guns[id]=noGuns(); }
     if (d.money[id]===undefined) d.money[id]=START_MONEY;
     var map=defuseLayout(S.mapId);
     var cell=map.SPAWNS[side][count[side]++%map.SPAWNS[side].length];
@@ -112,7 +113,7 @@ export function dfLateJoin(id){
   var d=df(), pl=NET.players[id];
   if (!d||!pl) return;
   assignTeams();
-  d.teams[id]=pl.team; d.money[id]=START_MONEY; d.guns[id]=noGuns(); d.armor[id]=noArmor();
+  d.teams[id]=pl.team; d.money[id]=START_MONEY; d.guns[id]=noGuns();
   var s=stat(id); s.hp=0; s.dead=true; pl.dead=true;
   netSendTo(id,{t:"ffaKill",killer:id,victim:id,late:true});
   netBroadcastRoster();
@@ -120,18 +121,11 @@ export function dfLateJoin(id){
 export function dfOnKill(killer,victim){
   var d=df();
   if (killer!==victim&&!sameTeam(killer,victim)) d.money[killer]=pay(d.money[killer]||0,KILL_MONEY);
-  d.kit[victim]=false; d.use[victim]=false; d.armor[victim]=noArmor();
+  d.kit[victim]=false; d.use[victim]=false;
   if (d.bomb.carrier===victim) dropBomb(position(victim));
   var g=gunsOf(victim), at=position(victim);
   [g.primary,g.extra,g.pistol].forEach(function(gun,i){ if (gun!==null&&gun!==PISTOL) dropGun(gun,at,i*0.45-0.4,victim); });
   d.guns[victim]=noGuns();
-}
-function armorOf(id){ var d=df(); return d.armor[id]||(d.armor[id]=noArmor()); }
-/* Host: wears the target's armour down and returns the damage that gets through. */
-export function dfArmor(id,dmg,weapon,head){
-  var hit=throughArmor(dmg,weapon,!!head,armorOf(id));
-  df().armor[id]=hit.armor;
-  return hit.health;
 }
 /* ---- guns on the ground (host) ---- */
 function gunsOf(id){ var d=df(); return d.guns[id]||(d.guns[id]=noGuns()); }
@@ -285,11 +279,9 @@ export function dfGuestMessage(msg){
   else if (msg.t==="dfBought") bought(msg.item,msg.gift);
 }
 function itemById(id){ return BUY_ITEMS.filter(function(i){ return i.id===id; })[0]; }
-function priceFor(id,item){ return armorPrice(item,armorOf(id)); }
 function hasItem(id,item){
   if (item.gun!==undefined) return owns(gunsOf(id),item.gun);
-  if (item.id==="kit") return !!df().kit[id];
-  return !item.nade&&armorOwned(item.id,armorOf(id));
+  return item.id==="kit"&&!!df().kit[id];
 }
 /* Host. A gift is a gun put on the ground for a team-mate instead of in your hands. */
 function sell(id,itemId,gift){
@@ -299,12 +291,9 @@ function sell(id,itemId,gift){
   if (item.ctOnly&&teamOf(id)!=="ct") return;
   gift=gift&&item.gun!==undefined&&item.gun!==ZEUS;
   if (!gift&&hasItem(id,item)) return;
-  var price=priceFor(id,item);
-  if ((d.money[id]||0)<price) return;
-  d.money[id]-=price;
+  if ((d.money[id]||0)<item.price) return;
+  d.money[id]-=item.price;
   if (item.id==="kit") d.kit[id]=true;
-  if (item.id==="vest") d.armor[id]={points:100,helmet:armorOf(id).helmet};
-  if (item.id==="helmet") d.armor[id]={points:100,helmet:true};
   if (gift){ dropGun(item.gun,position(id),0.6,id); d.drops[d.drops.length-1].gift=true; }
   else if (item.gun!==undefined) giveGun(id,item.gun);
   if (id===me()) bought(item.id,gift); else netSendTo(id,{t:"dfBought",item:item.id,gift:gift});
@@ -332,7 +321,7 @@ export function dfSpawn(m){
     G.weapon=G.prevWeapon=PISTOL; df().guns[me()]=noGuns(); equipNext=null; G.nades=startNades(); G.nades.he=0; G.nades.flash=0;
   }
   WEAPONS.forEach(function(w,i){ G.ammo[i]=magSize(i); G.reserve[i]=Infinity; });
-  G.reloadT=0; G.punchYaw=0; G.punchPitch=0; G.recoilIdx=0; G.slideT=0; G.zoom=0;
+  G.reloadT=0; restGun(); G.slideT=0; G.zoom=0;
   clearNades();
   $("respawn").classList.add("hidden");
   updateHUD(); updateWeaponUI();
@@ -351,7 +340,7 @@ function buy(item,opts){
   if (!item||!canBuy()) return;
   if (!(opts.gift&&item.gun!==undefined)&&hasItem(me(),item)) return;
   if (item.nade&&!canCarry(S.G.nades,item.nade)){ say("You cannot carry another"); return; }
-  if ((d.money[me()]||0)<priceFor(me(),item)){ say("Not enough money"); return; }
+  if ((d.money[me()]||0)<item.price){ say("Not enough money"); return; }
   if (authority()) sell(me(),item.id,!!opts.gift); else netSend({t:"dfBuy",item:item.id,gift:!!opts.gift});
 }
 var myMoney=function(){ return df().money[me()]||0; };
@@ -360,7 +349,7 @@ export function initDefuse(){
     categories:function(){ return BUY_CATEGORIES; },
     items:function(){ return BUY_ITEMS.filter(function(i){ return !i.ctOnly||teamOf(me())==="ct"; }); },
     card:function(item){
-      var owned=hasItem(me(),item), price=priceFor(me(),item);
+      var owned=hasItem(me(),item), price=item.price;
       return {label:owned?"Owned":"$"+price,owned:owned,off:owned||myMoney()<price};
     },
     auto:function(){
@@ -447,8 +436,6 @@ export function dfTick(dt){
   }
   if (!canBuy()) closeBuyMenu(!NET.dead);
   buyMenuRound(d.round); buyClock();
-  var arm=NET.dead?0:armorOf(id).points;
-  if (arm!==S.player.armor){ S.player.armor=arm; updateHUD(); renderBuyMenu(); }
 
   var can="";
   if (!NET.dead&&d.phase==="live"&&b.carrier===id&&defuseLayout(S.mapId).siteAt(p.x,p.z)&&S.player.grounded) can="plant";

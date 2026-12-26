@@ -1,5 +1,6 @@
 import { throwNade } from "./grenades.js";
 import { KNIFE_REACH } from "../modes/ffaRules";
+import { restGun } from "./restGun.js";
 import { showArmorMark } from "../ui/armorMark.js";
 import { solidRay } from "../world/shotWorld.js";
 import { addBulletHole } from "../render/bulletHoles.js";
@@ -10,7 +11,7 @@ import { difficulty } from "../game/difficulty";
 import { isPvp } from "../core/state.js";
 import { runSpeed } from "../game/movement";
 import { hitBody } from "./bodyHit.js";
-import { aimSpread, recoilKick, settled } from "./ballistics";
+import { aimSpread, settled, shotKick } from "./ballistics";
 import { ffaFlush, ffaTrace } from "../modes/ffa.js";
 import { spawnZombie } from "../game/spawning.js";
 import { kickGun } from "../render/gunKick.js";
@@ -45,7 +46,7 @@ export function switchWeapon(i){
   if (!S.G||i===S.G.weapon||S.G.switchT>0||S.G.over||!S.G.unlocked[i]) return;
   S.G.prevWeapon=S.G.weapon; S.G.weapon=i;
   S.G.switchT=0.34; S.G.reloadT=0; S.G.ads=0; S.G.zoom=0; S.G.boltT=0; S.G.cycleT=0;
-  S.G.recoilIdx=0; S.G.punchYaw=0; S.G.punchPitch=0;
+  restGun();
   sfx.swap(); updateWeaponUI();
 }
 export function startReload(){
@@ -74,7 +75,7 @@ export function currentSpread(){
   spread*=1-(1-gunMods(w).hipSpread)*(1-S.G.ads);   /* the laser helps the hip, not the sights */
   return spread;
 }
-/* Recoil really moves your aim; once you stop firing it settles back. Pulling the
+/* Recoil really moves your aim; once you stop firing it settles back. Down the sights, pulling the
    mouse down eats into it first (see input), so the view never sinks afterwards. */
 export function updateRecoil(dt){
   var w=WEAPONS[S.G.weapon];
@@ -84,6 +85,8 @@ export function updateRecoil(dt){
   var k=Math.min(1,dt*7);
   S.G.punchYaw=lerp(S.G.punchYaw,0,k);
   S.G.punchPitch=lerp(S.G.punchPitch,0,k);
+  /* the spray winds back at the same pace, so a short rest picks it up part of the way along */
+  S.G.sprayYaw=lerp(S.G.sprayYaw,0,k); S.G.sprayPitch=lerp(S.G.sprayPitch,0,k); S.G.sprayIdx=lerp(S.G.sprayIdx,0,k);
 }
 export function tryFire(dt){
   /* keep the leftover frame time so automatic fire holds its real RPM */
@@ -131,11 +134,12 @@ export function fireWeapon(w){
   var st=S.G.stats;
   camera.getWorldPosition(_origin);
   /* This shot leaves along the current aim, then kicks the view for the next. */
-  var off={yaw:S.G.punchYaw,pitch:S.G.punchPitch};
+  var hip=1-S.G.ads, off={yaw:S.G.punchYaw+S.G.sprayYaw*hip,pitch:S.G.punchPitch+S.G.sprayPitch*hip};   /* down the sights they go where you look */
   var spread=currentSpread();                    /* before this shot unsettles the gun */
-  var kick=recoilKick(w.id,Math.floor(S.G.recoilIdx),S.G.ads), mods=gunMods(w);
-  S.G.punchYaw+=kick.yaw*mods.kickSide; S.G.punchPitch=Math.min(0.3,S.G.punchPitch+kick.pitch*mods.kickUp);
-  S.G.recoilIdx+=1; S.G.sinceShot=0;
+  var kick=shotKick(w.id,Math.floor(S.G.recoilIdx),Math.round(S.G.sprayIdx),S.G.ads), mods=gunMods(w);
+  S.G.punchYaw+=kick.view.yaw*mods.kickSide; S.G.punchPitch=Math.min(0.3,S.G.punchPitch+kick.view.pitch*mods.kickUp);
+  S.G.sprayYaw+=kick.extra.yaw*mods.kickSide; S.G.sprayPitch+=kick.extra.pitch*mods.kickUp;
+  S.G.recoilIdx+=1; S.G.sprayIdx+=1; S.G.sinceShot=0;
   S.G.recoil=Math.min(1,S.G.recoil+w.kick*9);
   if (!w.melee) kickGun(w,!!w.dual&&!S.G.leftShot);
   /* muzzle flash */
