@@ -120,6 +120,7 @@
   .controls b{color:#fff;display:block;font-size:13.5px;letter-spacing:.04em;margin-bottom:2px}
   kbd{background:#1d241c;border:1px solid #46523e;border-bottom-width:3px;border-radius:4px;
     padding:0 6px;font-family:inherit;font-size:12px;font-weight:800;color:#fff;white-space:nowrap}
+  .big:disabled{opacity:.55;cursor:wait}
   .big{background:#c92e22;color:#fff;border:none;padding:16px 52px;font-size:19px;font-weight:900;
     letter-spacing:.14em;text-transform:uppercase;clip-path:polygon(12px 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%,0 12px);
     box-shadow:0 8px 34px rgba(201,46,34,.4)}

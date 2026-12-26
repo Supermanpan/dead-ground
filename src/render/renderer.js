@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { $ } from "../core/utils";
-import { texAsphalt, texConcrete, texRust } from "./textures.js";
+import { surface, tinted } from "./surfaces.js";
 
 export var renderer, scene, camera, hemi, moon, amb, MAT, GEO, obstacles;
 
@@ -42,7 +42,7 @@ window.addEventListener("resize", function(){
   renderer.setSize(window.innerWidth, window.innerHeight);
 });
 
-hemi = new THREE.HemisphereLight(0x8a86a0, 0x4a3426, 1.7);
+hemi = new THREE.HemisphereLight(0x8a86a0, 0x4a3426, 2.1);
 scene.add(hemi);
 moon = new THREE.DirectionalLight(0xffc49a, 2.1);
 moon.position.set(-38, 52, -24);
@@ -57,14 +57,14 @@ amb = new THREE.AmbientLight(0x333d4f, 0.78); scene.add(amb);
 
 /* shared materials / geometries */
 MAT = {
-  asphalt: new THREE.MeshStandardMaterial({map:texAsphalt, bumpMap:texAsphalt, bumpScale:2.2, roughness:0.86, metalness:0.04}),
-  concrete:new THREE.MeshStandardMaterial({map:texConcrete, bumpMap:texConcrete, bumpScale:1.6, roughness:0.92, metalness:0}),
-  darkConc:new THREE.MeshStandardMaterial({map:texConcrete, bumpMap:texConcrete, bumpScale:2, color:0xc4c6c0, roughness:0.95, emissive:0x262b34, emissiveMap:texConcrete}),
-  rust:    new THREE.MeshStandardMaterial({map:texRust, roughness:0.85, metalness:0.35}),
+  asphalt: surface("asphalt",0xf0f2f8,{wet:0.34,dirt:0.3,lit:0x141416}),
+  concrete:surface("concrete"),
+  darkConc:surface("concrete",0xd8dad4,{lit:0x262b34,seed:9}),
+  rust:    surface("rust",0xffffff,{metal:0.35}),
   steel:   new THREE.MeshStandardMaterial({color:0x3c4148, roughness:0.42, metalness:0.85}),
   blackMetal:new THREE.MeshStandardMaterial({color:0x1b1d20, roughness:0.48, metalness:0.8}),
-  wood:    new THREE.MeshStandardMaterial({color:0x6e4525, roughness:0.8, metalness:0}),
-  woodDark:new THREE.MeshStandardMaterial({color:0x4c3018, roughness:0.85, metalness:0}),
+  wood:    tinted("planks",0x6e4a2c),
+  woodDark:tinted("planks",0x4c3622),
   glass:   new THREE.MeshStandardMaterial({color:0x141c26, roughness:0.12, metalness:0.7}),
   tire:    new THREE.MeshStandardMaterial({color:0x121314, roughness:0.95}),
   rubble:  new THREE.MeshStandardMaterial({color:0x6d6f6a, roughness:1, flatShading:true}),
@@ -75,8 +75,6 @@ MAT = {
   white:   new THREE.MeshStandardMaterial({color:0xd8d8d2, roughness:0.6}),
   bag:     new THREE.MeshStandardMaterial({color:0x15171a, roughness:0.55, metalness:0.1})
 };
-MAT.asphalt.color.setRGB(1.32,1.34,1.42);
-MAT.concrete.color.setRGB(1.18,1.18,1.2);
 GEO = {};
 
 /* obstacles: axis-aligned boxes {x,z,hw,hd,h} */

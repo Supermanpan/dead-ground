@@ -5,7 +5,10 @@ import { canvasTex, glowSprite } from "../render/textures.js";
 import { scene } from "../render/renderer.js";
 import { mergeStatic } from "./infernoMap.js";
 import * as L from "./dunesideLayout";
-import { retroSkin } from "./retroSkin.js";
+import { duneSkin } from "./duneSkin.js";
+import { copySurface, foliage, surface } from "../render/surfaces.js";
+import { addModel, fitModel } from "../render/models.js";
+import { palmHead, tuft } from "./plants.js";
 
 var built=null;
 var TILE=3.2;
@@ -40,7 +43,7 @@ function block(w,h,d,tile){
 
 export function buildDuneside(){
   if (built) return built;
-  var skin=retroSkin(), px=L.px, up=L.up, roof=up(L.ROOF);
+  var skin=duneSkin(), px=L.px, up=L.up, roof=up(L.ROOF);
   var group=new THREE.Group(), marks=new THREE.Group(), flats={};
   function flat(color,glow){
     var k=color+"_"+(glow||0);
@@ -87,7 +90,7 @@ export function buildDuneside(){
   });
 
   /* ---- buildings: one wall per edge of the plan, then the roofs ---- */
-  var band=function(x,y){ return x>690?0x5f8079:(y<300?0x7c8a78:0xb8894a); };   /* long, CT, mid */
+  var paints={}, band=function(x,y){ return x>690?0x5f8079:(y<300?0x7c8a78:0xb8894a); };   /* long, CT, mid */
   L.walls().forEach(function(w){
     var tunnel=L.inTunnel(w.mx-w.nx*3,w.my-w.nz*3);
     var warm=w.mx<340||w.my>700;                    /* mud brick round B and the T side */
@@ -109,7 +112,7 @@ export function buildDuneside(){
     face(w.top-0.35,w.top,w.top-0.35,w.top,0.05,skin.trim,TILE);
     if (warm||len<2) return;
     /* a painted band that follows the ground */
-    var n=Math.ceil(len/1.5), paint=flat(band(w.mx,w.my));
+    var n=Math.ceil(len/1.5), color=band(w.mx,w.my), paint=paints[color]||(paints[color]=skin.paint(color));
     for (var k=0;k<n;k++){
       var at=function(f){ return [b[0]+(a[0]-b[0])*f,b[1]+(a[1]-b[1])*f]; };
       var p=at(k/n), q=at((k+1)/n);
@@ -125,7 +128,7 @@ export function buildDuneside(){
   }
   var rim=shape([[-160,-160],[1184,-160],[1184,1184],[-160,1184]],THREE.Shape);
   rim.holes.push(shape(L.OUTER,THREE.Path));
-  var caps=skin.sand.clone(); caps.side=THREE.DoubleSide; caps.shadowSide=THREE.DoubleSide;
+  var caps=copySurface(skin.sand); caps.side=THREE.DoubleSide; caps.shadowSide=THREE.DoubleSide;
   [rim].concat(L.BLOCKS.map(function(b){ return shape(b,THREE.Shape); })).forEach(function(s){
     var g=new THREE.ShapeGeometry(s), uv=g.attributes.uv;
     for (var i=0;i<uv.count;i++) uv.setXY(i,uv.getX(i)/4,uv.getY(i)/4);
@@ -143,6 +146,8 @@ export function buildDuneside(){
     var alongX=a.w>=a.d, long=Math.max(a.w,a.d), count=Math.max(1,Math.floor(long/3));
     for (var k=0;k<count;k++) [-1,1].forEach(function(side){
       var o=(k+0.5)*long/count-long/2, off=side*((alongX?a.d:a.w)/2+0.02);
+      var hole=new THREE.Group(); hole.position.set(a.x+(alongX?o:off),0,a.z+(alongX?off:o)); hole.rotation.y=alongX?(side>0?0:Math.PI):side*Math.PI/2; group.add(hole);
+      if (addModel(k%2?"vshutterb":"vshutterc",hole,0.85,roof+h*0.55)) return hole.traverse(function(q){ q.castShadow=false; });
       box(alongX?0.9:0.08,1.2,alongX?0.08:0.9,0x3a3028,a.x+(alongX?o:off),roof+h*0.55,a.z+(alongX?off:o));
     });
   });
@@ -178,19 +183,41 @@ export function buildDuneside(){
       add(new THREE.CylinderGeometry(r,r,0.24,12),flat(0x1c1a18),x*(w/2-0.1),r,z*d*0.32,g).rotation.z=Math.PI/2;
     }); });
   }
+  function model(kind,g,w,h,d){
+    if (kind==="crate") return fitModel(h>1.6?"vbigcrate":"vcrate",g,w,h,d);
+    if (kind==="blue") return fitModel("vbigcrate",g,w,h,d,0,0x7fd0dc);
+    if (kind==="barrel") return fitModel("barrelblue",g,w,h,d);
+    if (kind==="truck") return fitModel("vtruck",g,w,h,d);
+    if (kind!=="car") return false;
+    var side=new THREE.Group(); side.rotation.y=-Math.PI/2; g.add(side);           /* this one was made facing sideways */
+    return fitModel("car",side,d,h,w,0,0xe6d8bc);
+  }
   L.COVER.forEach(function(c){
     var g=new THREE.Group(), y=up(c[6]);
     g.position.set(px(c[1]),y,px(c[2])); g.rotation.y=-c[5]*Math.PI/180; group.add(g);
-    BUILD[c[0]](g,c[3]*L.CELL,up(c[7])-y,c[4]*L.CELL);
+    if (!model(c[0],g,c[3]*L.CELL,up(c[7])-y,c[4]*L.CELL)) BUILD[c[0]](g,c[3]*L.CELL,up(c[7])-y,c[4]*L.CELL);
   });
 
   /* ---- dressing ---- */
+  var seed=5, fronds=foliage("palm"), dry=foliage("grass",{color:0xd8c48c}), husk=surface("bark",0xe6d2b4,{round:true,size:1});
+  function R(){ seed=(seed*16807)%2147483647; return seed/2147483647; }
   [[520,850,0],[600,310,0],[705,270,0],[760,440,0],[985,300,0],[935,70,0],[770,70,0],[350,130,0],[40,420,0],[430,860,0],[40,640,0],[850,740,0]].forEach(function(p,i){
     var x=px(p[0]), z=px(p[1]), h=4.6+(i%3)*0.8;
-    add(new THREE.CylinderGeometry(0.14,0.24,h,8),flat(0x7d5d3a),x,roof+h/2,z);
-    for (var k=0;k<8;k++){
-      var leaf=new THREE.Group(); leaf.position.set(x,roof+h,z); leaf.rotation.y=k*Math.PI/4+i; group.add(leaf);
-      var blade=box(0.34,0.05,2.3,k%2?0x5d7f3a:0x4b6c30,0,-0.35,1.1,leaf); blade.rotation.x=0.38;
+    var lean=(R()-0.5)*0.9, turn=R()*6.28, trunk=new THREE.CylinderGeometry(0.15,0.25,h,12,14), p0=trunk.attributes.position;
+    for (var k=0;k<p0.count;k++){                          /* leaning, with the rings of old fronds */
+      var t=p0.getY(k)/h+0.5, ring=1+((t*18)%1)*0.16; p0.setX(k,p0.getX(k)*ring+Math.cos(turn)*lean*t*t); p0.setZ(k,p0.getZ(k)*ring+Math.sin(turn)*lean*t*t);
+    }
+    trunk.computeVertexNormals(); add(trunk,husk,x,roof+h/2,z);
+    add(palmHead(15,2.9,R),fronds,x+Math.cos(turn)*lean,roof+h-0.05,z+Math.sin(turn)*lean);
+  });
+  /* dry grass along the foot of the walls */
+  L.walls().forEach(function(w){
+    if (L.inTunnel(w.mx-w.nx*3,w.my-w.nz*3)) return;
+    var len=Math.hypot(w.x1-w.x0,w.z1-w.z0);
+    for (var k=0;k<len/3.2;k++){
+      if (R()<0.45) continue;
+      var f=R(), gx=w.x0+(w.x1-w.x0)*f-w.nx*0.16, gz=w.z0+(w.z1-w.z0)*f-w.nz*0.16;
+      add(tuft(0.25+R()*0.35,R),dry,gx,L.floorAt(gx-w.nx*0.2,gz-w.nz*0.2)-0.03,gz,null,false);
     }
   });
   /* a minaret over CT, to steer by */

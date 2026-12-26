@@ -117,4 +117,9 @@ initOutlinePicker();
 initTabScreen();
 dressGuns();
 dressBodies();
+loadModels('maps');
 prewarmZombies();
+// Only now does everything answer.
+const play = document.getElementById('startbtn');
+play.disabled = false;
+if (play.textContent === 'Loading…') play.textContent = 'Play solo';

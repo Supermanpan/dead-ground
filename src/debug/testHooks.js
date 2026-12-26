@@ -1,3 +1,8 @@
+import * as inferno from "../modes/infernoLayout";
+import * as duneside from "../modes/dunesideLayout";
+import * as temple from "../modes/templeLayout";
+import { setArena } from "../modes/arena.js";
+import { groundHeightAt } from "../world/zones.js";
 import * as THREE from "three";
 import { aimPose, holdGun } from "../render/bodies.js";
 import { portrait } from "../render/snapshots.js";
@@ -112,6 +117,10 @@ window.__deadGround.state=function(){
     upgrades:UPGRADES.map(function(u){return u.id;})};
 };
 window.__deadGround.test={
+  /* look at a match map without starting a match */
+  arena:function(mode,id){ S.mapId=id; setArena(mode); },
+  floor:function(x,z){ return groundHeightAt(x,z,99); },
+  spot:function(map,a,b){ return map==="c"?[inferno.cellX(a),inferno.cellZ(b)]:map==="d"?[duneside.px(a),duneside.px(b)]:[temple.wx(a),temple.wz(b)]; },
   /* the picture from the buy menu, for any character and gun */
   picture:function(who,gun){ return portrait(netBuildAvatar({color:"#5fd0ff",name:"",hp:100},who),gun,460,860).toDataURL(); },
   /* somebody standing in the world, aiming ahead */
