@@ -48,6 +48,7 @@ import { useShotWorld } from "./world/shotWorld.js";
 import { initBulletHoles } from "./render/bulletHoles.js";
 import { standOnProps } from "./world/props.js";
 import { loadModels } from './render/models.js';
+import { warmUp } from './render/warmUp.js';
 import { dressGuns } from './render/gunDress.js';
 import { dressBodies } from './render/bodies.js';
 
@@ -118,6 +119,8 @@ initTabScreen();
 dressGuns();
 dressBodies();
 loadModels('maps');
+// The menu's city is prepared bit by bit, so that the graphics card never has to do it all in one go.
+await warmUp();
 prewarmZombies();
 // Only now does everything answer.
 const play = document.getElementById('startbtn');

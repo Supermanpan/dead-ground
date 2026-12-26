@@ -1,5 +1,6 @@
 /* Swaps the world between the ruined city (zombies) and the match maps.
    Collision lists are swapped in place, so everything that reads them follows. */
+import { warmUp } from "../render/warmUp.js";
 import { S } from "../core/state.js";
 import { amb, hemi, moon, obstacles, renderer, scene } from "../render/renderer.js";
 import { PLATFORMS, RAMPS } from "../world/zones.js";
@@ -70,6 +71,7 @@ export function setArena(mode){
   var map=(id==="classic"?MAPS[mode]:MAPS[mode+":"+id])||null;
   if (map===current) return;
   if (current) restoreCity();
+  warmUp();
   if (!map) return;
   var built=map.build();
   city={obstacles:obstacles.slice(),platforms:PLATFORMS.slice(),ramps:RAMPS.slice(),

@@ -27,13 +27,22 @@ function fill(color){
   t.colorSpace=THREE.SRGBColorSpace; t.needsUpdate=true; return t;
 }
 
+var rand=null;
+function randomBlock(){
+  if (rand) return rand;
+  var n=32*32*32, d=new Uint8Array(n), a=20261225;
+  for (var i=0;i<n;i++){ a=(Math.imul(a,1664525)+1013904223)|0; d[i]=a>>>24; }
+  var t=new THREE.Data3DTexture(d,32,32,32); t.format=THREE.RedFormat; t.unpackAlignment=1;
+  t.minFilter=t.magFilter=THREE.LinearFilter; t.wrapS=t.wrapT=t.wrapR=THREE.RepeatWrapping; t.needsUpdate=true;
+  return rand={value:t};
+}
+
 var HEAD=[
   "varying vec3 vSurfP; varying vec3 vSurfN;",
   "uniform sampler2D surfC, surfN, underC, underN; uniform vec4 surfA, surfB; uniform vec3 surfDirt;",
-  "float surfHash(vec3 p){ p=fract(p*0.3183099+0.1); p*=17.0; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }",
-  "float surfNoise(vec3 x){ vec3 i=floor(x), f=fract(x); f=f*f*(3.0-2.0*f);",
-  "  return mix(mix(mix(surfHash(i),surfHash(i+vec3(1,0,0)),f.x),mix(surfHash(i+vec3(0,1,0)),surfHash(i+vec3(1,1,0)),f.x),f.y),",
-  "    mix(mix(surfHash(i+vec3(0,0,1)),surfHash(i+vec3(1,0,1)),f.x),mix(surfHash(i+vec3(0,1,1)),surfHash(i+vec3(1,1,1)),f.x),f.y),f.z); }",
+  /* a small block of random numbers that repeats: one look-up where working them out would take eight */
+  "uniform highp sampler3D surfRand;",
+  "float surfNoise(vec3 x){ vec3 i=floor(x), f=fract(x); return textureLod(surfRand,(i+f*f*(3.0-2.0*f)+0.5)/32.0,0.0).r; }",
   "vec3 surfCol, surfNor; float surfRough;"
 ].join("\n");
 var BODY=[
@@ -81,7 +90,7 @@ var BODY=[
 export function dress(m,name,o){
   o=o||{};
   var info=INFO[name], under=o.under&&INFO[o.under];
-  var uniforms={surfC:picture(name+"_c",info[1]),surfN:picture(name+"_n"),underC:under?picture(o.under+"_c",under[1]):{value:null},underN:under?picture(o.under+"_n"):{value:null},
+  var uniforms={surfRand:randomBlock(),surfC:picture(name+"_c",info[1]),surfN:picture(name+"_n"),underC:under?picture(o.under+"_c",under[1]):{value:null},underN:under?picture(o.under+"_n"):{value:null},
     surfA:{value:new THREE.Vector4(1/(o.size||info[0]),under?1/under[0]:1,1-(o.bare===undefined?0.4:o.bare),o.seed||0)},
     surfB:{value:new THREE.Vector4(o.dirt===undefined?0.5:o.dirt,1-(o.wet||0),o.relief===undefined?1:o.relief,o.floor||0)},
     surfDirt:{value:new THREE.Color(o.dirtColor===undefined?0x7d7466:o.dirtColor)}};

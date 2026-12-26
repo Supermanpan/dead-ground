@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { $ } from "../core/utils";
+import { graphicsHelp, initGraphicsHelp } from "./graphicsHelp.js";
 import { surface, tinted } from "./surfaces.js";
 
 export var renderer, scene, camera, hemi, moon, amb, MAT, GEO, obstacles;
@@ -21,7 +22,14 @@ export function addObstacle(x,z,hw,hd,h,y0){ var o={x:x,z:z,hw:hw,hd:hd,h:h,y0:y
 export function initRenderRenderer() {
 
 /* ============================== renderer / scene ============================== */
-renderer = new THREE.WebGLRenderer({antialias:true, powerPreference:"high-performance"});
+initGraphicsHelp();
+try{ renderer = new THREE.WebGLRenderer({antialias:true, powerPreference:"high-performance"}); }
+catch(e){
+  /* a plainer request sometimes still goes through */
+  try{ renderer = new THREE.WebGLRenderer(); }
+  catch(again){ graphicsHelp(false); throw again; }
+}
+renderer.domElement.addEventListener("webglcontextlost",function(){ graphicsHelp(true); });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio||1, 1.6));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
