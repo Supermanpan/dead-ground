@@ -1,3 +1,4 @@
+import { keyName } from "../input/keybinds";
 /* Bomb defusal. The host owns teams, rounds, money and the bomb; ffa.js still owns
    health and hits. Everyone else is told the whole round state ten times a second. */
 import * as THREE from "three";
@@ -387,7 +388,7 @@ function syncGuns(){
     G.ammo[i]=magSize(i); G.reserve[i]=Infinity;
     if (equipNext===i||(equipNext===null&&(g.primary===i||(g.pistol===i&&G.weapon===PISTOL)))){
       G.prevWeapon=G.weapon; G.weapon=i; G.switchT=0.34; G.reloadT=0;
-    } else showKillPop(WEAPONS[i].name+" — press "+(g.primary===i?1:g.pistol===i?2:i===ZEUS?"3 twice":5));
+    } else showKillPop(WEAPONS[i].name+" — press "+(g.primary===i?keyName("1"):g.pistol===i?keyName("2"):i===ZEUS?keyName("3")+" twice":keyName("5")));
     if (equipNext===null) sfx.pickup();
     equipNext=null;
   });
@@ -439,7 +440,7 @@ export function dfTick(dt){
   if (d.round!==lastRound){ lastRound=d.round; clearNades(); }
   if (d.phase!==lastPhase){
     lastPhase=d.phase;
-    if (d.phase==="freeze") showKillPop("Buy time — press B");
+    if (d.phase==="freeze") showKillPop("Buy time — press "+keyName("b"));
   }
   if (!canBuy()) closeBuyMenu(!NET.dead);
   buyMenuRound(d.round); buyClock();
@@ -471,8 +472,8 @@ export function dfTick(dt){
   spectate();
 
   var prompt=$("df-prompt"), text="";
-  if (can) text="Hold E to "+can+(can==="plant"?" the bomb":(d.kit[id]?" (kit)":""));
-  else if (near) text="Press E to swap "+WEAPONS[gunToReplace(gunsOf(id),near.gun,S.G.weapon)].name+" for "+WEAPONS[near.gun].name;
+  if (can) text="Hold "+keyName("e")+" to "+can+(can==="plant"?" the bomb":(d.kit[id]?" (kit)":""));
+  else if (near) text="Press "+keyName("e")+" to swap "+WEAPONS[gunToReplace(gunsOf(id),near.gun,S.G.weapon)].name+" for "+WEAPONS[near.gun].name;
   else if (b.carrier===id&&d.phase!=="over") text="You have the bomb — plant it at "+Object.keys(defuseLayout(S.mapId).SITES).join(" or ");
   prompt.textContent=text; prompt.classList.toggle("hidden",!text);
   var bar=$("df-bar"), mine=d.who===id;

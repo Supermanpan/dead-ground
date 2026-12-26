@@ -74,6 +74,5 @@ export function renderTabScreen(){
   if (!skills.children.length) el("p","tempty",pvp?"No skills in a match.":"No skills yet. Level up to pick one.",skills);
 }
 export function initTabScreen(){
-  window.addEventListener("keyup",function(e){ if (e.key==="Tab") showTabScreen(false); });
   window.addEventListener("blur",function(){ showTabScreen(false); });
 }

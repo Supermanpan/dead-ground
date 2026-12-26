@@ -1,3 +1,4 @@
+import { keyName } from "../input/keybinds";
 import { isPvp } from "../core/state.js";
 import * as THREE from "three";
 import { S } from "../core/state.js";
@@ -275,7 +276,7 @@ export function updateInteractables(dt){
     promptTarget=nearestInteract();
     if (promptTarget){
       var txt=promptTarget.label();
-      if (isTouch) txt=txt.replace("<b>[E]</b>","<b>USE</b>");
+      txt=txt.replace("<b>[E]</b>",isTouch?"<b>USE</b>":"<b>["+keyName("e")+"]</b>");
       pr.innerHTML=txt; pr.style.opacity=1;
     } else pr.style.opacity=0;
   } else pr.style.opacity=0;

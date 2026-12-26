@@ -1,3 +1,4 @@
+import { keyName } from "../input/keybinds";
 import * as THREE from "three";
 import { S } from "../core/state.js";
 import { $, clamp, fmtTime, rand } from "../core/utils";
@@ -36,11 +37,11 @@ export function updateHUD(){
   $("xpfill").style.width=clamp(S.G.xp/S.G.xpNext*100,0,100)+"%";
   var ab=$("abilitybar"), chips=[];
   var nades=nadeLabel();
-  if (nades) chips.push('<span class="abchip"><b>4</b> '+nades+'</span>');
+  if (nades) chips.push('<span class="abchip"><b>'+keyName("4")+'</b> '+nades+'</span>');
   if (S.G.stats.turretCount>0){
     var tFire=S.turrets.some(function(t){ return t.firingT>0; });
     var tCount=NET.mode==="guest"?S.G.stats.turretCount:S.turrets.length;
-    chips.push('<span class="abchip'+(tFire?" firing":"")+'"><b>T</b> Turrets ×'+
+    chips.push('<span class="abchip'+(tFire?" firing":"")+'"><b>'+keyName("t")+'</b> Turrets ×'+
       tCount+(S.G.generatorOn?" ⚡":"")+(tFire?" ● FIRING":" ○ scanning")+'</span>');
   }
   if (S.G.stats.droneCount>0){
@@ -55,16 +56,16 @@ export function updateHUD(){
     chips.push('<span class="abchip">Med ×'+
       (NET.mode==="guest"?S.G.stats.medCount:S.medDrones.length)+'</span>');
   if (S.G.stats.decoyLv>0)
-    chips.push('<span class="abchip'+(S.G.decoyCd>0?" cd":"")+'"><b>X</b> Decoy'+
+    chips.push('<span class="abchip'+(S.G.decoyCd>0?" cd":"")+'"><b>'+keyName("x")+'</b> Decoy'+
       (S.G.decoyCd>0?" "+Math.ceil(S.G.decoyCd)+"s":" ready")+'</span>');
   if (S.G.stats.orbitalLv>0)
-    chips.push('<span class="abchip'+(S.G.orbitalCd>0?" cd":"")+'"><b>F</b> Orbital'+
+    chips.push('<span class="abchip'+(S.G.orbitalCd>0?" cd":"")+'"><b>'+keyName("f")+'</b> Orbital'+
       (S.G.orbitalCd>0?" "+Math.ceil(S.G.orbitalCd)+"s":" ready")+'</span>');
   if (S.G.overdriveT>0)
     chips.push('<span class="abchip">Overdrive '+Math.ceil(S.G.overdriveT)+'s</span>');
   chips.push('<span class="abchip" style="border-color:rgba(255,215,94,.7);color:#ffe9a8">◆ '+S.G.coresRun+' cores</span>');
   if (S.G.sprinting) chips.push('<span class="abchip">SPRINT</span>');
-  if (S.G.barricadeStock>0) chips.push('<span class="abchip">V · BARRICADE ×'+S.G.barricadeStock+'</span>');
+  if (S.G.barricadeStock>0) chips.push('<span class="abchip">'+keyName("v")+' · BARRICADE ×'+S.G.barricadeStock+'</span>');
   ab.innerHTML=chips.join("");
 }
 export function updateWeaponUI(){
@@ -83,10 +84,10 @@ export function updateWeaponUI(){
     var rack=gunRack();
     var nades=NADE_KINDS.reduce(function(t,k){ return t+S.G.nades[k]; },0), line=function(on,key,text){
       return '<div class="slot'+(on?" on":"")+'"><span class="k">'+key+"</span>"+text+"</div>"; };
-    var four=line(w.nade,4,nades?NADE_NAMES[S.G.nadeSel]+" ×"+nades:"—");
+    var four=line(w.nade,keyName("4"),nades?NADE_NAMES[S.G.nadeSel]+" ×"+nades:"—");
     rack.forEach(function(i,n){          /* keys reach nine; the wheel reaches the rest */
       if (n===3) html+=four;
-      if (rackKey(n)||i===S.G.weapon) html+=line(i===S.G.weapon,rackKey(n)||"↕",WEAPONS[i].name);
+      if (rackKey(n)||i===S.G.weapon) html+=line(i===S.G.weapon,rackKey(n)?keyName(String(rackKey(n))):"↕",WEAPONS[i].name);
     });
     if (rack.length<4) html+=four;
     if (rack.length>8) html+='<div class="slot"><span class="k">↕</span>+'+(rack.length-8)+" on the wheel</div>";
@@ -94,7 +95,7 @@ export function updateWeaponUI(){
   if (slotsEl._html!==html){ slotsEl.innerHTML=html; slotsEl._html=html; }
   if (S.G.reloadT>0) showReloadMsg("Reloading");
   else if (S.G.ammo[S.G.weapon]===0&&S.G.reserve[S.G.weapon]<=0) showReloadMsg("No ammo");
-  else if (S.G.ammo[S.G.weapon]===0) showReloadMsg("Press R");
+  else if (S.G.ammo[S.G.weapon]===0) showReloadMsg("Press "+keyName("r"));
   else showReloadMsg("");
 }
 /* The skills you have picked are listed on the Tab screen. */

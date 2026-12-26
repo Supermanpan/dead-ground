@@ -960,3 +960,47 @@ test('grenades leave the hand like in Counter-Strike: far, short and in between'
   const v = await page.evaluate(() => (window as any).__deadGround.test.nadesLive()[0]);
   expect(Math.hypot(v.vx, v.vz)).toBeLessThan(5.5); // underhand: 202.5 units a second
 });
+
+test('keys can be changed in the menu and in the Esc menu, work in the game and are remembered', async ({ page }) => {
+  await open(page);
+  await page.locator('[role="tab"]', { hasText: 'Settings' }).click();
+  await page.locator('#keysbtn').click();
+  const bind = (id: string) => page.locator(`#keyrows [data-bind="${id}"]`);
+  await bind('r').click();
+  await page.keyboard.press('g');
+  await expect(bind('r')).toHaveText('G');
+  await bind(' ').click();
+  await page.mouse.down({ button: 'middle' });
+  await page.mouse.up({ button: 'middle' });
+  await expect(bind(' ')).toHaveText('Middle click');
+  await bind('mouse0').click();
+  await page.mouse.click(300, 300); // the same button again: nothing changes, and nothing else gets clicked
+  await expect(bind('mouse0')).toHaveText('Left click');
+  await bind('q').click();
+  await page.keyboard.press('Control');
+  await expect(page.locator('#keysnote')).toContainText('close the tab');
+  await page.keyboard.press('Escape');
+  await expect(bind('q')).toHaveText('Q');
+  await page.locator('#keysclose').click();
+  await page.reload();
+  await page.locator('#startbtn:enabled').waitFor({ timeout: 60_000 });
+  await page.locator('#startbtn').click();
+  await expect.poll(async () => (await hooks(page)).locked, slow).toBe(true);
+  await page.evaluate(() => { const t = (window as any).__deadGround.test; t.killAll(); t.fire(); });
+  await expect.poll(async () => (await hooks(page)).shots, slow).toBeGreaterThan(0);
+  await page.keyboard.press('r');
+  await page.waitForTimeout(2500);
+  expect((await hooks(page)).reloadT).toBeLessThanOrEqual(0);
+  await expect.poll(async () => { await page.keyboard.press('g'); return (await hooks(page)).reloadT; }, slow).toBeGreaterThan(0);
+  await page.mouse.down({ button: 'middle' });
+  await expect.poll(async () => (await hooks(page)).player.y, { ...slow, intervals: [50] }).toBeGreaterThan(0.1);
+  await page.mouse.up({ button: 'middle' });
+  await page.keyboard.press('p');
+  await expect(page.locator('#paused')).toBeVisible();
+  await page.locator('#paused #keysbtn').click();
+  await page.locator('#keysreset').click();
+  await expect(bind('r')).toHaveText('R');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#keybinds')).toBeHidden();
+  await expect(page.locator('#paused')).toBeVisible();
+});

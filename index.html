@@ -127,7 +127,7 @@
         </div>
         <h2 class="steph">2 · Play alone or with friends</h2>
         <p class="solo"><button class="big" id="startbtn" type="button" disabled>Loading…</button></p>
-        <p class="tag" id="startnote">Solo locks your mouse; <kbd>Esc</kbd> pauses. Hold right click to aim.</p>
+        <p class="tag" id="startnote">Solo locks your mouse; <kbd>Esc</kbd> pauses. Hold <span data-act="mouse2">Right click</span> to aim.</p>
       <div id="coopbox">
         <h3>Play with friends</h3>
         <p class="sub" id="coopsub">Up to 4 players in the same run. One person hosts, everyone else joins.</p>
@@ -289,30 +289,31 @@
 
       <section class="tabpage hidden" id="tab-controls" role="tabpanel">
         <div class="controls" id="controlsbody">
-          <div><b>Move</b><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move, mouse to look, <kbd>Space</kbd> jump,
-            <kbd>C</kbd> crouch. Hold <kbd>Tab</kbd> for stats, guns and skills.</div>
-          <div><b>Sprint and slide</b>Hold <kbd>Shift</kbd> going forward, or set it to toggle in Settings. Press <kbd>C</kbd> while running or sprinting to slide the way you are moving, sideways and backwards too.</div>
-          <div><b>Strafe and hop</b>Tap the opposite direction to stop fast. In the air, hold <kbd>A</kbd> or <kbd>D</kbd>
-            and turn the mouse the same way (no <kbd>W</kbd>) to gain speed. Press <kbd>Space</kbd> just before landing to keep it.</div>
-          <div><b>Shoot</b>Left click fires, <b class="in">hold right click</b> aims down sights, <kbd>R</kbd> reloads.
+          <p class="setbtns"><button class="ghost lockbtn keysbtn" type="button">Change keys</button></p>
+          <div><b>Move</b><kbd data-act="w">W</kbd><kbd data-act="a">A</kbd><kbd data-act="s">S</kbd><kbd data-act="d">D</kbd> move, mouse to look, <kbd data-act=" ">Space</kbd> jump,
+            <kbd data-act="c">C</kbd> crouch. Hold <kbd data-act="tab">Tab</kbd> for stats, guns and skills.</div>
+          <div><b>Sprint and slide</b>Hold <kbd data-act="shift">Shift</kbd> going forward, or set it to toggle in Settings. Press <kbd data-act="c">C</kbd> while running or sprinting to slide the way you are moving, sideways and backwards too.</div>
+          <div><b>Strafe and hop</b>Tap the opposite direction to stop fast. In the air, hold <kbd data-act="a">A</kbd> or <kbd data-act="d">D</kbd>
+            and turn the mouse the same way (no <kbd data-act="w">W</kbd>) to gain speed. Press <kbd data-act=" ">Space</kbd> just before landing to keep it.</div>
+          <div><b>Shoot</b><kbd data-act="mouse0">Left click</kbd> fires, holding <kbd data-act="mouse2">Right click</kbd> aims down sights, <kbd data-act="r">R</kbd> reloads.
             Pull the mouse down against the recoil.</div>
-          <div><b>Weapons</b><kbd>1</kbd>–<kbd>9</kbd>, scroll wheel or <kbd>Q</kbd> swaps.
-            <kbd>4</kbd> takes out a grenade (again for the next kind), then throws it: left button far, right button a short toss, both together in between. It leaves your hand when you let go.</div>
+          <div><b>Weapons</b><kbd data-act="1">1</kbd>–<kbd data-act="9">9</kbd>, scroll wheel or <kbd data-act="q">Q</kbd> swaps.
+            <kbd data-act="4">4</kbd> takes out a grenade (again for the next kind), then throws it: <kbd data-act="mouse0">Left click</kbd> far, <kbd data-act="mouse2">Right click</kbd> a short toss, both together in between. It leaves your hand when you let go.</div>
           <div><b>Health</b>Comes back on its own if you stay out of trouble for a few seconds.</div>
-          <div><b>Matches</b><kbd>B</kbd> buy menu (free in Free-for-all), <kbd>1</kbd> main gun, <kbd>2</kbd> pistol, <kbd>3</kbd> knife, <kbd>4</kbd> grenades (again for the next kind),
-            <kbd>5</kbd> second main gun. Walk over a dropped gun to take it; <kbd>E</kbd> swaps if you carry two.</div>
-          <div><b>Zombie Survival</b><kbd>B</kbd> supplies, tech and grenades. Guns and upgrades: the gun shop at the alley, <b class="in">$</b> on the map. <kbd>V</kbd> build, <kbd>E</kbd> use and revive,
-            <kbd>T</kbd> turrets, <kbd>X</kbd> decoy, <kbd>F</kbd> orbital strike. Every 5th wave is a boss.</div>
-          <div><b>Callouts (co-op)</b><kbd>H</kbd> <kbd>J</kbd> <kbd>K</kbd> <kbd>L</kbd></div>
-          <div><b>Chat</b><kbd>Enter</kbd> talks to everyone. In Bomb Defusal, <kbd>U</kbd> talks to your team.</div>
-          <div><b>Menu</b><kbd>Esc</kbd> or <kbd>P</kbd> opens the menu with all settings, <kbd>M</kbd> mutes.</div>
+          <div><b>Matches</b><kbd data-act="b">B</kbd> buy menu (free in Free-for-all), <kbd data-act="1">1</kbd> main gun, <kbd data-act="2">2</kbd> pistol, <kbd data-act="3">3</kbd> knife, <kbd data-act="4">4</kbd> grenades (again for the next kind),
+            <kbd data-act="5">5</kbd> second main gun. Walk over a dropped gun to take it; <kbd data-act="e">E</kbd> swaps if you carry two.</div>
+          <div><b>Zombie Survival</b><kbd data-act="b">B</kbd> supplies, tech and grenades. Guns and upgrades: the gun shop at the alley, <b class="in">$</b> on the map. <kbd data-act="v">V</kbd> build, <kbd data-act="e">E</kbd> use and revive,
+            <kbd data-act="t">T</kbd> turrets, <kbd data-act="x">X</kbd> decoy, <kbd data-act="f">F</kbd> orbital strike. Every 5th wave is a boss.</div>
+          <div><b>Callouts (co-op)</b><kbd data-act="h">H</kbd> <kbd data-act="j">J</kbd> <kbd data-act="k">K</kbd> <kbd data-act="l">L</kbd></div>
+          <div><b>Chat</b><kbd data-act="enter">Enter</kbd> talks to everyone. In Bomb Defusal, <kbd data-act="u">U</kbd> talks to your team.</div>
+          <div><b>Menu</b><kbd>Esc</kbd> or <kbd data-act="p">P</kbd> opens the menu with all settings, <kbd data-act="m">M</kbd> mutes.</div>
         </div>
       </section>
 
       <section class="tabpage hidden" id="tab-settings" role="tabpanel">
        <div id="settingsbody">
         <div class="senswrap"><span>Sprint</span>
-          <button class="opt" type="button" data-sprint="hold">Hold Shift</button>
+          <button class="opt" type="button" data-sprint="hold">Hold <span data-act="shift">Shift</span></button>
           <button class="opt" type="button" data-sprint="toggle">Toggle</button></div>
         <div class="senswrap"><span>Sprint view</span><span id="sprintfeel" class="opts" role="group" aria-label="Sprint view"></span></div>
         <p class="senswrap"><label for="sens3">Sensitivity</label>
@@ -330,7 +331,8 @@
         <p class="senswrap"><label for="fovmenu">Field of view</label>
           <input type="range" id="fovmenu" min="60" max="100" step="1" value="74">
           <span class="sensval" id="fovmenuval">74°</span></p>
-        <p class="setbtns"><button class="ghost lockbtn" id="soundbtn1" type="button">🔊 Gun Sounds — pick yours</button>
+        <p class="setbtns"><button class="ghost lockbtn keysbtn" id="keysbtn" type="button">Key Bindings</button>
+          <button class="ghost lockbtn" id="soundbtn1" type="button">🔊 Gun Sounds — pick yours</button>
           <button class="ghost lockbtn" id="mixbtn1" type="button">Volume Mixer</button></p>
        </div>
       </section>
@@ -453,13 +455,24 @@
   </div>
 
 
+  <div class="overlay hidden" id="keybinds" role="dialog" aria-label="Key bindings">
+    <div class="panel">
+      <div class="kicker">Controls</div>
+      <h2>Key Bindings</h2>
+      <p class="sub" id="keysnote" role="status"></p>
+      <div id="keyrows"></div>
+      <p class="setbtns"><button class="big" id="keysclose" type="button">Done</button>
+        <button class="ghost" id="keysreset" type="button">Reset all to default</button></p>
+    </div>
+  </div>
+
   <div class="overlay hidden" id="mixer" role="dialog" aria-label="Volume mixer">
     <div class="panel">
       <div class="kicker">Audio</div>
       <h2>Volume Mixer</h2>
       <p class="sub">Drag to set each level — changes apply <b>live</b> and are remembered.
         <b>100%</b> is the current balanced mix (white tick); go past it only if you want that
-        channel louder than stock. Hit <b>Test</b> to hear a channel. <kbd>M</kbd> mutes
+        channel louder than stock. Hit <b>Test</b> to hear a channel. <kbd data-act="m">M</kbd> mutes
         everything and overrides these sliders until you unmute.</p>
       <div id="mixrows">
         <div class="mixrow master">

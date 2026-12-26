@@ -1,3 +1,4 @@
+import { keyName } from "../input/keybinds";
 import { mapId } from "../modes/layouts";
 import { isPvp } from "../core/state.js";
 import { ffaGuestMessage, ffaHostMessage, ffaSpawn } from "../modes/ffa.js";
@@ -435,7 +436,7 @@ export function netTick(dt){
     var me=netLocalRecord();
     $("downedsub").textContent=(me.reviveFrac>0.02
       ? "Reviving… "+Math.round(me.reviveFrac*100)+"%"
-      : "Crawl with WASD, keep shooting — a teammate holding E next to you revives you")+
+      : "Crawl, keep shooting — a teammate holding "+keyName("e")+" next to you revives you")+
       " · bleed-out "+Math.ceil(Math.max(0,NET.bleedT))+"s";
     if (NET.bleedT<=0) netDie();
   }
@@ -459,7 +460,7 @@ export function netTick(dt){
       ?(NET.reviveProgress[reviveTarget.id]||0)
       :(reviveTarget.reviveFrac||0);
     var pr=$("prompt");
-    pr.innerHTML="<b>[Hold E]</b> Revive "+escapeHtml(reviveTarget.name)+
+    pr.innerHTML="<b>[Hold "+keyName("e")+"]</b> Revive "+escapeHtml(reviveTarget.name)+
       (frac>0.02?" — "+Math.round(frac*100)+"%":"");
     pr.style.opacity=1;
   }

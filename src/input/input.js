@@ -1,3 +1,5 @@
+import { closeKeybinds, keybindsOpen } from "../ui/keybinds.js";
+import { actionFor, isBound, physicalKey } from "./keybinds";
 import { showTabScreen } from "../ui/tabScreen.js";
 import { isDefuse } from "../modes/defuse.js";
 import { isPvp } from "../core/state.js";
@@ -220,18 +222,30 @@ renderer.domElement.addEventListener("mousedown", function(e){
   /* The click that locks the mouse does not also fire. */
   if (usesMouse()&&!locked){ requestLock(); return; }
   if (NET.dead&&!isPvp()){ S.specTurn=(S.specTurn||0)+(e.button===2?-1:1); return; }     /* watching: next player */
-  var nade=WEAPONS[S.G.weapon].nade;             /* thrown when you let go: see nadeHold */
-  if (e.button===0){ S.mouseDown=true; if (nade) S.nadePull|=1; else S.mouseClicked=true; }
-  if (e.button===2){ S.rmbHeld=true; if (nade) S.nadePull|=2; }
+  var c=actionFor("mouse"+e.button);
+  if (e.button>2) e.preventDefault();            /* the side buttons would leave the page */
+  if (c) press(c,"mouse"+e.button,e);
 });
 window.addEventListener("mouseup", function(e){
-  if (e.button===0) S.mouseDown=false;
-  if (e.button===2) S.rmbHeld=false;
+  if (e.button>2&&S.G&&!S.inMenu) e.preventDefault();
+  release(actionFor("mouse"+e.button));
 });
+function trigger(second){
+  if (S.paused||S.leveling||NET.pauseOverlay) return;
+  var nade=WEAPONS[S.G.weapon].nade;             /* thrown when you let go: see nadeHold */
+  if (second){ S.rmbHeld=true; if (nade) S.nadePull|=2; }
+  else { S.mouseDown=true; if (nade) S.nadePull|=1; else S.mouseClicked=true; }
+}
 window.addEventListener("contextmenu", function(e){ e.preventDefault(); });
 window.addEventListener("wheel", function(e){
   if (!S.G||S.paused||S.leveling||S.inMenu||S.G.over) return;
-  var dir=e.deltaY>0?1:-1;
+  var dir=e.deltaY>0?1:-1, turn=dir>0?"wheeldown":"wheelup";
+  if (!e.deltaY) return;
+  if (isBound(turn)){                            /* a turn has no end of its own, so let go a moment later */
+    var c=actionFor(turn);
+    if (aimActive()&&!keys[c]){ press(c,turn,e); setTimeout(function(){ release(c); },90); }
+    return;
+  }
   switchWeapon(isPvp()?slotWheel(dir):nextUnlockedWeapon(dir));
 },{passive:true});
 window.addEventListener("keydown", function(e){
@@ -240,7 +254,12 @@ window.addEventListener("keydown", function(e){
     if (e.key==="Escape") e.target.blur();
     return;
   }
-  var k=e.key.toLowerCase();
+  var raw=physicalKey(e);
+  if (S.G&&!S.inMenu&&!S.paused&&!NET.pauseOverlay&&isBound(raw)&&!e.ctrlKey&&!e.metaKey&&tag!=="BUTTON") e.preventDefault();
+  press(actionFor(raw),raw,e);
+});
+/* k: what the key does, by the name of its default key. raw: the key itself, for the menus. */
+function press(k,raw,e){
   if (S.shopOpen){
     keys={};
     if (!e.repeat&&k==="b") shopToBuyMenu();
@@ -248,12 +267,16 @@ window.addEventListener("keydown", function(e){
     if (k==="m") toggleMute();
     return;
   }
-  keys[k]=true;
+  if (k) keys[k]=true;
   if (NET.mode!=="solo"&&!isPvp()&&S.G&&!S.inMenu&&!e.repeat){
     if (k==="h") netCallout("help");
     if (k==="j") netCallout("onme");
     if (k==="k") netCallout("ammo");
     if (k==="l") netCallout("boss");
+  }
+  if (keybindsOpen()){
+    if (k==="escape") closeKeybinds();
+    return;
   }
   if (!$("mixer").classList.contains("hidden")){
     if (k==="escape") closeMixer();
@@ -264,16 +287,17 @@ window.addEventListener("keydown", function(e){
     if (k==="escape") closeSoundLab();
     return; /* lab open: game keys stay out of it */
   }
-  if ([" ","arrowup","arrowdown","arrowleft","arrowright"].indexOf(k)>=0) e.preventDefault();
+  if ([" ","arrowup","arrowdown","arrowleft","arrowright"].indexOf(raw)>=0&&!(raw===" "&&e.target&&e.target.tagName==="BUTTON"&&S.inMenu)) e.preventDefault();
   if (k==="tab"&&S.G&&!S.inMenu){ e.preventDefault(); showTabScreen(true); } /* menu keeps Tab navigation */
-  if (k==="enter"&&S.leveling){ e.preventDefault(); $("confirmup").click(); }
+  if (raw==="enter"&&S.leveling){ e.preventDefault(); $("confirmup").click(); }
   if (k==="m") toggleMute();
   if (!S.G||S.inMenu) return;
-  if (S.buyOpen&&(k==="f3"||k==="f4"||k==="backspace")) e.preventDefault();   /* not the browser's find bar */
+  if (S.buyOpen&&(raw==="f3"||raw==="f4"||raw==="backspace")) e.preventDefault();   /* not the browser's find bar */
   if ((k==="enter"||(k==="u"&&S.gameMode==="defuse"))&&!e.repeat&&!S.buyOpen&&!NET.pauseOverlay&&!S.leveling&&openChat(k==="u")){
     e.preventDefault(); return;
   }
-  if (S.buyOpen){ if (!e.repeat) buyMenuKey(k); return; }
+  if (S.buyOpen){ if (!e.repeat) buyMenuKey(/^([1-9]|f3|f4|backspace)$/.test(raw)?raw:k); return; }
+  if (k==="mouse0"||k==="mouse2"){ if (!e.repeat) trigger(k==="mouse2"); return; }
   if (k==="b"){ if (!e.repeat) toggleBuyMenu(); return; }
   if (isPvp()){ if (!e.repeat&&slotKey(k)) return; }
   else if (k==="4"){ if (!e.repeat) nadeKey(); }
@@ -295,8 +319,14 @@ window.addEventListener("keydown", function(e){
   /* Esc only ever pauses; resuming needs a click or P. */
   if (k==="p"&&!e.repeat) togglePause();
   if (k==="escape"&&!(NET.mode==="solo"?S.paused:NET.pauseOverlay)) togglePause();
-});
-window.addEventListener("keyup", function(e){ keys[e.key.toLowerCase()]=false; });
+}
+function release(k){
+  keys[k]=false;
+  if (k==="mouse0") S.mouseDown=false;
+  if (k==="mouse2") S.rmbHeld=false;
+  if (k==="tab") showTabScreen(false);
+}
+window.addEventListener("keyup", function(e){ release(actionFor(physicalKey(e))); });
 window.addEventListener("blur",pauseOnLeave);
 document.addEventListener("visibilitychange",function(){
   if (document.hidden) pauseOnLeave();

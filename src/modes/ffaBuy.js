@@ -1,3 +1,4 @@
+import { keyName } from "../input/keybinds";
 /* The Free-for-all side of the buy menu: everything is free, any time, and stays yours after you die. */
 import { S } from "../core/state.js";
 import { WEAPONS } from "../game/state.js";
@@ -33,7 +34,7 @@ export function ffaKitSpawned(){
   netSendStats();
   if (told) return;
   told=true;
-  showKillPop("Press B to pick any gun — free");
+  showKillPop("Press "+keyName("b")+" to pick any gun — free");
 }
 function buy(item){
   if (S.ffa.over) return;

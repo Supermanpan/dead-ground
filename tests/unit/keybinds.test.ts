@@ -1,0 +1,43 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { actionFor, keyName, loadKeys, physicalKey, rebind, refusal, resetKeys, savedKeys } from '../../src/input/keybinds';
+
+describe('key bindings', () => {
+  beforeEach(resetKeys);
+  it('starts with the usual keys', () => {
+    expect(actionFor('w')).toBe('w');
+    expect(actionFor('escape')).toBe('escape');
+    expect(savedKeys()).toBe('{}');
+  });
+  it('moves an action, and leaves its old key empty', () => {
+    expect(rebind('c', 'alt')).toBeNull();
+    expect(actionFor('alt')).toBe('c');
+    expect(actionFor('c')).toBe('');
+    expect(keyName('c')).toBe('Alt');
+  });
+  it('swaps when the key was taken, so nothing is ever without a key', () => {
+    expect(rebind('c', 'x')).toBe('x');
+    expect(actionFor('x')).toBe('c');
+    expect(actionFor('c')).toBe('x');
+  });
+  it('remembers them, and ignores a damaged save', () => {
+    rebind(' ', 'wheeldown');
+    const text = savedKeys();
+    resetKeys();
+    loadKeys(text);
+    expect(keyName(' ')).toBe('Wheel down');
+    loadKeys('{"w":"s"}'); // two actions on one key
+    expect(actionFor('w')).toBe('w');
+    loadKeys('nonsense');
+    expect(actionFor('w')).toBe('w');
+  });
+  it('knows a key with Shift held', () => {
+    expect(physicalKey({ key: '!', code: 'Digit1' })).toBe('1');
+    expect(physicalKey({ key: 'W', code: 'KeyW' })).toBe('w');
+    expect(physicalKey({ key: '?', code: 'Slash' })).toBe('/');
+  });
+  it('refuses keys the browser needs', () => {
+    for (const key of ['control', 'escape', 'f5']) expect(refusal(key)).not.toBeNull();
+    expect(rebind('w', 'control')).toBeNull();
+    expect(actionFor('w')).toBe('w');
+  });
+});

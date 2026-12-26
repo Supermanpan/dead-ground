@@ -1,3 +1,4 @@
+import { keyName } from '../input/keybinds';
 /** Coins and prices. Pure data and maths, no game state. */
 export const COIN_VALUE: Record<string, number> = {
   walker: 5, runner: 7, spitter: 15, exploder: 12, leaper: 15, screamer: 25, stalker: 20, armored: 35, brute: 40,
@@ -47,8 +48,8 @@ export interface ShopItem {
 }
 
 export const SHOP_ITEMS: ShopItem[] = [
-  { id: 'barricade', cat: 'Barricades', name: 'Barricade', desc: 'Sandbags and planks. Press V to build it in front of you. Zombies must break it; you can shoot and jump over it.', price: 80, growth: 1 },
-  { id: 'turret', cat: 'Turrets', name: 'Sentry turret', desc: 'Auto-turret. Press T to move your turrets to you.', price: 500, growth: 1.6, upgrade: 'turret' },
+  { id: 'barricade', cat: 'Barricades', name: 'Barricade', get desc() { return `Sandbags and planks. Press ${keyName('v')} to build it in front of you. Zombies must break it; you can shoot and jump over it.`; }, price: 80, growth: 1 },
+  { id: 'turret', cat: 'Turrets', name: 'Sentry turret', get desc() { return `Auto-turret. Press ${keyName('t')} to move your turrets to you.`; }, price: 500, growth: 1.6, upgrade: 'turret' },
   { id: 'turretdmg', cat: 'Turrets', name: 'Turret caliber', desc: 'Turrets deal +50% damage.', price: 300, growth: 1.5, upgrade: 'turretdmg' },
   { id: 'turretrate', cat: 'Turrets', name: 'Turret servos', desc: 'Turrets fire 35% faster and see farther.', price: 300, growth: 1.5, upgrade: 'turretrate' },
   { id: 'drone', cat: 'Turrets', name: 'Combat drone', desc: 'A drone that follows you and shoots.', price: 600, growth: 1.7, upgrade: 'drone' },

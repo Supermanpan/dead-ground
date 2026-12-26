@@ -1,3 +1,4 @@
+import { keyName } from "../input/keybinds";
 /* Barricades built from the shop. The host (or solo player) owns their health;
    co-op guests mirror them from snapshots. */
 import * as THREE from "three";
@@ -87,7 +88,7 @@ export function canPlace(x,z){
 /* Place one from the local player's stock, two metres ahead. */
 export function placeBarricade(){
   if (!S.G||S.G.over||NET.downed||NET.dead) return;
-  if (S.G.barricadeStock<=0){ showKillPop("No barricades. Buy one with B"); return; }
+  if (S.G.barricadeStock<=0){ showKillPop("No barricades. Buy one with "+keyName("b")); return; }
   var sin=Math.sin(S.player.yaw), cos=Math.cos(S.player.yaw);
   var x=S.player.pos.x-sin*1.9, z=S.player.pos.z-cos*1.9;
   var rot=Math.abs(cos)>=Math.abs(sin)?0:1;

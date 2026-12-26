@@ -1,3 +1,4 @@
+import { keyName } from "../input/keybinds";
 /* Weapon slots for the match modes: 1 main gun, 2 pistol, 3 knife and Zeus, 4 grenades, 5 second main gun. */
 import { S, isPvp } from "../core/state.js";
 import { WEAPONS } from "../game/state.js";
@@ -29,7 +30,7 @@ export function slotKey(k){
 export function slotWheel(dir){ return nextSlot(myGuns(),S.G.weapon,dir,nadeCount(S.G.nades)); }
 /* 4 in Zombie Survival: take a grenade in hand, and again for the next kind. */
 export function nadeKey(){
-  if (!nadeCount(S.G.nades)){ showKillPop("No grenades. Buy them with B"); return; }
+  if (!nadeCount(S.G.nades)){ showKillPop("No grenades. Buy them with "+keyName("b")); return; }
   if (S.G.weapon===NADE){ cycleNade(); updateWeaponUI(); return; }
   if (!S.G.nades[S.G.nadeSel]) cycleNade();
   S.G.unlocked[NADE]=true; switchWeapon(NADE);
@@ -47,6 +48,6 @@ export function slotList(){
   var nades=NADE_KINDS.filter(function(k){ return G.nades[k]>0; }).map(function(k){
     var t=NADE_NAMES[k]+(G.nades[k]>1?" ×"+G.nades[k]:"");
     return k===G.nadeSel?"<u>"+t+"</u>":t; }).join(" ");
-  return [[1,name(g.primary),g.primary!==null&&G.weapon===g.primary],[2,name(g.pistol),G.weapon===g.pistol],
-    [3,g.zeus?(G.weapon===ZEUS?"Knife <u>Zeus</u>":"Knife Zeus"):"Knife",G.weapon===KNIFE||G.weapon===ZEUS],[4,nades||"—",G.weapon===NADE],[5,name(g.extra),g.extra!==null&&G.weapon===g.extra]];
+  return [[keyName("1"),name(g.primary),g.primary!==null&&G.weapon===g.primary],[keyName("2"),name(g.pistol),G.weapon===g.pistol],
+    [keyName("3"),g.zeus?(G.weapon===ZEUS?"Knife <u>Zeus</u>":"Knife Zeus"):"Knife",G.weapon===KNIFE||G.weapon===ZEUS],[keyName("4"),nades||"—",G.weapon===NADE],[keyName("5"),name(g.extra),g.extra!==null&&G.weapon===g.extra]];
 }

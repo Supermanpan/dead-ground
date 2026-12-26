@@ -1,3 +1,4 @@
+import { keyName } from "../input/keybinds";
 import { isPvp } from "../core/state.js";
 import { closeShop } from "../ui/shop.js";
 import * as THREE from "three";
@@ -186,7 +187,7 @@ export function netGoDown(){
   NET.downed=true; NET.bleedT=45;
   S.player.hp=0; S.mouseDown=false; S.rmbHeld=false; S.G.slideT=0;
   $("downedtitle").textContent="You are down";
-  $("downedsub").textContent="Crawl with WASD, keep shooting — a teammate holding E next to you revives you";
+  $("downedsub").textContent="Crawl, keep shooting — a teammate holding "+keyName("e")+" next to you revives you";
   $("downedbanner").style.display="block";
   sfx.hurt(); feedItem(NET.myName+" is DOWN","boss");
   if (NET.mode==="guest") netSend({t:"downed"});

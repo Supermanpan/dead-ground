@@ -168,15 +168,15 @@
   .ghost.lockbtn:hover{border-color:#ffb04e;color:#ffc478}
   .ghost:disabled{cursor:wait;opacity:.65}
   /* ---------- gun sound lab + settings ---------- */
-  #soundlab,#mixer{background:rgba(4,6,8,.88);backdrop-filter:blur(4px)}
+  #soundlab,#mixer,#keybinds{background:rgba(4,6,8,.88);backdrop-filter:blur(4px)}
   #soundlab{z-index:20}
-  #mixer{z-index:22}
-  #soundlab .panel,#mixer .panel{max-width:820px;text-align:left;background:rgba(9,13,10,.94);
+  #mixer,#keybinds{z-index:22}
+  #soundlab .panel,#mixer .panel,#keybinds .panel{max-width:820px;text-align:left;background:rgba(9,13,10,.94);
     border:1px solid rgba(255,176,78,.45);padding:20px 22px;max-height:94dvh}
   #mixer .panel{max-width:700px}
-  #soundlab h2,#mixer h2{margin:2px 0 4px;font-size:clamp(26px,5vw,38px);font-weight:900;
+  #soundlab h2,#mixer h2,#keybinds h2{margin:2px 0 4px;font-size:clamp(26px,5vw,38px);font-weight:900;
     letter-spacing:.04em;text-transform:uppercase;color:#f2f4ea}
-  #soundlab .sub,#mixer .sub{color:#c9d2ba;font-size:14px;line-height:1.5;margin:0 0 14px}
+  #soundlab .sub,#mixer .sub,#keybinds .sub{color:#c9d2ba;font-size:14px;line-height:1.5;margin:0 0 14px}
   .labtabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
   .labtab{background:rgba(255,255,255,.06);color:#cfd6c2;border:1px solid rgba(255,255,255,.25);
     padding:10px 18px;font-weight:900;letter-spacing:.1em;text-transform:uppercase;font-size:13px}
@@ -648,3 +648,12 @@ input,textarea{-webkit-user-select:text;user-select:text}
 .buyfoot{position:absolute;left:0;right:0;bottom:0;display:flex;gap:8px;justify-content:center;align-items:center;flex-wrap:wrap;padding:12px;font-size:14px;color:#a9adab;background:rgba(10,13,16,.92)}
 .buyfoot button{background:none;border:none;color:#fff;font-weight:700;padding:8px 14px} .buyfoot button:hover:not(:disabled){color:#ffb04e} .buyfoot button:disabled{opacity:.4;cursor:default}
 @media (max-width:1100px){#buyface{display:none}}
+
+#keybinds .sub{min-height:3em;position:sticky;top:0;z-index:1;background:#090d0a;padding:8px 0;margin:0}
+#keyrows{columns:2 300px;column-gap:28px}
+#keyrows section{break-inside:avoid;margin:0 0 18px}
+#keyrows h3{margin:0 0 6px;font-size:14px;color:#ffb04e}
+.keyrow{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:3px 0;font-size:14px;color:#e8ecdf}
+.keyrow .opt{min-width:112px;min-height:36px;padding:6px 10px;font-weight:700}
+.keyrow .opt.listening{border-color:#ffb04e;background:#48300e;color:#ffd08a}
+#controlsbody .setbtns{grid-column:1/-1;margin:0;background:none;border:0;padding:0}

@@ -1,3 +1,4 @@
+import { keyName } from "../input/keybinds";
 import { attachmentMods } from "./attachments";
 import { S } from "../core/state.js";
 import { WEAPONS } from "./state.js";
@@ -25,7 +26,7 @@ export function unlockWeapon(i){
   S.G.unlocked[i]=true;
   S.G.ammo[i]=magSize(i);
   if (S.G.reserve[i]!==Infinity) S.G.reserve[i]=Math.max(S.G.reserve[i],WEAPONS[i].reserve);
-  showKillPop("New weapon: "+WEAPONS[i].name+(gunRack().length<9?" — press "+rackKey(gunRack().length-1):" — scroll to it"));
+  showKillPop("New weapon: "+WEAPONS[i].name+(gunRack().length<9?" — press "+keyName(String(rackKey(gunRack().length-1))):" — scroll to it"));
   feedItem("Weapon unlocked: "+WEAPONS[i].name,"obj");
   updateWeaponUI();
 }
@@ -86,7 +87,7 @@ UPGRADES = [
    apply:function(s){ s.explosive++; }},
   /* tech: companions & deployables */
   {id:"turret", cat:"tech", icon:"🤖", name:"Sentry Turret", max:4,
-   desc:"Deploy an auto-turret that tracks and shoots zombies (long range, bright tracers). Each level adds another turret. Press T to redeploy them at your feet — one left far behind redeploys to you on its own.",
+   get desc(){ return "Deploy an auto-turret that tracks and shoots zombies (long range, bright tracers). Each level adds another turret. Press "+keyName("t")+" to redeploy them at your feet — one left far behind redeploys to you on its own."; },
    apply:function(s){ s.turretCount++; }},
   {id:"turretdmg", cat:"tech", icon:"🎯", name:"Turret Caliber", max:5, req:"turret",
    desc:"Turrets deal +50% damage.", apply:function(s){ s.turretDmgMul*=1.5; }},
@@ -109,10 +110,10 @@ UPGRADES = [
    desc:"A medic drone hovers with you, patching you up over time. Stacks for faster healing.",
    apply:function(s){ s.medCount++; }},
   {id:"decoy", cat:"tech", icon:"👤", name:"Hologram Decoy", max:4,
-   desc:"Press G to throw a hologram that draws the horde's aggro. More levels = tougher, longer-lasting, faster recharge.",
+   get desc(){ return "Press "+keyName("x")+" to throw a hologram that draws the horde's aggro. More levels = tougher, longer-lasting, faster recharge."; },
    apply:function(s){ s.decoyLv++; }},
   {id:"orbital", cat:"tech", icon:"🛰️", name:"Orbital Strike", max:4,
-   desc:"Press F to call an orbital strike where you aim — massive area damage. More levels = bigger blast, faster recharge.",
+   get desc(){ return "Press "+keyName("f")+" to call an orbital strike where you aim — massive area damage. More levels = bigger blast, faster recharge."; },
    apply:function(s){ s.orbitalLv++; }},
   /* weapon */
   {id:"dmg", cat:"weapon", icon:"🎯", name:"Heavy Caliber", max:99,
