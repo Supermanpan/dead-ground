@@ -1,4 +1,7 @@
 import * as THREE from "three";
+import { aimPose, holdGun } from "../render/bodies.js";
+import { portrait } from "../render/snapshots.js";
+import { netBuildAvatar } from "../net/players.js";
 import { nextWave } from "../game/spawning.js";
 import { modelNames } from "../render/models.js";
 import { menuMusicSeek, menuMusicState } from "../audio/menuMusic.js";
@@ -109,6 +112,14 @@ window.__deadGround.state=function(){
     upgrades:UPGRADES.map(function(u){return u.id;})};
 };
 window.__deadGround.test={
+  /* the picture from the buy menu, for any character and gun */
+  picture:function(who,gun){ return portrait(netBuildAvatar({color:"#5fd0ff",name:"",hp:100},who),gun,460,860).toDataURL(); },
+  /* somebody standing in the world, aiming ahead */
+  stand:function(who,x,z,yaw,gun){
+    var av=netBuildAvatar({color:"#5fd0ff",name:who,hp:100,x:x,y:0,z:z},who);
+    av.plate.sprite.visible=av.flash.visible=av.ring.visible=false; av.group.rotation.y=yaw; av.hips.rotation.x=0.05; holdGun(av,gun); aimPose(av,0);
+    av.legL.hip.rotation.set(-0.3,0,-0.03); av.legR.hip.rotation.set(0.15,0,0.03); av.legL.knee.rotation.x=0.2; av.legR.knee.rotation.x=0.15; return av;
+  },
   models:modelNames,
   give:function(id){ var u=UPGRADES.filter(function(x){return x.id===id;})[0];
     if(u&&S.G){ S.G.buffLv[id]=(S.G.buffLv[id]||0)+1; u.apply(S.G.stats); syncCompanions(); updateBuffBar(); } },

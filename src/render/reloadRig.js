@@ -1,8 +1,9 @@
 /* Plays the keyframes of reloadMoves.js: the gun's movement, its magazines and two jointed hands. */
 import * as THREE from "three";
 import { S } from "../core/state.js";
-import { gloveMat, knuckleMat, sleeveMat, viewmodel } from "./guns.js";
+import { gloveMat, gunShine, knuckleMat, sleeveMat, viewmodel } from "./guns.js";
 import { MELEE } from "./meleeMoves.js";
+import { partsOf } from "./models.js";
 import { holdOf } from "./reloadMoves.js";
 
 var V=THREE.Vector3, Q=THREE.Quaternion, M=THREE.Matrix4;
@@ -36,10 +37,31 @@ function buildHand(mirror){
   var cuff=new THREE.Mesh(new THREE.TorusGeometry(0.0335,0.006,8,20),sleeveMat); cuff.rotation.x=Math.PI/2; cuff.position.y=-0.03; arm.add(cuff);
   if (mirror) g.scale.x=-1;
   viewmodel.add(g); viewmodel.add(arm);
-  return {g:g,arm:arm,sleeve:sleeve,curl:function(c,th){
+  return {g:g,arm:arm,sleeve:sleeve,length:1,fingers:fingers,thumb:[t1,t2],curl:function(c,th){
     fingers.forEach(function(f,i){ var k=c*(1+(1.5-i)*0.05); f[0].rotation.x=-k*1.05; f[1].rotation.x=-k*1.35; f[2].rotation.x=-k*0.8; });
     t1.rotation.set(-0.15-th*0.75,-0.95+th*0.55,0); t2.rotation.y=th*0.75;
   }};
+}
+/* Finger sizes as [thickness, first bone, second bone], for stretching the modelled segments. */
+var FINGERS=[[0.84,0.026,0.019],[0.98,0.031,0.022],[1,0.032,0.023],[0.95,0.029,0.021]];
+/* Swaps the ball-and-capsule hands for the modelled gloves and sleeves. The joints, and so every pose, stay the same. */
+export function dressHands(){
+  var P=partsOf("fparms");
+  if (!hands||!["palm","segA","segB","segC","thA","thB","sleeve"].every(function(n){ return P[n]; })) return;
+  Object.keys(P).forEach(function(n){ var m=P[n].material; m.emissive.set(0); m.emissiveMap=null; m.envMap=gunShine; m.envMapIntensity=0.35; });
+  function wear(joint,name,x,y,z){
+    joint.children.filter(function(c){ return c.isMesh; }).forEach(function(c){ joint.remove(c); });
+    var o=new THREE.Mesh(P[name].geometry,P[name].material); o.scale.set(x||1,y||1,z||1); joint.add(o); return o;
+  }
+  [hands.left,hands.right].forEach(function(h){
+    wear(h.g,"palm");
+    h.fingers.forEach(function(f,i){
+      var s=FINGERS[i];
+      wear(f[0],"segA",s[0],s[0],s[1]/0.031); wear(f[1],"segB",s[0],s[0],s[2]/0.022); wear(f[2],"segC",s[0],s[0],1);
+    });
+    wear(h.thumb[0],"thA"); wear(h.thumb[1],"thB");
+    h.sleeve=wear(h.arm,"sleeve"); h.length=0.7;
+  });
 }
 export function buildHands(){ hands={left:buildHand(false),right:buildHand(true)}; }
 
@@ -106,7 +128,7 @@ function showHand(h,pose,elbow){
   h.g.position.copy(pose.p); h.g.quaternion.copy(pose.q); h.curl(pose.c,pose.th);
   var wrist=new V(0,0.002,0.066).applyQuaternion(pose.q).add(pose.p), d=wrist.clone().sub(new V().fromArray(elbow).lerp(wrist,0.18)), len=d.length();
   h.arm.position.copy(wrist); h.arm.quaternion.setFromUnitVectors(up,d.normalize());
-  h.sleeve.scale.y=len; h.sleeve.position.y=-len/2;
+  h.sleeve.scale.y=len/h.length; h.sleeve.position.y=h.length===1?-len/2:0;
 }
 
 /* ---------- blades ---------- */

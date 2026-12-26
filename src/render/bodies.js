@@ -7,6 +7,9 @@ import { WEAPONS } from "../game/state.js";
 import { matchGun } from "../game/arsenal";
 import { buildCharacter } from "./characters.js";
 import { gunModels } from "./guns.js";
+import { loadModels, partsOf } from "./models.js";
+import { dressHands } from "./reloadRig.js";
+import { forgetHit, warmHit } from "../combat/bodyHit.js";
 
 var V=THREE.Vector3;
 var plain=null, shiny=null, baked={}, guns={};
@@ -74,29 +77,76 @@ function bake(id){
   return baked[id]=out;
 }
 export function warmBodies(ids){ ids.forEach(bake); }
+
+/* ---- the Blender bodies ---- */
+/* Which joint each piece of a model hangs on, and where those joints stood when it was made. */
+var PIECE={hips:"hips",torso:"hips",neck:"hips",extra:"hips",head:"headG",eyes:"headG",upperL:"armLsh",foreL:"armLel",upperR:"armRsh",foreR:"armRel",
+  thighL:"legLhip",shinL:"legLknee",thighR:"legRhip",shinR:"legRknee"};
+var MADE_AT={hips:[0,0.98,0],headG:[0,1.705,0],armLsh:[-0.205,1.5,0],armLel:[-0.205,1.22,0],armRsh:[0.205,1.5,0],armRel:[0.205,1.22,0],
+  legLhip:[-0.095,0.93,0],legLknee:[-0.095,0.48,0],legRhip:[0.095,0.93,0],legRknee:[0.095,0.48,0]};
+var live=[];
+/* The model for one character has arrived: everyone already wearing the old body changes into it. */
+function dress(id){
+  var parts=partsOf(id), old=bake(id), lists={}, plan={}, mat=null;
+  Object.keys(parts).forEach(function(k){
+    var n=PIECE[k], o=parts[k], at=MADE_AT[n]; if (!n) return;
+    o.updateWorldMatrix(true,false); mat=o.material;
+    var g=o.geometry.clone(), m=new THREE.Matrix4().makeTranslation(-at[0],-at[1],-at[2]).multiply(o.matrixWorld);
+    g.applyMatrix4(m); if (old[n].scale!==1) g.scale(1/old[n].scale,1/old[n].scale,1/old[n].scale);
+    (lists[n]=lists[n]||[]).push(g);
+  });
+  mat.emissive.setHex(0x34343a);                             /* friends and enemies must still read at night */
+  if (!Object.keys(old).every(function(n){ return lists[n]; })) return;          /* a piece is missing: keep the old one */
+  Object.keys(old).forEach(function(n){
+    plan[n]={at:old[n].at,scale:old[n].scale,parent:old[n].parent,meshes:[{geo:lists[n].length>1?mergeGeometries(lists[n]):lists[n][0],mat:mat}]};
+  });
+  plan.band=armWidth(plan.armLsh.meshes[0].geo)/0.0635;
+  baked[id]=plan; forgetHit("man:"+id);
+  live=live.filter(function(r){ return r.deref(); });
+  live.forEach(function(r){ var av=r.deref(); if (av.character===id){ fill(av,plan); warmHit("man:"+id,av,[av.gunG]); } });
+}
+/* How thick the arm is where the band goes. */
+function armWidth(g){
+  var p=g.attributes.position, r=0;
+  for (var i=0;i<p.count;i++) if (Math.abs(p.getY(i)+0.15)<0.03) r=Math.max(r,Math.hypot(p.getX(i),p.getZ(i)));
+  return r+0.002;
+}
+export function dressBodies(){ return loadModels("players",function(name){ if (name!=="fparms") dress(name); else dressHands(); }); }
+
+function fill(av,plan){
+  av.pieces.forEach(function(o){ o.parent.remove(o); });
+  av.pieces=[];
+  Object.keys(av.joints).forEach(function(n){
+    var p=plan[n], arm=n.indexOf("arm")>=0;
+    p.meshes.forEach(function(m){
+      var o=new THREE.Mesh(m.geo,m.mat);
+      o.receiveShadow=true; av.joints[n].add(o); av.pieces.push(o);
+      /* one piece per joint is enough for the shadow */
+      o.castShadow=!av.noShadow&&!arm&&p.meshes.every(function(x){ return x.geo.attributes.position.count<=m.geo.attributes.position.count; });
+    });
+  });
+  av.bands.forEach(function(b){ b.scale.set(plan.band||1,1,plan.band||1); });
+}
 /* A body to animate. `accent` colours the armbands. */
 export function makeBody(id,accent){
   var plan=bake(id), root=new THREE.Group(), g={};
   Object.keys(plan).forEach(function(n){
-    var p=plan[n], j=g[n]=new THREE.Group();
+    var p=plan[n]; if (!p.at) return;
+    var j=g[n]=new THREE.Group();
     j.position.copy(p.at); j.scale.setScalar(p.scale);
     (p.parent?g[p.parent]:root).add(j);
-    p.meshes.forEach(function(m){
-      var o=new THREE.Mesh(m.geo,m.mat);
-      o.receiveShadow=true; j.add(o);
-      /* one piece per joint is enough for the shadow */
-      o.castShadow=n.indexOf("arm")<0&&p.meshes.every(function(x){ return x.geo.attributes.position.count<=m.geo.attributes.position.count; });
-    });
   });
-  ["armLsh","armRsh"].forEach(function(n){
-    var band=new THREE.Mesh(bandGeo(),accent); band.position.y=-0.15; g[n].add(band);
+  var bands=["armLsh","armRsh"].map(function(n){
+    var b=new THREE.Mesh(bandGeo(),accent); b.position.y=-0.15; g[n].add(b); return b;
   });
   var gunG=new THREE.Group(); g.hips.add(gunG);
-  return {character:id,group:root,hips:g.hips,headG:g.headG,armL:{sh:g.armLsh,el:g.armLel},armR:{sh:g.armRsh,el:g.armRel},
-    legL:{hip:g.legLhip,knee:g.legLknee},legR:{hip:g.legRhip,knee:g.legRknee},gunG:gunG,held:null,hold:HOLDS.long};
+  var av={character:id,group:root,hips:g.hips,headG:g.headG,armL:{sh:g.armLsh,el:g.armLel},armR:{sh:g.armRsh,el:g.armRel},
+    legL:{hip:g.legLhip,knee:g.legLknee},legR:{hip:g.legRhip,knee:g.legRknee},gunG:gunG,held:null,hold:HOLDS.long,joints:g,pieces:[],bands:bands};
+  fill(av,plan); live.push(new WeakRef(av));
+  return av;
 }
 var band=null;
-function bandGeo(){ return band||(band=new THREE.CylinderGeometry(0.0665,0.0635,0.05,18)); }
+function bandGeo(){ return band||(band=new THREE.CylinderGeometry(0.0665,0.0635,0.036,18)); }
 
 /* ---- the gun in their hands ---- */
 /* Where the grip sits from the hips, and where the other hand goes on the gun. */

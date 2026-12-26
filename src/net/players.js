@@ -58,8 +58,8 @@ var ALL=[0,1,2].reduce(function(l,i){ return l.concat(CHARACTERS.ct[i].id,CHARAC
 export function netWarmCharacters(){ warmBodies(ALL); }
 export function netBuildAvatar(pl,character){
   var col=new THREE.Color(pl.color);
-  var accent=new THREE.MeshStandardMaterial({color:col,roughness:0.5,
-    emissive:col,emissiveIntensity:0.35});
+  var accent=new THREE.MeshStandardMaterial({color:col,roughness:0.9,
+    emissive:col,emissiveIntensity:0.18});
   var av=makeBody(character,accent), g=av.group, gunG=av.gunG; scene.add(g);
   var flash=glowSprite("rgba(255,190,90,1)",0.85,0);
   flash.position.set(0,0.02,0.9); gunG.add(flash);

@@ -90,7 +90,7 @@ export function gunStand(){
   reach(keeper.armL,new V(-0.34,0.06,0.46),new V(-0.7,-0.5,-0.4),new V(0,0.2,1));
   reach(keeper.armR,new V(0.34,0.06,0.46),new V(0.7,-0.5,-0.4),new V(0,0.2,1));
   keeper.hips.rotation.x=0.1;
-  keeper.group.traverse(function(o){ o.castShadow=false; });
+  keeper.group.traverse(function(o){ o.castShadow=false; }); keeper.noShadow=true;
 
   addObstacle(STAND.x,STAND.z,1.38,2.6,3.1,0);
   addObstacle(STAND.x+1.78,STAND.z-2.02,0.34,0.5,0.9,0).prop=true;
