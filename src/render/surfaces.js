@@ -5,10 +5,10 @@
 import * as THREE from "three";
 
 var files=import.meta.glob("../assets/surfaces/*.webp",{eager:true,query:"?url",import:"default"});
-/* metres covered by one picture, and the colour to show before it arrives */
-var INFO={brick:[2.4,0x6f4434],plaster:[3,0xb4ad9f],concrete:[3,0x77756e],asphalt:[4,0x2a2a2c],rust:[2,0x5a3722],pavers:[2.4,0x77736a],
-  cobble:[2,0x6b6258],rooftile:[2,0x8a4830],sandstone:[3.2,0xb5986a],mudbrick:[2.4,0xa8835a],sand:[4,0xbd9b64],flagstone:[3,0xa18b66],
-  planks:[1.6,0x6b543e],temple:[4,0x6f6b5e],slab:[4,0x7d786a],jungle:[4,0x4a4428],rock:[3,0x6a665b],bark:[1.6,0x574632]};
+/* metres covered by one picture, the colour to show before it arrives, and its average brightness */
+var INFO={brick:[2.4,0x6f4434,0.082],plaster:[3,0xb4ad9f,0.394],concrete:[3,0x77756e,0.194],asphalt:[4,0x2a2a2c,0.029],rust:[2,0x5a3722,0.057],pavers:[2.4,0x77736a,0.185],
+  cobble:[2,0x6b6258,0.098],rooftile:[2,0x8a4830,0.081],sandstone:[3.2,0xb5986a,0.245],mudbrick:[2.4,0xa8835a,0.231],sand:[4,0xbd9b64,0.328],flagstone:[3,0xa18b66,0.220],
+  planks:[1.6,0x6b543e,0.088],temple:[4,0x6f6b5e,0.110],slab:[4,0x7d786a,0.143],jungle:[4,0x4a4428,0.044],rock:[3,0x6a665b,0.091],bark:[1.6,0x574632,0.049]};
 var pictures={}, wet=[], sky=null, loader=new THREE.TextureLoader(), blank=null;
 
 function picture(file,color){
@@ -39,7 +39,7 @@ function randomBlock(){
 
 var HEAD=[
   "varying vec3 vSurfP; varying vec3 vSurfN;",
-  "uniform sampler2D surfC, surfN, underC, underN; uniform vec4 surfA, surfB; uniform vec3 surfDirt;",
+  "uniform sampler2D surfC, surfN, underC, underN; uniform vec4 surfA, surfB; uniform vec3 surfDirt; uniform float surfMean;",
   /* a small block of random numbers that repeats: one look-up where working them out would take eight */
   "uniform highp sampler3D surfRand;",
   "float surfNoise(vec3 x){ vec3 i=floor(x), f=fract(x); return textureLod(surfRand,(i+f*f*(3.0-2.0*f)+0.5)/32.0,0.0).r; }",
@@ -50,7 +50,7 @@ var BODY=[
   "  if (a.y>0.72){ T=vec3(1,0,0); B=vec3(0,0,-1); st=vec2(P.x,-P.z); }",
   "  else {",
   "#ifdef SURF_ROUND",
-  "    T=a.x>a.z?vec3(0,0,-sign(N.x)):vec3(sign(N.z),0,0);",
+  "    float alongX=step(a.z,a.x); T=vec3((1.0-alongX)*(step(0.0,N.z)*2.0-1.0),0.0,alongX*(1.0-step(0.0,N.x)*2.0));",
   "#else",
   "    T=normalize(vec3(N.z,0,-N.x));",
   "#endif",
@@ -61,9 +61,9 @@ var BODY=[
   "#endif",
   "  vec3 c=texture2D(surfC,uvA).rgb, n=texture2D(surfN,uvA).rgb;",
   /* a second, much larger copy breaks up the repeats */
-  "  const vec3 L=vec3(0.33); float mean=max(dot(textureLod(surfC,vec2(0.5),10.0).rgb,L),0.01), far=dot(texture2D(surfC,uvA*0.137+0.31).rgb,L);",
+  "  const vec3 L=vec3(0.33); float far=dot(texture2D(surfC,uvA*0.137+0.31).rgb,L);",
   "  float big=surfNoise(P*0.31+7.0)*0.6+surfNoise(P*1.13)*0.4;",
-  "  c*=mix(1.0,clamp(far/mean,0.55,1.6),0.45)*(0.80+0.40*big);",
+  "  c*=mix(1.0,clamp(far/surfMean,0.55,1.6),0.45)*(0.80+0.40*big);",
   "  vec2 rel=n.xy*2.0-1.0; float rough=n.z;",
   "#ifdef SURF_UNDER",
   "  vec2 uvB=st*surfA.y; float fine=surfNoise(P*9.0)*0.07+surfNoise(P*27.0)*0.035;",
@@ -90,7 +90,9 @@ var BODY=[
 export function dress(m,name,o){
   o=o||{};
   var info=INFO[name], under=o.under&&INFO[o.under];
-  var uniforms={surfRand:randomBlock(),surfC:picture(name+"_c",info[1]),surfN:picture(name+"_n"),underC:under?picture(o.under+"_c",under[1]):{value:null},underN:under?picture(o.under+"_n"):{value:null},
+  /* the average brightness is listed above: reading it from the smallest copy of the picture, at one fixed
+     point for every pixel, is the kind of thing that upsets graphics drivers */
+  var uniforms={surfMean:{value:info[2]},surfRand:randomBlock(),surfC:picture(name+"_c",info[1]),surfN:picture(name+"_n"),underC:under?picture(o.under+"_c",under[1]):{value:null},underN:under?picture(o.under+"_n"):{value:null},
     surfA:{value:new THREE.Vector4(1/(o.size||info[0]),under?1/under[0]:1,1-(o.bare===undefined?0.4:o.bare),o.seed||0)},
     surfB:{value:new THREE.Vector4(o.dirt===undefined?0.5:o.dirt,1-(o.wet||0),o.relief===undefined?1:o.relief,o.floor||0)},
     surfDirt:{value:new THREE.Color(o.dirtColor===undefined?0x7d7466:o.dirtColor)}};
