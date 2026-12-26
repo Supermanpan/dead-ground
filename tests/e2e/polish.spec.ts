@@ -1,17 +1,16 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- the game exposes its test hooks on window */
 import { expect, test, type Page } from '@playwright/test';
-import { open } from './open';
 
 const hooks = (page: Page) => page.evaluate(() => (window as any).__deadGround.state());
 const slow = { timeout: 60_000 }; // the game runs in slow motion without a GPU
 const deploy = async (page: Page) => {
-  await open(page);
+  await page.goto('/');
   await page.locator('#startbtn').click();
   await expect.poll(async () => (await hooks(page)).locked).toBe(true);
 };
 
 test('difficulty is chosen, remembered and changes the horde', async ({ page }) => {
-  await open(page);
+  await page.goto('/');
   await page.locator('#diffrow button[data-diff="hard"]').click();
   await page.reload();
   await expect(page.locator('#diffrow button[data-diff="hard"]')).toHaveAttribute('aria-pressed', 'true');
@@ -77,7 +76,7 @@ test('running into a crouch slides', async ({ page }) => {
 });
 
 test('a slide goes the way you move, not the way you look', async ({ page }) => {
-  await open(page);
+  await page.goto('/');
   await page.locator('.mode[data-mode="ffa"]').click();
   await page.locator('#maprow button[data-map="temple"]').click();
   await page.locator('#startbtn').click();
@@ -121,7 +120,7 @@ test('effects and dead zombies do not pile up on the graphics card', async ({ pa
 
 test('only the maps that exist are offered, and a saved deleted map moves to a real one', async ({ page }) => {
   await page.addInitScript(() => { if (!sessionStorage.getItem('set')) { sessionStorage.setItem('set', '1'); localStorage.setItem('dg_map', 'sandgate'); } });
-  await open(page);
+  await page.goto('/');
   const shown = () => page.locator('#maprow button:visible').allTextContents();
   await page.locator('.mode[data-mode="defuse"]').click();
   expect(await shown()).toEqual(['Cinder Village', 'Duneside', 'Jungle Temple']);
@@ -140,7 +139,7 @@ test('only the maps that exist are offered, and a saved deleted map moves to a r
 });
 
 test('free for all can be played on Duneside', async ({ page }) => {
-  await open(page);
+  await page.goto('/');
   await page.locator('.mode[data-mode="ffa"]').click();
   await page.locator('#maprow button[data-map="duneside"]').click();
   await page.locator('#startbtn').click();
@@ -156,7 +155,7 @@ test('free for all can be played on Duneside', async ({ page }) => {
 });
 
 test('a host can change mode and map in the lobby, and the guest follows', async ({ page }) => {
-  await open(page);
+  await page.goto('/');
   await page.locator('#coopname').fill('Host');
   await page.evaluate(() => {
     const net = (window as any).__deadGround.net;
@@ -218,7 +217,7 @@ test('getting hurt points at the attacker', async ({ page }) => {
 });
 
 test('chat goes to everyone, or only to your team, and the dead watch a team-mate', async ({ page }) => {
-  await open(page);
+  await page.goto('/');
   await page.locator('.mode[data-mode="defuse"]').click();
   await page.locator('#maprow button[data-map="duneside"]').click();
   await page.locator('#coopname').fill('Host');
@@ -273,7 +272,7 @@ test('chat goes to everyone, or only to your team, and the dead watch a team-mat
 });
 
 test('defusal: chat opens with the mouse locked, and the number keys follow the slots', async ({ page }) => {
-  await open(page);
+  await page.goto('/');
   await page.locator('.mode[data-mode="defuse"]').click();
   await page.locator('#startbtn').click();
   await expect.poll(async () => (await hooks(page)).locked, slow).toBe(true);
@@ -302,7 +301,7 @@ test('defusal: chat opens with the mouse locked, and the number keys follow the 
 });
 
 test('defusal: the dead drop their guns and others pick them up', async ({ page }) => {
-  await open(page);
+  await page.goto('/');
   await page.locator('.mode[data-mode="defuse"]').click();
   await page.locator('#coopname').fill('Host');
   await page.evaluate(() => {
@@ -339,7 +338,7 @@ test('defusal: the dead drop their guns and others pick them up', async ({ page 
 });
 
 test('defusal buy menu: columns, armour, auto-buy, re-buy and a gun for a team-mate', async ({ page }) => {
-  await open(page);
+  await page.goto('/');
   await page.locator('.mode[data-mode="defuse"]').click();
   await page.locator('#startbtn').click();
   await expect.poll(async () => (await hooks(page)).locked, slow).toBe(true);
@@ -379,7 +378,7 @@ test('defusal buy menu: columns, armour, auto-buy, re-buy and a gun for a team-m
 test('every gun on sale can be fired, and shows its name', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  await open(page);
+  await page.goto('/');
   await page.locator('.mode[data-mode="ffa"]').click();
   await page.locator('#startbtn').click();
   await expect.poll(async () => (await hooks(page)).locked, slow).toBe(true);
@@ -396,7 +395,7 @@ test('every gun on sale can be fired, and shows its name', async ({ page }) => {
 });
 
 test('defusal: a bought pistol takes slot 2, and the Zeus shares slot 3', async ({ page }) => {
-  await open(page);
+  await page.goto('/');
   await page.locator('.mode[data-mode="defuse"]').click();
   await page.locator('#startbtn').click();
   await expect.poll(async () => (await hooks(page)).locked, slow).toBe(true);
@@ -420,7 +419,7 @@ test('defusal: a bought pistol takes slot 2, and the Zeus shares slot 3', async 
 test('free for all buy menu: everything is free, any time, and kept after dying', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  await open(page);
+  await page.goto('/');
   await page.locator('.mode[data-mode="ffa"]').click();
   await page.locator('#coopname').fill('Host');
   await page.evaluate(() => {
@@ -499,7 +498,7 @@ test('the gun stand sells every gun and B sells the rest, and the keys follow th
 test('players are the CT and T characters, by team, holding the gun they carry', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  await open(page);
+  await page.goto('/');
   await page.locator('.mode[data-mode="defuse"]').click();
   await page.locator('#coopname').fill('Host');
   await page.evaluate(() => {
@@ -524,7 +523,7 @@ test('players are the CT and T characters, by team, holding the gun they carry',
 test('Jungle Temple: one site to plant at and water to wade', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  await open(page);
+  await page.goto('/');
   await page.locator('.mode[data-mode="defuse"]').click();
   await page.locator('#maprow button[data-map="temple"]').click();
   await page.locator('#startbtn').click();
@@ -557,7 +556,7 @@ test('Jungle Temple: one site to plant at and water to wade', async ({ page }) =
 test('free for all can be played in Jungle Temple, and a guest gets the same map', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  await open(page);
+  await page.goto('/');
   await page.locator('.mode[data-mode="ffa"]').click();
   await page.locator('#maprow button[data-map="temple"]').click();
   await page.locator('#coopname').fill('Host');
@@ -641,7 +640,7 @@ test('turrets cannot see through walls and the shield covers only itself', async
 test('every kind of gun can be fired and reloaded, and the shotgun loads shell by shell', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  await open(page);
+  await page.goto('/');
   await page.locator('.mode[data-mode="ffa"]').click();
   await page.locator('#startbtn').click();
   await expect.poll(async () => (await hooks(page)).locked, slow).toBe(true);
@@ -661,7 +660,7 @@ test('every kind of gun can be fired and reloaded, and the shotgun loads shell b
 test('the knife slashes with left click and stabs with right click', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  await open(page);
+  await page.goto('/');
   await page.locator('.mode[data-mode="ffa"]').click();
   await page.locator('#startbtn').click();
   await expect.poll(async () => (await hooks(page)).locked, slow).toBe(true);
@@ -681,7 +680,7 @@ test('the knife slashes with left click and stabs with right click', async ({ pa
 test('the menu song plays on the title screen, stops in a match and comes back', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  await open(page);
+  await page.goto('/');
   const music = () => page.evaluate(() => (window as any).__deadGround.test.music());
   await page.locator('.tabs button[data-tab="settings"]').click();
   await page.locator('#mixbtn1').click();
@@ -704,7 +703,7 @@ test('the menu song plays on the title screen, stops in a match and comes back',
 });
 
 test('you can jump onto a log in Jungle Temple from a standstill', async ({ page }) => {
-  await open(page);
+  await page.goto('/');
   await page.locator('.mode[data-mode="ffa"]').click();
   await page.locator('#maprow button[data-map="temple"]').click();
   await page.locator('#startbtn').click();
@@ -739,7 +738,7 @@ test('a failed objective makes the next wave harder, once', async ({ page }) => 
 });
 
 test('armour lies on the ground in free for all, refills you and comes back later', async ({ page }) => {
-  await open(page);
+  await page.goto('/');
   await page.locator('.mode[data-mode="ffa"]').click();
   await page.locator('#coopname').fill('Host');
   await page.evaluate(() => {
@@ -769,7 +768,7 @@ test('armour lies on the ground in free for all, refills you and comes back late
 test('other players can be heard running, and not when they crouch', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  await open(page);
+  await page.goto('/');
   await page.locator('.mode[data-mode="ffa"]').click();
   await page.locator('#coopname').fill('Host');
   await page.evaluate(() => {
@@ -804,7 +803,7 @@ test('other players can be heard running, and not when they crouch', async ({ pa
 });
 
 test('paintball marks are chosen in the settings, and shots throw out empty cases', async ({ page }) => {
-  await open(page);
+  await page.goto('/');
   await page.locator('[role="tab"]', { hasText: 'Settings' }).click();
   await expect(page.locator('[data-marks="holes"]')).toHaveAttribute('aria-pressed', 'true');
   await page.locator('[data-marks="paint"]').click();
@@ -824,7 +823,7 @@ test('paintball marks are chosen in the settings, and shots throw out empty case
 test('after a match everyone is back in the lobby and the host can start another mode', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  await open(page);
+  await page.goto('/');
   await page.locator('.mode[data-mode="ffa"]').click();
   await page.locator('#coopname').fill('Host');
   await page.evaluate(() => {

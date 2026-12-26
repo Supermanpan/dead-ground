@@ -3,25 +3,45 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { choice, rand } from "../core/utils";
-import { canvasTex, glowSprite } from "../render/textures.js";
-import { surface, tinted } from "../render/surfaces.js";
+import { canvasTex, crack, glowSprite, soft, speckle, texConcrete, texRust } from "../render/textures.js";
 import { addObstacle, scene } from "../render/renderer.js";
 import { addModel } from "../render/models.js";
 
 var bins, mats;
 var FLOOR=3.4;
 
+function masonryTex(base, brick){
+  var t=canvasTex(512,512,function(g,w,h){
+    g.fillStyle=base; g.fillRect(0,0,w,h);
+    if (brick){
+      for (var y=0;y<h;y+=16) for (var x=((y/16)%2)*-20;x<w;x+=40){
+        g.fillStyle=choice(["rgba(0,0,0,.24)","rgba(0,0,0,.08)","rgba(255,200,160,.12)","rgba(120,40,20,.22)"]);
+        g.fillRect(x+1,y+1,38,14);
+        g.fillStyle="rgba(200,190,175,.3)"; g.fillRect(x,y,40,1.5); g.fillRect(x,y,1.5,16);
+      }
+    }
+    speckle(g,w,h,5000,["rgba(0,0,0,.45)","rgba(255,235,215,.24)"],1,4);
+    soft(g,w,h,40,["rgba(0,0,0,.45)","rgba(70,55,40,.3)","rgba(200,190,170,.12)"],20,90);
+    for (var i=0;i<14;i++) crack(g,rand(0,w),rand(0,h),rand(0,6.3),rand(3,8),rand(1,2.5));
+  },1/7,1/7);
+  t.anisotropy=4;
+  return t;
+}
 function makeMaterials(){
-  /* a little self-light (`lit`) keeps shadowed faces readable */
+  function lit(map,color){   /* a little self-light keeps shadowed faces readable */
+    return new THREE.MeshStandardMaterial({map:map,color:color||0xffffff,roughness:0.95,
+      bumpMap:map,bumpScale:2,emissive:0x1d1a1a,emissiveMap:map});
+  }
+  var slab=texConcrete.clone(); slab.repeat.set(0.3,0.3); slab.needsUpdate=true;
   mats={
-    brick:surface("brick",0xb9bdb6,{lit:0x26231f,dirt:0.6}),
-    plaster:tinted("plaster",0x8f897d,{under:"brick",bare:0.46,lit:0x262422,dirt:0.6}),
-    ochre:tinted("plaster",0x9a8058,{under:"brick",bare:0.42,seed:31,lit:0x262422,dirt:0.6}),
-    slab:surface("concrete",0xffffff,{lit:0x262422}),
+    brick:lit(masonryTex("#7c5443",true)),
+    plaster:lit(masonryTex("#8b857a",false)),
+    ochre:lit(masonryTex("#8f7a5c",false)),
+    slab:lit(slab,0xa8a49c),
     dark:new THREE.MeshStandardMaterial({color:0x14110f,roughness:1}),
     rebar:new THREE.MeshStandardMaterial({color:0x4a2c1c,roughness:0.7,metalness:0.6}),
-    rust:surface("rust",0xffffff,{metal:0.3}),
-    wood:tinted("planks",0x5c4630)
+    rust:new THREE.MeshStandardMaterial({map:texRust,roughness:0.9,metalness:0.3}),
+    wood:new THREE.MeshStandardMaterial({color:0x5c4630,roughness:0.95})
   };
   Object.keys(mats).forEach(function(k){ mats[k].userData.metres=true; });   /* texture scale is in metres */
   bins={}; Object.keys(mats).forEach(function(k){ bins[k]=[]; });

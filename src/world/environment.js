@@ -2,7 +2,6 @@ import * as THREE from "three";
 import { choice, lerp, rand } from "../core/utils";
 import { canvasTex, glowSprite, soft } from "../render/textures.js";
 import { buildRuins } from "./ruins.js";
-import { mirrorSky, skyPicture, surface } from "../render/surfaces.js";
 import { MAT, addObstacle, box, cyl, mesh, scene } from "../render/renderer.js";
 
 export var ARENA;
@@ -32,7 +31,12 @@ ARENA = 88;
     var s2=new THREE.Mesh(new THREE.PlaneGeometry(176,0.22), whiteMat);
     s2.rotation.x=-Math.PI/2; s2.position.set(0,0.01,p[0]); scene.add(s2);
   });
-  /* manholes; the puddles are part of the road surface */
+  /* puddles + manholes */
+  for (var p=0;p<28;p++){
+    var pu=new THREE.Mesh(new THREE.CircleGeometry(rand(1,2.8),20), MAT.puddle);
+    pu.rotation.x=-Math.PI/2; pu.position.set(rand(-82,82),0.014,rand(-82,82));
+    pu.scale.y=rand(0.5,0.85); pu.receiveShadow=true; scene.add(pu);
+  }
   for (var mh=0;mh<10;mh++){
     var man=mesh(cyl(0.55,0.55,0.04,20), MAT.steel, rand(-76,76),0.02,rand(-76,76));
     man.castShadow=false;
@@ -41,8 +45,31 @@ ARENA = 88;
   buildRuins();
 
   /* smoke-choked dusk over the burnt-out city */
-  var sky=skyPicture("city");
-  scene.background=sky; scene.environment=sky; scene.environmentIntensity=0.55; mirrorSky(sky);
+  var sky=canvasTex(2048,1024,function(g,w,h){
+    var gr=g.createLinearGradient(0,0,0,h);
+    gr.addColorStop(0,"#0d1220"); gr.addColorStop(0.25,"#232a3d"); gr.addColorStop(0.39,"#54434a");
+    gr.addColorStop(0.47,"#a5603a"); gr.addColorStop(0.51,"#6e4433"); gr.addColorStop(0.58,"#2a2220"); gr.addColorStop(1,"#2a2220");
+    g.fillStyle=gr; g.fillRect(0,0,w,h);
+    for (var st=0;st<500;st++){ g.fillStyle="rgba(225,232,255,"+rand(0.15,0.8)+")"; g.fillRect(rand(0,w),Math.pow(Math.random(),1.5)*h*0.25,1.2,1.2); }
+    for (var c=0;c<320;c++){
+      var x=rand(0,w), y=rand(h*0.14,h*0.48), r=rand(30,130);
+      g.save(); g.translate(x,y); g.scale(2.4,0.6);
+      var cl=g.createRadialGradient(0,0,0,0,0,r);
+      cl.addColorStop(0,choice(["rgba(30,26,30,.4)","rgba(20,19,25,.45)","rgba(150,92,62,.2)"])); cl.addColorStop(1,"rgba(0,0,0,0)");
+      g.fillStyle=cl; g.fillRect(-r,-r,r*2,r*2); g.restore();
+    }
+    for (var p=0;p<9;p++){                                 /* smoke columns */
+      var px=rand(0,w), py=h*0.5, pr=rand(10,24);
+      for (var k=0;k<16;k++){
+        var sm=g.createRadialGradient(px,py,0,px,py,pr);
+        sm.addColorStop(0,"rgba(16,13,14,.55)"); sm.addColorStop(1,"rgba(16,13,14,0)");
+        g.fillStyle=sm; g.fillRect(px-pr,py-pr,pr*2,pr*2);
+        px+=rand(2,14); py-=pr*0.55; pr*=1.09;
+      }
+    }
+  });
+  sky.mapping=THREE.EquirectangularReflectionMapping;
+  scene.background=sky;
   var moonSpr=glowSprite("rgba(190,210,240,.55)",46,0.8);
   moonSpr.position.set(-150,175,-120); moonSpr.material.fog=false; scene.add(moonSpr);
   var moonDisc=new THREE.Mesh(new THREE.SphereGeometry(7,32,20), new THREE.MeshBasicMaterial({fog:false,
@@ -78,9 +105,8 @@ ARENA = 88;
   paper.receiveShadow=true; weed.receiveShadow=true; scene.add(paper); scene.add(weed);
 
   /* sidewalks */
-  var paving=surface("pavers",0xffffff,{dirt:0.6});
   [[0,-44.5,96,5],[0,44.5,96,5],[-44.5,0,5,96],[44.5,0,5,96]].forEach(function(s){
-    var sw=mesh(box(s[2],0.16,s[3]), paving, s[0],0.08,s[1]);
+    var sw=mesh(box(s[2],0.16,s[3]), MAT.concrete, s[0],0.08,s[1]);
     sw.castShadow=false;
   });
 

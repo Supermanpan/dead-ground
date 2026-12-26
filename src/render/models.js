@@ -1,7 +1,6 @@
 /* Models made in Blender. Every zombie file holds the same 12 joints as the hand-built bodies, so the
    animation, the hitboxes and the headshots work on them unchanged. If a file cannot be loaded, whoever
    asked for it falls back to the shape built in code. */
-import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 
 var files=import.meta.glob("../assets/models/**/*.glb",{eager:true,query:"?url",import:"default"});
@@ -38,22 +37,6 @@ export function addModel(name,parent,scale,y){
   c.position.y=y||0; c.scale.setScalar(scale||1);
   parent.add(c);
   return true;
-}
-var box=null;
-/** Adds a prop stretched to exactly `w` by `h` by `d`, standing on `y`. `tint` recolours it. */
-export function fitModel(name,parent,w,h,d,y,tint){
-  if (!addModel(name,parent)) return false;
-  var c=parent.children[parent.children.length-1], size=new THREE.Vector3(), mid=new THREE.Vector3();
-  box=(box||new THREE.Box3()).setFromObject(models[name]); box.getSize(size); box.getCenter(mid);
-  c.scale.set(w/size.x,h/size.y,d/size.z);
-  c.position.set(-mid.x*c.scale.x,(y||0)-box.min.y*c.scale.y,-mid.z*c.scale.z);
-  if (tint!==undefined) c.traverse(function(o){ if (o.isMesh) o.material=recolour(o.material,tint); });
-  return true;
-}
-var coats=new Map();
-function recolour(m,tint){
-  var k=m.uuid+tint; if (coats.has(k)) return coats.get(k);
-  var c=m.clone(); c.color.setHex(tint); c.userData.shared=true; coats.set(k,c); return c;
 }
 /** The meshes of a gun by part: body, mag, action (or the kinds of grenade). */
 export function partsOf(name){

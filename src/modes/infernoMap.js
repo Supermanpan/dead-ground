@@ -3,31 +3,28 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { canvasTex, glowSprite } from "../render/textures.js";
 import { scene } from "../render/renderer.js";
-import { foliage, surface, tinted } from "../render/surfaces.js";
 import { standOn } from "../world/props.js";
-import { addModel, fitModel } from "../render/models.js";
-import { crown, tuft } from "./plants.js";
 import * as inferno from "./infernoLayout";
 
 /* The dressing of the town. */
 var VILLAGE={
-  plaster:["#cfab7c","#bb8a6a","#d9c7a2","#b59478","#c9b18a"], roof:0x9c4a32, roofTop:0xab5338,
+  plaster:["#d9a868","#c9805a","#dcc59a","#b98d6a","#cfae7c"], roof:0x9c4a32, roofTop:0xab5338,
   cobble:10, trim:0xc7a57c,
   arches:[[22,14,3,true],[9,16,3,true],[13,10,4,true],[8,20.5,4,false],[24,4.9,3,false],[24,29,3,false],[31,16,3,true]],
   lines:[[9,14,3],[15,20,3],[18,30,3],[31,18,3]], tower:[24,1]
 };
 var built={};
 
+function speckle(g,w,h,base,dots,n){
+  g.fillStyle=base; g.fillRect(0,0,w,h);
+  for (var i=0;i<n;i++){
+    g.fillStyle=dots[i%dots.length];
+    g.fillRect(Math.random()*w,Math.random()*h,1+Math.random()*3,1+Math.random()*3);
+  }
+}
 var cache={};
-/* colours that stand for a material */
-var KIND={};
-[0x8a6238,0x5c3f22,0x7d5730,0x4f361d,0x7a5432,0x6e4a2a,0x3a2816,0x5a3a22,0x6e3f22,0xa9814f].forEach(function(c){ KIND[c]=["planks",{dirt:0.4}]; });
-[0xbdb3a0,0x9a948a,0xc7c2b8,0x8f887c,0xa8a092,0x6d675e,0xd8cbb0].forEach(function(c){ KIND[c]=["concrete",{dirt:0.5}]; });
-[0x9c4a32,0xab5338].forEach(function(c){ KIND[c]=["rooftile",{dirt:0.35}]; });
-KIND[0xc7a57c]=["sandstone",{dirt:0.4}]; KIND[0xd2b283]=["plaster",{under:"sandstone",bare:0.45}]; KIND[0x8a5a44]=["brick",{}];
 function flat(color,glow){
   var k=color+"_"+(glow||0);
-  if (!cache[k]&&KIND[color]&&!glow) cache[k]=tinted(KIND[color][0],color,KIND[color][1]);
   if (!cache[k]) cache[k]=new THREE.MeshStandardMaterial({color:color,roughness:0.85,
     emissive:color,emissiveIntensity:glow||0});
   return cache[k];
@@ -46,7 +43,7 @@ export function mergeStatic(group){
   });
   old.forEach(function(o){ o.removeFromParent(); });
   bins.forEach(function(bin){
-    var m=new THREE.Mesh(mergeGeometries(bin.geos),bin.mat); m.userData.noShot=!!bin.mat.userData.noShot;
+    var m=new THREE.Mesh(mergeGeometries(bin.geos),bin.mat);
     m.castShadow=bin.cast; m.receiveShadow=true; group.add(m);
   });
 }
@@ -59,9 +56,20 @@ function buildTown(key,L,theme){
     cellX=L.cellX, cellZ=L.cellZ, isOpen=L.isOpen, wallRects=L.wallRects;
   var marks=new THREE.Group();   /* bomb site paint, hidden outside defusal */
   var group=new THREE.Group(), obstacles=[], platforms=[], ramps=[];
-  var cobble=surface("cobble",0xfff0dc,{dirt:0.4,wet:0.14});
-  /* plaster in several village colours, fallen off the brick in places */
-  var plaster=theme.plaster.map(function(base,i){ return tinted("plaster",base,{under:i%2?"brick":"sandstone",bare:0.36+(i%3)*0.03,seed:i*17,dirt:0.75,dirtColor:0x6f5c48}); });
+  var cobble=new THREE.MeshStandardMaterial({roughness:0.95,map:canvasTex(512,512,function(g,w,h){
+    g.fillStyle="#6f665c"; g.fillRect(0,0,w,h);
+    for (var y=0;y<h;y+=32) for (var x=(y/32%2)*20;x<w;x+=40){
+      var l=38+Math.random()*16+(theme.cobble-10);
+      g.fillStyle="hsl(30,10%,"+l+"%)"; g.fillRect(x+2,y+2,36,28);
+    }
+  },26,26)});
+  /* plaster in several village colours */
+  var plaster=theme.plaster.map(function(base){
+    return new THREE.MeshStandardMaterial({roughness:0.95,map:canvasTex(256,256,function(g,w,h){
+      speckle(g,w,h,base,["rgba(90,60,35,.16)","rgba(255,235,200,.18)"],2600);
+      g.fillStyle="rgba(120,85,60,.55)"; g.fillRect(0,h-22,w,22);
+    })});
+  });
   var geos={};
   function boxGeo(w,h,d){
     var k=w+"_"+h+"_"+d;
@@ -92,14 +100,6 @@ function buildTown(key,L,theme){
     if (i%4===0) box(0.6,1.2,0.6,0x8a5a44,x+w*0.2,h+0.8,z-d*0.2);
   });
 
-  var seed=11, boughs=foliage("bough"), weeds=foliage("grass");
-  function R(){ seed=(seed*16807)%2147483647; return seed/2147483647; }
-  /* a model on the wall. Too small and too many to throw shadows. */
-  function hang(name,face,y,x){
-    if (!addModel(name,face,1,y)) return false;
-    var m=face.children[face.children.length-1]; m.position.x=x||0; m.position.z=-0.04;
-    m.traverse(function(o){ o.castShadow=false; }); return true;
-  }
   /* shutters, doors and lanterns on the walls that face a street */
   var SHUTTERS=[0x3f6b4a,0x7a3b2c,0x2f5575,0x6b5a2e];
   var n=0;
@@ -112,12 +112,6 @@ function buildTown(key,L,theme){
       var face=new THREE.Group();
       face.position.set(cellX(col)+side[0]*(CELL/2+0.04),0,cellZ(row)+side[1]*(CELL/2+0.04));
       face.rotation.y=Math.atan2(side[0],side[1]); group.add(face);
-      if (n%9===0&&hang("vdoor",face,0)) return;
-      if (n%9&&hang("vshutter"+"abc"[n%3],face,3.42)){
-        if (n%7===0&&hang("vflowers",face,2.62)){ var b1=crown(9,0.42,0.2,0.42,R); b1.scale(1.25,1,0.7); add(b1,boughs,0,2.72,0.2,face); }
-        if (n%23===0&&hang("vlantern",face,2.85,1.05)){ var gl=glowSprite("rgba(255,190,110,.8)",0.9,0.5); gl.position.set(1.05,2.77,0.34); face.add(gl); }
-        return;
-      }
       var c=SHUTTERS[n%SHUTTERS.length];
       box(0.9,1.1,0.06,0x2a2420,0,3.4,0,face);
       box(0.4,1.2,0.08,c,-0.66,3.4,0.02,face); box(0.4,1.2,0.08,c,0.66,3.4,0.02,face);
@@ -174,21 +168,12 @@ function buildTown(key,L,theme){
   PROPS.forEach(function(p){
     var kind=p[0], x=cellX(p[1]), z=cellZ(p[2]);
     var g=new THREE.Group(); g.position.set(x,0,z); group.add(g);
-    if (kind==="car"){ var turned=new THREE.Group(); turned.rotation.y=-Math.PI/2; g.add(turned); if (!fitModel("car",turned,4,1.6,2)) BUILD.car(g); }
-    else if (!addModel("v"+kind,g)) BUILD[kind](g);
-    else if (kind==="planter") add(crown(16,0.55,0.55,0.72,R),boughs,0,0.95,0,g);
+    BUILD[kind](g);
     PROP_BOXES[kind].forEach(function(b){
       collide(x+b[0],z+b[1],b[2],b[3],b[4],b[5]);
       if (b[4]<=1.7&&b[2]>0.3&&b[3]>0.3) platforms.push({x:x+b[0],z:z+b[1],hw:b[2]/2,hd:b[3]/2,y:b[4]});
     });
   });
-
-  /* weeds where the walls meet the street */
-  for (var we=0;we<260;we++){
-    var wc=Math.floor(R()*SIZE), wr=Math.floor(R()*SIZE), sd=[[1,0],[-1,0],[0,1],[0,-1]][Math.floor(R()*4)];
-    if (!isOpen(wc,wr)||isOpen(wc+sd[0],wr+sd[1])) continue;
-    var al=(R()-0.5)*CELL, wm=add(tuft(0.28+R()*0.3,R),weeds,cellX(wc)+sd[0]*(CELL/2-0.1)+(sd[0]?0:al),-0.02,cellZ(wr)+sd[1]*(CELL/2-0.1)+(sd[1]?0:al)); wm.castShadow=false;
-  }
 
   /* arches over the chokepoints: [col,row,cells wide,runs east-west] */
   theme.arches.forEach(function(a){
@@ -197,15 +182,11 @@ function buildTown(key,L,theme){
   });
 
   /* washing lines over the lanes */
-  var linen=[0xd6d0c0,0x5b7488,0x9a5146].map(function(c){ return new THREE.MeshStandardMaterial({color:c,roughness:0.95,side:THREE.DoubleSide}); });
   theme.lines.forEach(function(l,k){
     var x=cellX(l[0]), z=cellZ(l[1]), along=k===1||k===2;
     box(along?0.03:l[2]*CELL,0.03,along?l[2]*CELL:0.03,0x222222,x,4.7,z);
     [-2,0,2].forEach(function(o,i){
-      var cloth=new THREE.PlaneGeometry(0.95,1.0,10,8), cp=cloth.attributes.position;
-      for (var c=0;c<cp.count;c++){ var cx0=cp.getX(c), low=0.5-cp.getY(c); cp.setZ(c,Math.sin(cx0*11+k*2+i)*0.05*(0.35+low)+low*low*0.10); cp.setX(c,cx0*(1-low*0.06)); }
-      cloth.computeVertexNormals(); if (along) cloth.rotateY(Math.PI/2);
-      add(cloth,linen[i],x+(along?0:o),4.2,z+(along?o:0));
+      box(along?0.04:0.9,0.9,along?0.9:0.04,[0xe8e4da,0x3f6fa8,0xb5372c][i],x+(along?0:o),4.2,z+(along?o:0));
     });
   });
 

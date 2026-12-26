@@ -1,4 +1,3 @@
-import { warming } from "../render/warmUp.js";
 import { tuneQuality } from "../render/quality.js";
 import { renderTabScreen } from "../ui/tabScreen.js";
 import { isPvp } from "../core/state.js";
@@ -41,8 +40,6 @@ export function frame(now){
   var dt=Math.min(0.033,real);
   tuneQuality(real);
   last=now; S.perfNow=now/1000;
-  /* nothing is drawn until the shaders are ready; alone, the game waits too */
-  if (warming()&&(S.inMenu||NET.mode==="solo")){ if (S.inMenu) netTick(dt); return; }
   try{
     updateCursorState(); buyMenuTick(); menuMusicTick(Math.min(0.25,real));
     /* ambient world life */
@@ -132,7 +129,7 @@ export function frame(now){
       updateInteractables(0);
     }
     if (S.inMenu) netTick(dt);
-    if (!warming()) renderer.render(scene,camera);
+    renderer.render(scene,camera);
   }catch(err){
     var b=$("errbox");
     b.style.display="block";

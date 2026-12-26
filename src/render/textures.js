@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { choice, rand } from "../core/utils";
 
-export var texRust;
+export var texAsphalt, texConcrete, texRust;
 
 
 /* ============================== procedural textures ============================== */
@@ -65,6 +65,27 @@ export function glowSprite(color, size, opacity){
 
 /** Runs this module's start-up statements. Called once, in order, by main.js. */
 export function initRenderTextures() {
+texAsphalt = canvasTex(1024,1024,function(g,w,h){
+  g.fillStyle = "#303133"; g.fillRect(0,0,w,h);
+  soft(g,w,h,70,["rgba(12,12,14,.5)","rgba(70,70,68,.28)","rgba(52,44,34,.3)"],30,150);
+  speckle(g,w,h,42000,["#151618","#3e4043","#55575a","#222325","#6a6a64","#4b453c"],1,3.4);
+  for (var p=0;p<7;p++){                                   /* repair patches */
+    var px=rand(40,w-200), py=rand(40,h-160), pw=rand(60,190), ph=rand(40,120);
+    g.fillStyle="rgba(16,16,18,.55)"; g.fillRect(px,py,pw,ph);
+    g.strokeStyle="rgba(5,5,6,.8)"; g.lineWidth=2.5; g.strokeRect(px,py,pw,ph);
+  }
+  for (var i=0;i<34;i++) crack(g,rand(0,w),rand(0,h),rand(0,6.3),rand(3,11),rand(1,2.8));
+  soft(g,w,h,18,["rgba(4,4,5,.65)"],8,40);                  /* oil */
+}, 15, 15);
+texAsphalt.anisotropy=8;
+texConcrete = canvasTex(256,256,function(g,w,h){
+  g.fillStyle = "#7d7f7c"; g.fillRect(0,0,w,h);
+  speckle(g,w,h,2400,["#6a6c69","#8d8f8a","#5c5e5b","#989a94"],1,4);
+  g.strokeStyle="rgba(40,40,40,.55)"; g.lineWidth=3;
+  g.strokeRect(1,1,w-2,h-2);
+  for (var i=0;i<7;i++){ g.fillStyle="rgba(30,30,28,"+rand(0.1,0.3)+")";
+    g.fillRect(rand(0,w),0,rand(3,14),h); }
+},1,1);
 texRust = canvasTex(256,256,function(g,w,h){
   g.fillStyle="#5d4632"; g.fillRect(0,0,w,h);
   speckle(g,w,h,3000,["#7a4a26","#8f5a2e","#3f2f22","#a06835","#2e2620"],2,9);

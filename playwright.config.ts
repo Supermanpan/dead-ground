@@ -2,8 +2,7 @@ import { defineConfig, devices } from '@playwright/test';
 
 export default defineConfig({
   testDir: 'tests/e2e',
-  timeout: 300_000,
-  expect: { timeout: 60_000 }, // without a GPU a frame can take seconds
+  timeout: 90_000,
   use: {
     baseURL: 'http://localhost:4173',
     // Software WebGL, so the game renders on machines without a GPU (CI).
