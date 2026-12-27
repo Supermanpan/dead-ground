@@ -27,11 +27,11 @@ function solid(w,h,d,color,x,z,y0){
   prop(box(w,h,d),color,x,y0+h/2,z);
   addObstacle(x,z,w/2,d/2,y0+h,y0);
 }
-function beacon(x,y,z,css){
+export function beacon(x,y,z,css){
   var g=glowSprite(css,3.2,0.7); g.position.set(x,y,z); scene.add(g);
 }
 /* A paid or timed service. Each player uses their own, so nothing crosses the network. */
-function service(o){
+export function service(o){
   return addInteract({kind:"service",local:true,x:o.x,z:o.z,y:0,r:o.r||3.4,
     markerColor:o.color,
     label:function(){
@@ -48,6 +48,29 @@ function service(o){
       spawnParticles(sparkPS,this.x,1.3,this.z,24,0xffd75e,2.8,0.6,-1);
     }});
 }
+/* What the services do. A reply means no, and costs nothing. */
+export function armorPlates(){ if (S.player.armor>=150) return "Armor is already full"; S.player.armor=Math.min(150,S.player.armor+50); }
+export function buildTurret(){ if (S.G.stats.turretCount>=4) return "No room for more turrets"; S.G.stats.turretCount++; }
+export function clinicCare(){
+      if (S.player.maxhp>=200&&S.player.hp>=S.player.maxhp) return "You are already in top shape";
+      S.player.maxhp=Math.min(200,S.player.maxhp+10); S.player.hp=S.player.maxhp;
+    }
+export function grenades(){
+      var got=0;
+      ["he","flash"].forEach(function(k){ if (canCarry(S.G.nades,k)){ S.G.nades[k]++; got++; } });
+      if (!got) return "You cannot carry any more grenades";
+    }
+export function meal(){ S.player.hp=Math.min(S.player.maxhp,S.player.hp+40); S.G.overdriveT=Math.max(S.G.overdriveT,15); }
+export function moreAmmo(){
+      S.player.armor=Math.min(150,S.player.armor+25);
+      S.G.reserve.forEach(function(r,i){ if (S.G.unlocked[i]&&r!==Infinity) S.G.reserve[i]=r+(i===6?4:90); });
+      showKillPop("Supply drop: ammo and armor");
+    }
+export function fireBottles(){
+      var got=0;
+      ["molotov","smoke"].forEach(function(k){ if (canCarry(S.G.nades,k)){ S.G.nades[k]++; got++; } });
+      if (!got) return "You cannot carry any more grenades";
+    }
 function warehouseDepot(){
   /* armour bench, forklift and pallets */
   solid(2.6,0.95,1.1,0x5a5f66,8,-55);
@@ -58,7 +81,7 @@ function warehouseDepot(){
   for (var i=0;i<4;i++) prop(box(2,0.14,1.6),0xa9814f,4,0.1+i*0.18,-78);
   var lamp=new THREE.PointLight(0xffc98a,12,10,1.8); lamp.position.set(8,3.4,-57); scene.add(lamp);
   service({name:"Armor bench",what:"+50 armor",cost:80,wait:20,x:8,z:-56.6,color:"rgba(255,176,78,.9)",
-    use:function(){ if (S.player.armor>=150) return "Armor is already full"; S.player.armor=Math.min(150,S.player.armor+50); }});
+    use:armorPlates});
   LANDMARKS.push({x:0,z:-68,letter:"A",color:"#ffb04e"});
 }
 function sentryWorkshop(){
@@ -72,7 +95,7 @@ function sentryWorkshop(){
   solid(1.8,1.2,0.8,0xc0392b,60,8);
   for (var j=0;j<3;j++) prop(box(1.6,0.06,0.04),0xd8dde2,60,0.35+j*0.3,7.58);
   service({name:"Sentry workshop",what:"build a turret",cost:250,wait:45,x:60,z:6.2,color:"rgba(125,240,221,.9)",
-    use:function(){ if (S.G.stats.turretCount>=4) return "No room for more turrets"; S.G.stats.turretCount++; }});
+    use:buildTurret});
   LANDMARKS.push({x:69,z:0,letter:"T",color:"#7df0dd"});
 }
 function clinic(){
@@ -88,10 +111,7 @@ function clinic(){
   prop(box(0.22,0.7,0.06),0xe02f2f,-6,1.5,82.26,null,0.8);
   beacon(-10,4.6,82,"rgba(255,90,90,.9)");
   service({name:"Clinic",what:"full heal, +10 max health",cost:100,wait:40,x:-8,z:80,color:"rgba(255,90,90,.9)",
-    use:function(){
-      if (S.player.maxhp>=200&&S.player.hp>=S.player.maxhp) return "You are already in top shape";
-      S.player.maxhp=Math.min(200,S.player.maxhp+10); S.player.hp=S.player.maxhp;
-    }});
+    use:clinicCare});
   LANDMARKS.push({x:-8,z:75,letter:"+",color:"#ff6a6a"});
 }
 /* The four gutted towers round the central block. Props face the middle. */
@@ -101,11 +121,7 @@ function towers(){
   prop(box(0.5,0.22,0.35),0x2a6bff,-46.6,1.3,-45.6,null,2);
   prop(box(0.5,0.22,0.35),0xff2a2a,-45.4,1.3,-45.6,null,2);
   service({name:"Police post",what:"grenade resupply",cost:0,wait:75,x:-46,z:-43.8,color:"rgba(90,141,255,.9)",
-    use:function(){
-      var got=0;
-      ["he","flash"].forEach(function(k){ if (canCarry(S.G.nades,k)){ S.G.nades[k]++; got++; } });
-      if (!got) return "You cannot carry any more grenades";
-    }});
+    use:grenades});
   LANDMARKS.push({x:-52,z:-52,letter:"P",color:"#5a8dff"});
 
   /* diner: striped awning and stools */
@@ -113,7 +129,7 @@ function towers(){
   for (var i=0;i<6;i++) prop(box(0.65,0.1,1.6),i%2?0xf4f1ea:0xd0343f,44.4+i*0.65,2.7,-45.6,null,0.35);
   [44.6,46,47.4].forEach(function(x){ prop(cyl(0.28,0.1,0.75,12),0xc8ccd0,x,0.38,-44.4); });
   service({name:"Diner",what:"hot meal: +40 health and a rush",cost:60,wait:45,x:46,z:-43,color:"rgba(255,122,217,.9)",
-    use:function(){ S.player.hp=Math.min(S.player.maxhp,S.player.hp+40); S.G.overdriveT=Math.max(S.G.overdriveT,15); }});
+    use:meal});
   LANDMARKS.push({x:52,z:-52,letter:"D",color:"#ff7ad9"});
 
   /* radio tower: mast with a blinking top, supply drop on call */
@@ -123,11 +139,7 @@ function towers(){
   beacon(-44.4,14.3,46,"rgba(255,60,60,.95)");
   prop(sph(0.45,14),0xd8dde2,-46.4,1.7,45.6);
   service({name:"Radio tower",what:"call an ammo and armor drop",cost:120,wait:60,x:-46,z:43.6,color:"rgba(155,227,61,.9)",
-    use:function(){
-      S.player.armor=Math.min(150,S.player.armor+25);
-      S.G.reserve.forEach(function(r,i){ if (S.G.unlocked[i]&&r!==Infinity) S.G.reserve[i]=r+(i===6?4:90); });
-      showKillPop("Supply drop: ammo and armor");
-    }});
+    use:moreAmmo});
   LANDMARKS.push({x:-52,z:52,letter:"R",color:"#9be33d"});
 
   /* fire station: red doors, hose reel, hydrant */
@@ -137,14 +149,10 @@ function towers(){
   [50,54].forEach(function(x){ prop(box(2.6,2.8,0.2),0x7c2a22,x,1.38,47.55,null,0.12).rotation.z=x>52?0.07:-0.03;
     addObstacle(x,47.55,1.3,0.12,2.8,0); });
   service({name:"Fire station",what:"molotov and smoke",cost:50,wait:60,x:46,z:43.8,color:"rgba(255,138,61,.9)",
-    use:function(){
-      var got=0;
-      ["molotov","smoke"].forEach(function(k){ if (canCarry(S.G.nades,k)){ S.G.nades[k]++; got++; } });
-      if (!got) return "You cannot carry any more grenades";
-    }});
+    use:fireBottles});
   LANDMARKS.push({x:52,z:52,letter:"F",color:"#ff8a3d"});
 }
 export function initWorldServices(){
   LANDMARKS.length=0;
-  gunStand(); warehouseDepot(); sentryWorkshop(); clinic(); towers();
+  gunStand(-47.4,2.7); warehouseDepot(); sentryWorkshop(); clinic(); towers();
 }

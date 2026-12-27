@@ -1,6 +1,7 @@
 import { paintball, setPaintball } from "../render/bulletHoles.js";
 import { difficulty } from "../game/difficulty";
 import { mapId, mapName } from "../modes/layouts";
+import { loadModels } from "../render/models.js";
 import { chooseTeam } from "../modes/defuse.js";
 import { OUTLINE_COLORS, outlineSetting, setOutline } from "../render/outline.js";
 import { S } from "../core/state.js";
@@ -46,12 +47,13 @@ function showMaps(){
     b.classList.toggle("hidden",mapId(b.dataset.map,S.menuMode)!==b.dataset.map);   /* not every mode has every map */
     b.setAttribute("aria-pressed",String(b.dataset.map===now));
   });
+  $("mapnote").textContent=S.menuMode!=="zombies"?"":now==="ashgrove"?"A small town at dusk: cinema, school, church, motel, farm and more. Every building is open and has at least two ways out.":"Fight in the streets round one big crossing, with a warehouse, a parking garage and a subway station.";
+  if (now==="ashgrove") loadModels("ashgrove");                /* so that it is there when you press Play */
 }
 export function chooseMode(mode){
   $("diffrow").classList.toggle("hidden",mode!=="zombies");
   S.menuMode=mode;
   if (canPick()){ S.gameMode=mode; S.mapId=mapId(S.menuMap,mode); }
-  $("maprow").classList.toggle("hidden",mode==="zombies");
   showMaps();
   document.querySelectorAll(".mode").forEach(function(b){
     b.setAttribute("aria-pressed",String(b.dataset.mode===mode));
@@ -70,7 +72,7 @@ export function initUiMenu() {
       showDifficulty();
     });
   });
-  showDifficulty();
+  showDifficulty(); showMaps();
   document.querySelectorAll("#maprow button").forEach(function(b){
     b.addEventListener("click",function(){
       if (!canPick()) return;

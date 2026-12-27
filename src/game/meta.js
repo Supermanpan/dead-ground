@@ -19,6 +19,7 @@ import { shielded } from "../combat/shield.js";
 import { _muzzleWorld, _origin, _shootDir, damageZombie } from "../combat/weapons.js";
 import { aimLaser, makeLaser, spitProjectile } from "../entities/companions.js";
 import { farGates, spawnCluster, spawnZombie } from "./spawning.js";
+import { PLACE } from "../world/place.js";
 import { spawnPickup } from "./pickups.js";
 import { showHitmarker, showKillPop, updateBuffBar, updateHUD, updateWeaponUI } from "../ui/hud.js";
 import { gainXP, showLevelUp } from "./leveling.js";
@@ -192,6 +193,8 @@ export function updateLaserSight(gm){
   aimLaser(laserLine,_muzzleWorld.x,_muzzleWorld.y,_muzzleWorld.z,
     _origin.x+_shootDir.x*endT,_origin.y+_shootDir.y*endT,_origin.z+_shootDir.z*endT);
 }
+/** How bright and how hazy it normally is on this map. */
+export function setMood(fog,sky,all){ baseFog=fog; baseHemi=sky; baseAmb=all; }
 export function setBlackout(on){
   if (S.G) S.G.blackout=on;
   flashlight.intensity=on?260:0;
@@ -352,23 +355,27 @@ export function setObjectiveMarker(x,y,z,color,r){
     scene.add(objectiveRing);
   }
 }
+/* Never inside a wall or a cupboard. */
+function openSpot(o){
+  var p=PLACE.nav&&PLACE.nav.put(o.x,0,o.z);
+  if (p){ o.x=p[0]; o.z=p[1]; o.y=p[2]; }
+}
 export function startObjective(forceKind){
   if (!S.G||S.G.objective||S.G.over) return S.G?S.G.objective:null;
   var kind=forceKind||OBJECTIVE_KINDS[S.G.objIndex%OBJECTIVE_KINDS.length];
   S.G.objIndex++;
   var o={kind:kind,t:0,progress:0,done:false};
   if (kind==="hold"){
-    var spots=[[0,0,"Central Block"],[62,0,"Parking Garage"],[-62,0,"Back Alley"],
-      [0,-62,"Warehouse"],[0,62,"Subway Concourse"]];
+    var spots=PLACE.holds;
     var sp=choice(spots);
     o.x=sp[0]; o.z=sp[1]; o.y=groundHeightAt(sp[0],sp[1],0); o.r=9; o.dur=55; o.need=22;
     o.title="HOLD THE ZONE"; o.desc="Hold "+sp[2]+" — stay in the ring";
     setObjectiveMarker(o.x,o.y,o.z,null,o.r);
   } else if (kind==="supply"){
     var a=rand(0,Math.PI*2), d=rand(38,62);
-    o.x=clamp(S.player.pos.x+Math.cos(a)*d,-78,78);
-    o.z=clamp(S.player.pos.z+Math.sin(a)*d,-78,78);
-    o.y=groundHeightAt(o.x,o.z,0); o.r=3.2; o.dur=48;
+    o.x=clamp(S.player.pos.x+Math.cos(a)*d,-PLACE.edge,PLACE.edge);
+    o.z=clamp(S.player.pos.z+Math.sin(a)*d,-PLACE.edge,PLACE.edge);
+    o.y=groundHeightAt(o.x,o.z,0); openSpot(o); o.r=3.2; o.dur=48;
     o.title="SUPPLY DROP"; o.desc="Race to the drop before the timer ends";
     setObjectiveMarker(o.x,o.y,o.z,null,o.r);
     S.objectiveProp=new THREE.Group(); S.objectiveProp.position.set(o.x,o.y,o.z); scene.add(S.objectiveProp);
@@ -379,9 +386,10 @@ export function startObjective(forceKind){
     chute.castShadow=false;
   } else if (kind==="nest"){
     var na=rand(0,Math.PI*2), nd=rand(30,48);
-    o.x=clamp(S.player.pos.x+Math.cos(na)*nd,-72,72);
-    o.z=clamp(S.player.pos.z+Math.sin(na)*nd,-72,72);
-    o.y=groundHeightAt(o.x,o.z,0); o.r=4; o.dur=75; o.remaining=3;
+    var rim=Math.min(72,PLACE.edge);
+    o.x=clamp(S.player.pos.x+Math.cos(na)*nd,-rim,rim);
+    o.z=clamp(S.player.pos.z+Math.sin(na)*nd,-rim,rim);
+    o.y=groundHeightAt(o.x,o.z,0); openSpot(o); o.r=4; o.dur=75; o.remaining=3;
     o.title="SCREAMER NEST"; o.desc="Kill the 3 nest screamers";
     setObjectiveMarker(o.x,o.y,o.z,"rgba(255,90,80,.95)",o.r);
     S.objectiveProp=new THREE.Group(); S.objectiveProp.position.set(o.x,o.y,o.z); scene.add(S.objectiveProp);
@@ -392,8 +400,8 @@ export function startObjective(forceKind){
       nz.nestTarget=true; nz.hp=nz.maxhp*=1.8;
     }
   } else if (kind==="defend"){
-    o.x=20; o.z=-80; o.y=0; o.r=13; o.dur=50; o.genHp=600; o.genMax=600;
-    o.title="DEFEND THE GENERATOR"; o.desc="Warehouse generator — keep zombies off it";
+    o.x=PLACE.generator.x; o.z=PLACE.generator.z; o.y=0; o.r=13; o.dur=50; o.genHp=600; o.genMax=600;
+    o.title="DEFEND THE GENERATOR"; o.desc=PLACE.generator.name+" — keep zombies off it";
     if (!S.G.generatorOn){ S.G.generatorOn=true; }
     setObjectiveMarker(o.x,o.y,o.z,"rgba(55,224,200,.95)",o.r);
   } else {

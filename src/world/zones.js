@@ -17,6 +17,8 @@ import { overBox } from "../game/collision.js";
 import { gainXP } from "../game/leveling.js";
 import { NET, netSend } from "../net/common.js";
 import { netBroadcastInteractState } from "../net/sync.js";
+import { PLACE } from "./place.js";
+import { near } from "../game/near.js";
 
 export var PLATFORMS, RAMPS, INTERACT, DOORS, FLOODS, warehouseLights, promptTarget, zoneToastT;
      /* {x0,x1,z,hd,y0,y1} rising along +x */
@@ -24,8 +26,9 @@ export var PLATFORMS, RAMPS, INTERACT, DOORS, FLOODS, warehouseLights, promptTar
 export function groundHeightAt(x,z,curY,reach){
   curY=(curY===undefined?0:curY);
   var best=0;
-  for (var i=0;i<PLATFORMS.length;i++){
-    var pf=PLATFORMS[i];
+  var tops=near(PLATFORMS,x,z);
+  for (var i=0;i<tops.length;i++){
+    var pf=tops[i];
     if (pf.group&&!pf.group.visible) continue;      /* a barrel that blew up */
     if (pf.y<=curY+0.65&&pf.y>best&&overBox(pf,x,z,reach)) best=pf.y;
   }
@@ -39,14 +42,7 @@ export function groundHeightAt(x,z,curY,reach){
   }
   return best;
 }
-export function zoneOf(x,z,y){
-  if (x>44&&z>-32&&z<32) return (y>3)?"Garage Rooftop":"Parking Garage";
-  if (x<-44&&z>-32&&z<32) return "Back Alley";
-  if (z<-44&&x>-32&&x<32) return "Warehouse";
-  if (z>44&&x>-32&&x<32) return "Subway Concourse";
-  if (Math.abs(x)<=44&&Math.abs(z)<=44) return "Central Block";
-  return "Outer Streets";
-}
+export function zoneOf(x,z,y){ return PLACE.zoneOf(x,z,y); }
 /* A bolted street sign: a coloured icon panel, the name, and what you get there. */
 var walls=[];
 export function wallBox(x,z,w,d,h,mat,y0){
@@ -220,6 +216,32 @@ export function crateStack(x,z,y){
   makeCrate(x+1.25,z+0.3,y,1.0,rand(0,0.4));
   makeCrate(x+0.3,z-0.2,y+1.15,0.9,rand(0,0.5));
 }
+/* A generator: boosts turrets, and the warehouse lights in the city. */
+export function generator(x,z,ry,name){
+  var genG=new THREE.Group(); genG.position.set(x,0,z); genG.rotation.y=ry||0; scene.add(genG);
+  mesh(box(2.6,1.5,1.5),new THREE.MeshStandardMaterial({color:0x8a6a1e,roughness:0.55,metalness:0.5}),0,0.75,0,genG);
+  mesh(box(2.7,0.18,1.6),MAT.blackMetal,0,1.58,0,genG);
+  mesh(cyl(0.16,0.16,1.1,10),MAT.steel,0.9,2.1,-0.4,genG);
+  var genLampMat=new THREE.MeshStandardMaterial({color:0xff5147,emissive:0xaa1408,emissiveIntensity:1.8});
+  mesh(sph(0.13,10),genLampMat,-1.05,1.85,0.55,genG).castShadow=false;
+  var genGlow=glowSprite("rgba(255,90,80,.9)",2.2,0.55);
+  genGlow.position.set(-1.05,1.85,0.55); genG.add(genGlow);
+  propBox(x,z,ry||0,1.35,0.8,1.67);
+  addInteract({kind:"generator",x:x,z:z,y:0,r:3.6,genLampMat:genLampMat,genGlow:genGlow,
+    markerColor:"rgba(255,215,94,.95)",state:{on:false},
+    label:function(){ return this.state.on?"Generator ONLINE — turrets boosted":"<b>[E]</b> Start generator — boost turrets + lights"; },
+    action:function(){
+      if (this.state.on){ showKillPop("Generator already running"); return; }
+      this.state.on=true; S.G.generatorOn=true;
+      warehouseLights.forEach(function(L){ L.intensity=L.userData.on; });
+      this.genLampMat.emissive.setHex(0x2a9a1e); this.genLampMat.color.setHex(0x7ee63a);
+      this.genGlow.material.opacity=0.25;
+      sfx.genStart();
+      showZoneToast("Generator Online","Turrets +50% damage, faster fire");
+      spawnParticles(sparkPS,x,2,z,36,0xffd75e,3.4,0.7,-1);
+      updateHUD();
+    }});
+}
 export function nearestInteract(){
   var best=null,bd=1e9;
   if (isPvp()) return null;
@@ -320,14 +342,7 @@ export function updateZone(dt){
     S.G.zone=z;
     $("h-zone").textContent=z;
     if (!first&&playActive()){
-      var subs={"Warehouse":"Armor bench, ammo station, generator",
-        "Parking Garage":"Sentry workshop, ramp to the roof",
-        "Garage Rooftop":"High ground — loot + ammo station",
-        "Subway Concourse":"Clinic, health station, gate",
-        "Back Alley":"Storeroom, floodlight switch",
-        "Central Block":"The swarm's front yard",
-        "Outer Streets":"Corner lots — check for loot crates"};
-      showZoneToast(z,subs[z]||"");
+      showZoneToast(z,PLACE.subs[z]||"");
     }
   }
 }
@@ -398,30 +413,7 @@ warehouseLights = [];
   makeDumpster(23,-76,0.2);
   lootCrate(-21,-81); lootCrate(22,-54);
   station(-22,-68,0,"ammo",Math.PI/2);
-  /* generator: boosts turrets + warehouse lights */
-  var genG=new THREE.Group(); genG.position.set(20,0,-80); scene.add(genG);
-  mesh(box(2.6,1.5,1.5),new THREE.MeshStandardMaterial({color:0x8a6a1e,roughness:0.55,metalness:0.5}),0,0.75,0,genG);
-  mesh(box(2.7,0.18,1.6),MAT.blackMetal,0,1.58,0,genG);
-  mesh(cyl(0.16,0.16,1.1,10),MAT.steel,0.9,2.1,-0.4,genG);
-  var genLampMat=new THREE.MeshStandardMaterial({color:0xff5147,emissive:0xaa1408,emissiveIntensity:1.8});
-  mesh(sph(0.13,10),genLampMat,-1.05,1.85,0.55,genG).castShadow=false;
-  var genGlow=glowSprite("rgba(255,90,80,.9)",2.2,0.55);
-  genGlow.position.set(-1.05,1.85,0.55); genG.add(genGlow);
-  addObstacle(20,-80,1.5,0.95,1.7,0);
-  addInteract({kind:"generator",x:20,z:-80,y:0,r:3.6,genLampMat:genLampMat,genGlow:genGlow,
-    markerColor:"rgba(255,215,94,.95)",state:{on:false},
-    label:function(){ return this.state.on?"Generator ONLINE — turrets boosted":"<b>[E]</b> Start generator — boost turrets + lights"; },
-    action:function(){
-      if (this.state.on){ showKillPop("Generator already running"); return; }
-      this.state.on=true; S.G.generatorOn=true;
-      warehouseLights.forEach(function(L){ L.intensity=L.userData.on; });
-      this.genLampMat.emissive.setHex(0x2a9a1e); this.genLampMat.color.setHex(0x7ee63a);
-      this.genGlow.material.opacity=0.25;
-      sfx.genStart();
-      showZoneToast("Generator Online","Turrets +50% damage, faster fire");
-      spawnParticles(sparkPS,20,2,-80,36,0xffd75e,3.4,0.7,-1);
-      updateHUD();
-    }});
+  generator(20,-80,0,"Generator");
 
   /* ---------- EAST: parking garage + rooftop deck ---------- */
   var deckY=4.2;

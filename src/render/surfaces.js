@@ -65,6 +65,13 @@ var BODY=[
   "  float big=surfNoise(P*0.31+7.0)*0.6+surfNoise(P*1.13)*0.4;",
   "  c*=mix(1.0,clamp(far/surfMean,0.55,1.6),0.45)*(0.80+0.40*big);",
   "  vec2 rel=n.xy*2.0-1.0; float rough=n.z;",
+  "#ifdef SURF_LAP",                                     /* overlapping boards */
+  "  float lap=fract(P.y/0.19), up=step(a.y,0.5); c*=1.0-up*(0.55*smoothstep(0.86,1.0,lap)+0.12*lap); rel.y-=up*0.35*smoothstep(0.8,1.0,lap);",
+  "#endif",
+  "#ifdef SURF_GRID",                                    /* tiles with joints between them */
+  "  vec2 cell=abs(fract(st/0.42)-0.5); float joint=smoothstep(0.482,0.494,max(cell.x,cell.y)); vec2 one=floor(st/0.42);",
+  "  c*=(1.0-0.5*joint)*(0.9+0.2*surfNoise(vec3(one*0.37,1.0))); rough=mix(rough*0.72,0.95,joint);",
+  "#endif",
   "#ifdef SURF_UNDER",
   "  vec2 uvB=st*surfA.y; float fine=surfNoise(P*9.0)*0.07+surfNoise(P*27.0)*0.035;",
   "  float gone=surfNoise(P*vec3(0.42,0.55,0.42)+surfA.w)*0.62+surfNoise(P*1.9+surfA.w)*0.38+fine-surfA.z+0.10*exp(-max(P.y,0.0)*0.9);",
@@ -98,7 +105,7 @@ export function dress(m,name,o){
     surfDirt:{value:new THREE.Color(o.dirtColor===undefined?0x7d7466:o.dirtColor)}};
   m.map=m.bumpMap=m.emissiveMap=null; m.roughness=1; m.metalness=o.metal||0; m.userData.surface=[name,o];
   if (o.lit!==undefined) m.emissive.setHex(o.lit);
-  var defs=(under?"#define SURF_UNDER\n":"")+(o.wet?"#define SURF_WET\n":"")+(o.round?"#define SURF_ROUND\n":"")+(o.turn?"#define SURF_TURN\n":"");
+  var defs=(under?"#define SURF_UNDER\n":"")+(o.wet?"#define SURF_WET\n":"")+(o.round?"#define SURF_ROUND\n":"")+(o.turn?"#define SURF_TURN\n":"")+(o.lap?"#define SURF_LAP\n":"")+(o.grid?"#define SURF_GRID\n":"");
   m.onBeforeCompile=function(s){
     Object.assign(s.uniforms,uniforms);
     s.vertexShader=s.vertexShader.replace("#include <common>","#include <common>\nvarying vec3 vSurfP; varying vec3 vSurfN;")
@@ -114,6 +121,12 @@ export function dress(m,name,o){
   if (o.wet){ wet.push(m); m.envMap=sky; m.envMapIntensity=0.9; }
   m.needsUpdate=true;
   return m;
+}
+/** A tint that takes a surface's own colour away, so that vertex colours come out as they were chosen. */
+export function neutral(name,k){ var c=new THREE.Color(INFO[name][1]); return new THREE.Color(k/c.r,k/c.g,k/c.b); }
+/** A sheet of painted pictures. */
+export function atlas(name){
+  var t=loader.load(files["../assets/surfaces/"+name+".webp"]); t.colorSpace=THREE.SRGBColorSpace; t.anisotropy=8; t.flipY=false; return t;
 }
 /** Leaves, fronds and grass: pictures with holes in them ("bough", "fern", "vine", "palm", "grass"). Bullets pass. */
 export function foliage(name,o){

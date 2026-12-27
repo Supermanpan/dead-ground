@@ -8,6 +8,7 @@ import { updateMusic } from "../audio/music.js";
 import { updateWeather } from "../world/weather.js";
 import { NET } from "../net/common.js";
 import { LANDMARKS } from "../world/services.js";
+import { PLACE } from "../world/place.js";
 
 export var minimapT;
 
@@ -16,6 +17,13 @@ export function drawMinimap(){
   var g=cv.getContext("2d"), W=cv.width, C=W/2, scale=W/2/92;
   g.clearRect(0,0,W,W);
   g.fillStyle="rgba(10,16,12,0.9)"; g.beginPath(); g.arc(C,C,C-1,0,7); g.fill();
+  if (PLACE.outline){
+    g.save(); g.beginPath(); g.arc(C,C,C-2,0,7); g.clip();
+    var slab=function(r){ g.fillRect(C+r[0]*scale,C+r[1]*scale,(r[2]-r[0])*scale,(r[3]-r[1])*scale); };
+    g.fillStyle="rgba(150,150,140,0.16)"; PLACE.roads.forEach(slab);
+    g.fillStyle="rgba(205,190,160,0.34)"; PLACE.outline.forEach(slab);
+    g.restore();
+  }
   g.strokeStyle="rgba(125,240,221,0.25)";
   [30,60,90].forEach(function(r){ g.beginPath(); g.arc(C,C,r*scale,0,7); g.stroke(); });
   function dot(x,z,color,r){

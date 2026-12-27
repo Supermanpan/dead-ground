@@ -91,7 +91,7 @@ export function exitToMenu(stay){
     S.G.pickups.forEach(function(p){ scene.remove(p.group); });
   }
   S.inMenu=true; S.paused=false; S.leveling=false; S.G=null;
-  ffaStop(); setArena("zombies"); document.body.classList.remove("ffa","defuse");
+  ffaStop(); setArena("menu"); document.body.classList.remove("ffa","defuse");
   S.mouseDown=false; S.rmbHeld=false; S.touchAds=false;
   S.acidPools.forEach(function(p){ scene.remove(p.mesh); }); S.acidPools=[];
   dmgNums.forEach(function(d){ d.el.style.display="none"; });

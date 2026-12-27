@@ -1,3 +1,7 @@
+import { removeZombie } from "../entities/zombies.js";
+import { PLACE } from "../world/place.js";
+import { warming } from "../render/warmUp.js";
+import { SPAWN_POINTS } from "../game/spawning.js";
 import * as inferno from "../modes/infernoLayout";
 import * as duneside from "../modes/dunesideLayout";
 import * as temple from "../modes/templeLayout";
@@ -24,7 +28,9 @@ import { $ } from "../core/utils";
 import { AC, fxMix, gunMix, masterGain, mixer, resetMixer, setMixer, uiMix, zombieMix } from "../audio/engine.js";
 import { AK_SAMPLE_IDX, GUN_PROFILES, akBuf, akVoices, gunSoundSel, previewGun } from "../audio/gunSounds.js";
 import { camera, renderer, scene } from "../render/renderer.js";
-import { tryInteract } from "../world/zones.js";
+import { INTERACT, PLATFORMS, RAMPS, tryInteract } from "../world/zones.js";
+import { obstacles } from "../render/renderer.js";
+import { collideCircle } from "../game/collision.js";
 import { tracers } from "../render/particles.js";
 import { WEAPONS } from "../game/state.js";
 import { UPGRADES, unlockWeapon } from "../game/upgrades.js";
@@ -158,6 +164,16 @@ window.__deadGround.test={
   gainXP:gainXP, hurt:function(n,x,z){ hurtPlayer(n,x,z); },
   camera:function(){ return camera.position.toArray(); },
   renderer:renderer, scene:scene,
+  /* one picture from anywhere, whatever the player is doing */
+  snap:function(x,y,z,yaw,pitch,fov,w,h){
+    var c=camera.clone(false); c.fov=fov||74; c.aspect=(w||1120)/(h||630); c.updateProjectionMatrix(); c.position.set(x,y,z); c.rotation.set(pitch||0,yaw||0,0,"YXZ"); c.updateMatrixWorld(true);
+    var size=renderer.getSize(new THREE.Vector2()), ratio=renderer.getPixelRatio(); renderer.setPixelRatio(1); renderer.setSize(w||1120,h||630,false);
+    renderer.render(scene,c); var url=renderer.domElement.toDataURL("image/jpeg",0.9), n=[renderer.info.render.calls,renderer.info.render.triangles];
+    renderer.setPixelRatio(ratio); renderer.setSize(size.x,size.y,false); return {url:url,calls:n[0],triangles:n[1]}; },
+  place:function(){ return PLACE; }, solids:function(){ return {obstacles:obstacles,platforms:PLATFORMS,ramps:RAMPS,interact:INTERACT,spawns:SPAWN_POINTS}; },
+  busy:warming,
+  /* only these zombies, no wave, and nobody dies: for timing walks */
+  calm:function(keep){ S.G.toSpawn=0; S.G.clearT=0; S.G.waveT=0; S.G.objective=null; S.player.hp=S.player.maxhp; S.G.zombies.slice().forEach(function(z){ if (keep.indexOf(z)<0) removeZombie(z.mesh); }); S.G.zombies=keep.slice(); }, collide:function(p,r){ collideCircle(p,r,p.y); return p; }, ground:groundHeightAt,
   holes:function(){ return bulletHoles().map(function(h){ return [h.x,h.y,h.z,h.t]; }); },
   ageHoles:updateBulletHoles, music:menuMusicState, musicSeek:menuMusicSeek,
   ray:solidRay, wallBetween:wallBetween, companionTarget:pickCompanionTarget,

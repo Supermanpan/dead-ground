@@ -21,14 +21,18 @@ function prepare(root){
   return root;
 }
 /** Loads everything in one folder ("zombies" or "props"). `done` is told about each model as it arrives. */
+var asked={};
 export function loadModels(folder,done){
-  return Promise.all(Object.keys(files).filter(function(p){ return p.indexOf("/"+folder+"/")>=0; }).map(function(p){
+  if (asked[folder]&&!done) return asked[folder];
+  return asked[folder]=Promise.all(Object.keys(files).filter(function(p){ return p.indexOf("/"+folder+"/")>=0; }).map(function(p){
     return loader.loadAsync(files[p]).then(function(g){
       models[nameOf(p)]=prepare(g.scene);
       if (done) done(nameOf(p));
-    }).catch(function(e){ console.warn("Model not loaded:",nameOf(p),e); });
+    }).catch(function(e){ asked[folder]=null; console.warn("Model not loaded:",nameOf(p),e); });
   }));
 }
+/** A model as it was loaded, not a copy. */
+export function rawModel(name){ return models[name]||null; }
 export function modelNames(){ return Object.keys(models); }
 /** Adds a prop's model to a group. Returns false when there is none, so the caller can build its own. */
 export function addModel(name,parent,scale,y){

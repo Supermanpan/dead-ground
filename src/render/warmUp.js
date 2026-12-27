@@ -33,10 +33,15 @@ function pictures(list){
   return Array.from(out);
 }
 /** Prepares whatever is visible now. `warming()` is true until it is done; a newer call takes over. */
-export async function warmUp(){
+export async function warmUp(first){
   var me=++run, end=performance.now()+LONGEST; busy=true;
   $("warming").classList.remove("hidden");
   function go(){ return me===run&&performance.now()<end; }
+  if (first){                                              /* a map that has to be fetched before it can be drawn */
+    try{ await first(); }
+    catch(e){ console.warn("Map not loaded:",e); if (me===run){ busy=false; $("warming").classList.add("hidden"); } throw e; }
+    end=performance.now()+LONGEST;
+  }
   try{
     await pause(0);
     /* the sky lights everything: shaders made before it arrives would all have to be made again */

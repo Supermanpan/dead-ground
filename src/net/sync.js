@@ -1,3 +1,4 @@
+import { placedBell } from "../audio/bell.js";
 import { squadLevel } from "../game/leveling.js";
 import { setHold } from "./hold.js";
 import { clearNades } from "../combat/grenades.js";
@@ -153,6 +154,9 @@ export function netApplyInteractState(doors,inter,gen){
       FLOODS[o.group].forEach(function(L){ L.intensity=on?L.userData.on:0; });
       if (o.lampMat){ o.lampMat.emissive.setHex(on?0x2a9a1e:0xaa1408);
         o.lampMat.color.setHex(on?0x7ee63a:0xff5147); }
+    } else if (o.kind==="bell"){
+      o.marker.material.opacity=o.cd>0?0.15:0.85;
+      if (o.cd>80&&wasCd<1&&NET.mode==="guest") placedBell(0,-45.6);
     } else if (o.kind==="generator"){
       var gon=o.state.on;
       warehouseLights.forEach(function(L){
@@ -751,7 +755,7 @@ export function netHostHandleInteract(pl,msg){
   if (!o||o.local) return;
   var d=Math.hypot(pl.x-o.x,pl.z-o.z);
   if (d>o.r+1.6||Math.abs(pl.y-(o.y||0))>3.2) return;
-  if (o.kind==="door"||o.kind==="switch"||o.kind==="generator"){
+  if (o.kind==="door"||o.kind==="switch"||o.kind==="generator"||(o.kind==="bell"&&!(o.cd>0))){
     o.action();
     feedItem(pl.name+" used the "+o.kind,"obj");
     netBroadcastInteractState();

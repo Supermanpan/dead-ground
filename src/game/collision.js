@@ -1,6 +1,7 @@
 import { clamp } from "../core/utils";
 import { obstacles } from "../render/renderer.js";
 import { overBox, pushTurned } from "./boxes.js";
+import { near } from "./near.js";
 import { ARENA } from "../world/environment.js";
 
 
@@ -10,9 +11,9 @@ export { overBox, rayBox } from "./boxes.js";
 export const HEAD=1.71;        /* how much room a standing player takes up */
 /* The lowest thing over the head of someone standing here: a bridge, a lintel, a roof. Infinity in the open. */
 export function ceilingAt(pos,radius){
-  var low=Infinity;
-  for (var i=0;i<obstacles.length;i++){
-    var o=obstacles[i], under=o.y0||0;
+  var low=Infinity, list=near(obstacles,pos.x,pos.z);
+  for (var i=0;i<list.length;i++){
+    var o=list[i], under=o.y0||0;
     if (under<low&&under>=pos.y+HEAD-0.12&&(!o.group||o.group.visible)&&overBox(o,pos.x,pos.z,radius*0.85)) low=under;
   }
   return low;
@@ -21,8 +22,9 @@ export function collideCircle(pos,radius,footY){
   footY=(footY===undefined?(pos.y||0):footY);
   pos.x=clamp(pos.x,-ARENA+radius,ARENA-radius);
   pos.z=clamp(pos.z,-ARENA+radius,ARENA-radius);
-  for (var i=0;i<obstacles.length;i++){
-    var o=obstacles[i];
+  var list=near(obstacles,pos.x,pos.z);
+  for (var i=0;i<list.length;i++){
+    var o=list[i];
     if (o.group&&!o.group.visible) continue;  /* a barrel that blew up */
     if (o.h<=footY+0.55) continue;          /* low enough to step/jump over */
     if ((o.y0||0)>footY+1.7) continue;      /* overhead: deck slab, lintel, roof */

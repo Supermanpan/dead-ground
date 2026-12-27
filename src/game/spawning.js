@@ -15,6 +15,8 @@ import { showKillPop, updateHUD } from "../ui/hud.js";
 import { spawnBoss, startObjective, feedItem } from "./meta.js";
 import { NET, netAllPlayerPositions, netPlayerCount, netRewardGuests } from "../net/common.js";
 import { netOnNewWave } from "../net/session.js";
+import { PLACE } from "../world/place.js";
+import { wallBetween } from "../world/shotWorld.js";
 
 export var SPAWN_POINTS, spI;
 
@@ -40,6 +42,11 @@ export function farGates(n){
       if (sameZone){ pts.push(p); pts.push(p); } /* weight the player's zone */
     }
   });
+  /* where there is somewhere else to come from, nobody appears in plain sight */
+  if (PLACE.nav){
+    var hidden=pts.filter(function(p){ return ppl.every(function(pp){ return Math.hypot(p[0]-pp.x,p[1]-pp.z)>50||wallBetween(p[0],(p[2]||0)+1.5,p[1],pp.x,(pp.y||0)+1.6,pp.z); }); });
+    if (hidden.length>=n) pts=hidden;
+  }
   if (!pts.length) pts=SPAWN_POINTS.slice();
   var out=[], seen={};
   for (var i=0;i<n*4&&out.length<n&&pts.length;i++){
@@ -111,6 +118,7 @@ export function spawnZombie(forceType,gate){
   if (type==="bloater"){ z.hp=z.maxhp=240*hpMul; z.speed=1.25+sp*0.03; z.dmg=22; z.xp=12; z.radius=0.66; }
   z.speed*=diff.speed; z.dmg*=diff.damage;
   if (punished()){ z.hp=z.maxhp*=HARD.hp; z.speed*=HARD.speed; z.dmg*=HARD.damage; }
+  if (PLACE.nav){ var spot=PLACE.nav.put(z.pos.x,z.pos.y,z.pos.z); if (spot) z.pos.set(spot[0],spot[2],spot[1]); }
   z.pos.y=groundHeightAt(z.pos.x,z.pos.z,z.pos.y+0.1);
   collideCircle(z.pos,z.radius,z.pos.y);
   m.group.position.copy(z.pos);

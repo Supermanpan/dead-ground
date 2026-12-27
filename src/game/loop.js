@@ -1,3 +1,4 @@
+import { townTick } from "../modes/arena.js";
 import { warming } from "../render/warmUp.js";
 import { tuneQuality } from "../render/quality.js";
 import { renderTabScreen } from "../ui/tabScreen.js";
@@ -139,7 +140,7 @@ function tick(now,unseen){
             updateCompanions(dt);
           }
           updateCoins(dt);
-          updateInteractables(dt); keeperTick(dt);
+          updateInteractables(dt); keeperTick(dt); townTick();
           updateZone(dt);
           updatePickups(dt);
           updateExpansion(dt);

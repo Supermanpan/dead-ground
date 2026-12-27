@@ -38,7 +38,9 @@ function rack(i){
   gunParts(i).meshes.forEach(function(m){ gun.add(new THREE.Mesh(m.geo,m.mat)); });
   return gun;
 }
-export function gunStand(){
+/** Builds a stand that faces east. Returns what `useStand` needs to bring its shopkeeper to life. */
+export function gunStand(sx,sz){
+  STAND={x:sx,z:sz};
   var g=new THREE.Group(); g.position.set(STAND.x,0,STAND.z); g.rotation.y=Math.PI/2; scene.add(g);   /* front looks at +x */
   var wood=std({map:planks(),emissive:0x1a120a}), dark=std({color:0x2a2420}), olive=std({color:0x4a5a30}), iron=std({color:0x3d4146,roughness:0.5,metalness:0.7});
   function b(w,h,d,m,x,y,z){ return mesh(box(w,h,d),m,x,y,z,g); }
@@ -100,7 +102,10 @@ export function gunStand(){
     action:openGunShop});
   stop.marker.visible=false;                               /* the stand speaks for itself */
   LANDMARKS.push({x:STAND.x,z:STAND.z,letter:"$",color:"#ffd75e"});
+  return STAND={x:sx,z:sz,keeper:keeper};
 }
+/** The stand of the map that is being played. */
+export function useStand(s){ STAND=s; keeper=s.keeper; }
 export function keeperTick(dt){
   if (!keeper) return;
   var dx=S.player.pos.x-STAND.x, dz=S.player.pos.z-STAND.z, near=dx>0&&Math.hypot(dx,dz)<16;

@@ -1,3 +1,4 @@
+import { PLACE } from "../world/place.js";
 import { difficulty } from "../game/difficulty";
 import { nadeLure, nadeSlow } from "../combat/grenades.js";
 import * as THREE from "three";
@@ -23,6 +24,14 @@ import { NET, netAllPlayerPositions, netBlizzardSlow, netHurtPlayerById, netPlay
 
 
 /* ============================== zombie update ============================== */
+/* The next step on a map with floors. Big ones keep to broad ways while those lead there. */
+function wayTo(z,goal,tight){
+  var wide=z.radius>0.5&&PLACE.nav.wide;
+  return wide&&wide.leads(goal.id,goal)&&wide.step(goal.id,z.pos,goal,tight)||PLACE.nav.step(goal.id,z.pos,goal,tight);
+}
+/* A boss is a metre wide each way. Where houses can be entered it squeezes through their doors, or they would be a safe place. */
+export function girth(z){ return PLACE.nav?Math.min(z.radius,0.66):z.radius; }
+function ringing(){ return !!PLACE.bell&&S.perfNow<PLACE.bell.until; }
 export function updateZombies(dt){
   var st=S.G.stats;
   /* spawning */
@@ -91,7 +100,12 @@ export function updateZombies(dt){
     return true;
   });
 
-  pathTick(S.perfNow,netAllPlayerPositions().filter(function(p){ return !p.dead; }).concat([{id:"ramp",x:43.2,z:0}]));
+  if (PLACE.nav){
+    var prey=netAllPlayerPositions().filter(function(p){ return !p.dead; }).concat(ringing()?[PLACE.bell]:[]);
+    PLACE.nav.tick(S.perfNow,prey);
+    if (S.G.zombies.some(function(z){ return !z.dead&&z.radius>0.5; })) PLACE.nav.wide.tick(S.perfNow,prey);
+  }
+  else pathTick(S.perfNow,netAllPlayerPositions().filter(function(p){ return !p.dead; }).concat([{id:"ramp",x:43.2,z:0}]));
   S.G.zombies.forEach(function(z){
     if (z.dead){
       animateZombie(z,dt);
@@ -159,7 +173,21 @@ export function updateZombies(dt){
     });
     var lure=targetDecoy?null:nadeLure(z.pos);
     if (lure){ tx=lure.x; tz=lure.z; targetDecoy=lure; }
-    if (!targetDecoy){
+    if (!targetDecoy&&PLACE.nav){
+      /* a map with floors above each other: the pathfinder knows the stairs */
+      var held=z.caughtT>0; z.caughtT=z.stuckT>0.25?0.8:Math.max(0,(z.caughtT||0)-dt);
+      var goal=ringing()&&!(pDist<5&&Math.abs(tp.y-z.pos.y)<2)?PLACE.bell:tp;
+      var next=goal===tp&&pDist<1.6&&Math.abs(tp.y-z.pos.y)<1.5?null:wayTo(z,goal,held);
+      z.lastT=(z.lastT||0)+dt;
+      if (z.lastT>4){                                 /* wedged for four seconds: on to the next free spot */
+        if (z.lastX!==undefined&&Math.hypot(z.pos.x-z.lastX,z.pos.z-z.lastZ)<0.7&&pDist>4&&z.frozenT<=0&&z.stunT<=0){
+          var spot=wayTo(z,goal,true);
+          if (spot&&spot.length>2&&!barricadeNear(z.pos.x,z.pos.z,z.pos.y,z.radius+0.6)) z.pos.set(spot[0],spot[2],spot[1]);
+        }
+        z.lastT=0; z.lastX=z.pos.x; z.lastZ=z.pos.z;
+      }
+      if (next){ tx=next[0]; tz=next[1]; }
+    } else if (!targetDecoy){
       /* the garage roof is a floor of its own, reached by the ramp in the middle of its west side */
       var up=z.pos.y>3, high=tp.y>3&&tp.x>44, rampFoot=[43.2,0], rampTop=[55.5,0];
       var climbing=z.pos.x>43.5&&z.pos.x<54.6&&Math.abs(z.pos.z)<5&&z.pos.y>0.2;
@@ -311,13 +339,13 @@ export function updateZombies(dt){
         var ox=z.pos.x, oz=z.pos.z;
         z.pos.x+=mx*speed*dt;
         z.pos.z+=mz*speed*dt;
-        collideCircle(z.pos,z.radius,z.pos.y);
+        collideCircle(z.pos,girth(z),z.pos.y);
         var moved=Math.hypot(z.pos.x-ox,z.pos.z-oz);
         if (moved<speed*dt*0.35){
           z.stuckT+=dt;
           z.pos.x+=-mz*z.sideSign*speed*dt*1.15;
           z.pos.z+=mx*z.sideSign*speed*dt*1.15;
-          collideCircle(z.pos,z.radius,z.pos.y);
+          collideCircle(z.pos,girth(z),z.pos.y);
           if (z.stuckT>1.6){ z.sideSign*=-1; z.stuckT=0; }
         } else z.stuckT=0;
       } else if (targetDist<=reach+0.25&&canAct&&(targetDecoy||sameLevel)){
@@ -354,7 +382,7 @@ export function updateZombies(dt){
       var b=zs[j]; if (b.dead) continue;
       var ddx=b.pos.x-a.pos.x, ddz=b.pos.z-a.pos.z;
       var min=a.radius+b.radius+0.04, d2=ddx*ddx+ddz*ddz;
-      if (d2<min*min&&d2>0.0001){
+      if (d2<min*min&&d2>0.0001&&Math.abs(a.pos.y-b.pos.y)<1.9){          /* not through the floor */
         var d=Math.sqrt(d2), push=(min-d)/d*0.3;
         a.pos.x-=ddx*push; a.pos.z-=ddz*push;
         b.pos.x+=ddx*push; b.pos.z+=ddz*push;

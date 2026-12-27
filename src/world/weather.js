@@ -3,12 +3,15 @@ import { rand } from "../core/utils";
 import { scene } from "../render/renderer.js";
 import { baseFog, feedItem, rain, rainGeo } from "../game/meta.js";
 import { NET } from "../net/common.js";
+import { PLACE } from "./place.js";
+
+function raining(){ var p=S.player.pos; return S.G.weather==="rain"&&!S.inMenu&&!(PLACE.indoors&&PLACE.indoors(p.x,p.y,p.z)); }
 
 
 /* weather */
 export function updateWeather(dt){
   if (NET.mode==="guest"){
-    rain.visible=S.G.weather==="rain"&&!S.inMenu;
+    rain.visible=raining();
     if (rain.visible){
       var pos2=rainGeo.attributes.position.array;
       for (var i2=0;i2<pos2.length;i2+=3){
@@ -29,7 +32,7 @@ export function updateWeather(dt){
     if (S.G.weather==="fog") feedItem("Fog thickening");
     if (!S.G.blackout) scene.fog.density=S.G.weather==="fog"?0.0135:baseFog;
   }
-  rain.visible=S.G.weather==="rain"&&!S.inMenu;
+  rain.visible=raining();
   if (rain.visible){
     var pos=rainGeo.attributes.position.array;
     for (var i=0;i<pos.length;i+=3){

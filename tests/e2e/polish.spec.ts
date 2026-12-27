@@ -123,6 +123,7 @@ test('only the maps that exist are offered, and a saved deleted map moves to a r
   await page.addInitScript(() => { if (!sessionStorage.getItem('set')) { sessionStorage.setItem('set', '1'); localStorage.setItem('dg_map', 'sandgate'); } });
   await open(page);
   const shown = () => page.locator('#maprow button:visible').allTextContents();
+  expect(await shown()).toEqual(['Ruined City', 'Ashgrove']);
   await page.locator('.mode[data-mode="defuse"]').click();
   expect(await shown()).toEqual(['Cinder Village', 'Duneside', 'Jungle Temple']);
   await expect(page.locator('#maprow button[data-map="classic"]')).toHaveAttribute('aria-pressed', 'true');
@@ -1062,4 +1063,30 @@ test('the red dot fits guns without a scope, the AUG doubles the view, and frame
   const half = (d: number) => Math.tan((d * Math.PI) / 360);
   await expect.poll(async () => { const s = await hooks(page); return half(s.baseFov) / half(s.fov); }, slow).toBeCloseTo(2, 1);
   await page.mouse.up({ button: 'right' });
+});
+
+test('Ashgrove: a run in the town, its bell and shops, and back to the city', async ({ page }) => {
+  await open(page);
+  const cityStops = await page.evaluate(() => (window as any).__deadGround.test.solids().interact.length);
+  await page.locator('#maprow button[data-map="ashgrove"]').click();
+  await page.locator('#startbtn').click();
+  await expect.poll(async () => (await hooks(page)).locked, slow).toBe(true);
+  await expect.poll(() => page.evaluate(() => (window as any).__deadGround.test.busy()), slow).toBe(false);
+  const town = await page.evaluate(() => {
+    const t = (window as any).__deadGround.test, s = t.solids(), nav = t.place().nav;
+    t.killAll();
+    const blocked = s.interact.filter((o: any) => ![[0, 0], [1.2, 0], [-1.2, 0], [0, 1.2], [0, -1.2]].some(([a, b]) => nav.reaches(o.x + a!, o.y || 0, o.z + b!))).map((o: any) => `${o.kind} ${o.x} ${o.z}`);
+    t.teleport(-3.4, -46.6, 0, 0); t.interact();
+    return { kinds: [...new Set(s.interact.map((o: any) => o.kind))].sort(), blocked, bell: t.place().bell.until > 0, zone: t.place().zoneOf(0, -50) };
+  });
+  expect(town.kinds).toEqual(['ammostation', 'bell', 'dealer', 'generator', 'healthstation', 'loot', 'service']);
+  expect(town.blocked).toEqual([]);
+  expect(town.bell).toBe(true);
+  expect(town.zone).toBe('Church');
+  // everything of the city comes back afterwards
+  await page.evaluate(() => document.getElementById('exitbtn')!.click());
+  await page.evaluate(() => document.getElementById('exitbtn')!.click());
+  await expect.poll(() => page.evaluate(() => (window as any).__deadGround.state().inMenu), slow).toBe(true);
+  expect(await page.evaluate(() => (window as any).__deadGround.test.solids().interact.length)).toBe(cityStops);
+  expect(await page.evaluate(() => (window as any).__deadGround.test.place().zoneOf(0, -60))).toBe('Warehouse');
 });
