@@ -37,8 +37,17 @@ import { updateCameraAndGun } from "../render/camera.js";
 
 export var last, hudT, menuAngle;
 
+/* The counter above the minimap: pictures drawn in the last half second. */
+var frames=0, countedAt=0;
+function countFrame(now){
+  frames++;
+  if (now-countedAt<500) return;
+  $("fps").textContent=Math.round(frames*1000/(now-countedAt))+" FPS";
+  frames=0; countedAt=now;
+}
 export function frame(now){
   requestAnimationFrame(frame);
+  countFrame(now);
   if (now>last) tick(now,false);
 }
 /* A hidden tab gets no frames, and the host's tab runs the zombies for everyone. A worker keeps time

@@ -26,6 +26,7 @@ var ART={
   dmg:'<path d="M18 42V19q0-10 6-15 6 5 6 15v23zM8 42V26l4-6v22zM36 42V20l4 6v16z"/>',
   rate:'<path d="M27 4L10 27h11l-3 17 19-25H25z"/>',
   reload:'<path d="M24 8a16 16 0 1 0 16 16h-6a10 10 0 1 1-10-10v6l11-9-11-9z"/>',
+  reddot:'<path d="M24 5a15 15 0 1 1 0 30a15 15 0 0 1 0-30zM24 9.500a10.500 10.500 0 1 0 0 21a10.500 10.500 0 0 0 0-21zM24 17a3 3 0 1 1 0 6a3 3 0 0 1 0-6zM14 36h20v6H14z" fill-rule="evenodd"/>',
   speed:'<path d="M14 8h13v14l13 6q4 2 4 8H12zM4 14h7v4H4zM2 22h8v4H2zM5 30h5v4H5z"/>'
 };
 var MARKS={

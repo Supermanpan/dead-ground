@@ -72,7 +72,7 @@ export function dfReset(){
 export function dfSetup(){
   buyMenuNewMatch();
   dfReset();
-  S.ffa.df={round:0,phase:"freeze",t:FREEZE_SECONDS,score:{ct:0,t:0},teams:{},money:{},kit:{},use:{},guns:{},drops:[],
+  S.ffa.df={round:0,phase:"freeze",t:FREEZE_SECONDS,score:{ct:0,t:0},teams:{},money:{},kit:{},dot:{},use:{},guns:{},drops:[],
     had:{ct:0,t:0},bomb:{carrier:null,x:0,y:0,z:0,planted:false,site:null},prog:0,who:null,need:1};
 }
 export function dfStartMatch(){
@@ -92,7 +92,7 @@ function startRound(wipe){
   ids().forEach(function(id){
     var s=stat(id), side=d.teams[id]||(d.teams[id]="t");
     var fresh=wipe||s.dead||!s.spawned;
-    if (fresh){ d.kit[id]=false; d.guns[id]=noGuns(); }
+    if (fresh){ d.kit[id]=false; d.dot[id]=false; d.guns[id]=noGuns(); }
     if (d.money[id]===undefined) d.money[id]=START_MONEY;
     var map=defuseLayout(S.mapId);
     var cell=map.SPAWNS[side][count[side]++%map.SPAWNS[side].length];
@@ -129,7 +129,7 @@ export function dfOnAway(id){
 export function dfOnKill(killer,victim){
   var d=df();
   if (killer!==victim&&!sameTeam(killer,victim)) d.money[killer]=pay(d.money[killer]||0,KILL_MONEY);
-  d.kit[victim]=false; d.use[victim]=false;
+  d.kit[victim]=false; d.dot[victim]=false; d.use[victim]=false;
   if (d.bomb.carrier===victim) dropBomb(position(victim));
   var g=gunsOf(victim), at=position(victim);
   [g.primary,g.extra,g.pistol].forEach(function(gun,i){ if (gun!==null&&gun!==PISTOL) dropGun(gun,at,i*0.45-0.4,victim); });
@@ -289,7 +289,7 @@ export function dfGuestMessage(msg){
 function itemById(id){ return BUY_ITEMS.filter(function(i){ return i.id===id; })[0]; }
 function hasItem(id,item){
   if (item.gun!==undefined) return owns(gunsOf(id),item.gun);
-  return item.id==="kit"&&!!df().kit[id];
+  return item.sight?!!df().dot[id]:item.id==="kit"&&!!df().kit[id];
 }
 /* Host. A gift is a gun put on the ground for a team-mate instead of in your hands. */
 function sell(id,itemId,gift){
@@ -302,6 +302,7 @@ function sell(id,itemId,gift){
   if ((d.money[id]||0)<item.price) return;
   d.money[id]-=item.price;
   if (item.id==="kit") d.kit[id]=true;
+  if (item.sight) d.dot[id]=true;
   if (gift){ dropGun(item.gun,position(id),0.6,id); d.drops[d.drops.length-1].gift=true; }
   else if (item.gun!==undefined) giveGun(id,item.gun);
   if (id===me()) bought(item.id,gift); else netSendTo(id,{t:"dfBought",item:item.id,gift:gift});

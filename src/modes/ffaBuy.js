@@ -26,7 +26,7 @@ export function ffaEquip(){
   var G=S.G;
   G.nades=Object.assign({},kit.nades); given=Object.assign({},kit.nades);
   if (!G.nades[G.nadeSel]) G.nadeSel=Object.keys(G.nades).filter(function(k){ return G.nades[k]; })[0]||"he";
-  rack();
+  rack(); G.redDot=!!kit.redDot;
   if (G.weapon===NADE||!G.unlocked[G.weapon]) G.weapon=bestGun(kit.guns);
   G.prevWeapon=G.weapon===kit.guns.pistol?bestGun(kit.guns):kit.guns.pistol;
 }
@@ -58,6 +58,7 @@ function buy(item){
     var held=G.weapon; rack();
     if (held===NADE&&!G.unlocked[NADE]) G.weapon=bestGun(kit.guns);
   }
+  else if (item.sight) S.G.redDot=kit.redDot=!kit.redDot;
   sfx.pickup(); updateHUD(); updateWeaponUI(); renderBuyMenu();
 }
 export function initFfaBuy(){
@@ -67,6 +68,7 @@ export function initFfaBuy(){
     card:function(item){
       if (item.gun!==undefined) return owns(kit.guns,item.gun)?{label:"Equipped",owned:true,off:true}:{label:"Free"};
       if (item.nade) return kit.nades[item.nade]?{label:"×"+kit.nades[item.nade]+(NADE_MAX[item.nade]>1?" of "+NADE_MAX[item.nade]:""),owned:true}:{label:"Free"};
+      if (item.sight) return kit.redDot?{label:"On",owned:true}:{label:"Free"};
       return {label:"Free"};
     },
     buy:buy,

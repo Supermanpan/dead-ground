@@ -16,13 +16,13 @@ import { viewmodel } from "../render/guns.js";
 import { WEAPONS } from "../game/state.js";
 import { magSize } from "../game/upgrades.js";
 import { joyVec, keys, touchFire } from "../input/input.js";
-import { collideCircle } from "../game/collision.js";
+import { HEAD, ceilingAt, collideCircle } from "../game/collision.js";
 import { damageZombie, tryFire, updateRecoil } from "../combat/weapons.js";
 import { updateHUD, updateWeaponUI } from "../ui/hud.js";
 import { CROUCH_FACTOR, MOVE, SLIDE_BOOST, SLIDE_TIME, SPRINT_FACTOR, airMove, clipVelocity, gravity, groundMove, jumpSpeed, runSpeed, slideBoost } from "../game/movement";
 import { NET } from "../net/common.js";
 import { netGoDown } from "../net/players.js";
-import { easeSprint, shape, sprintFeel } from "../render/sprintFeel";
+import { easeSprint, shape, SPRINT_CALM, SPRINT_FEEL } from "../render/sprintFeel";
 import { showDamageFrom } from "../ui/damageDir.js";
 import { sprintWanted } from "../input/input.js";
 import { gameOver } from "../game/flow.js";
@@ -58,6 +58,8 @@ export function fullSpeed(){
   if (S.G.ads>0.5) speed*=w.scope?0.55:0.75;
   return speed;
 }
+/* The field of view through a sight that magnifies `x` times. */
+function zoomed(fov,x){ return Math.atan(Math.tan(fov*Math.PI/360)/x)*360/Math.PI; }
 /* You land on anything part of you is over, not only what is under your exact middle.
    Without this a jump from a standstill drifts too little to get onto a log or a crate. */
 var FOOTING=0.36, CRAWL=1.7;
@@ -101,7 +103,8 @@ export function updatePlayer(dt){
   if (keys[" "]&&!S.G.jumpHeld) S.G.jumpBufferT=MOVE.jumpBuffer;
   S.G.jumpHeld=!!keys[" "];
   var wantJump=S.G.jumpBufferT>0||(MOVE.autoHop&&keys[" "]);
-  if (wantJump&&!S.holdStill&&S.player.grounded&&(!crouch||sliding)&&!NET.downed){
+  if (wantJump&&!S.holdStill&&S.player.grounded&&(!crouch||sliding)&&!NET.downed&&
+      ceilingAt(S.player.pos,S.player.radius)-HEAD-S.player.pos.y>0.35){            /* no jumping into what is right above you */
     S.G.slideT=0; sliding=false; S.G.jumpBufferT=0;
     S.player.vy=jumpSpeed(); S.player.grounded=false;
   }
@@ -136,7 +139,9 @@ export function updatePlayer(dt){
   }
   if (!S.player.grounded){
     S.player.vy-=gravity()*dt;
+    var top=S.player.vy>0?ceilingAt(S.player.pos,S.player.radius)-HEAD:Infinity;
     S.player.pos.y+=S.player.vy*dt;
+    if (S.player.pos.y>top){ S.player.pos.y=top; S.player.vy=0; }      /* bumped your head */
     floorY=groundHeightAt(S.player.pos.x,S.player.pos.z,S.player.pos.y,FOOTING);
     if (S.player.pos.y<=floorY){
       S.player.pos.y=floorY; S.player.grounded=true;
@@ -173,16 +178,16 @@ export function updatePlayer(dt){
   S.G.zoom=wantAds?1:0;
   var rateIn=adsSpeed(w.id)*attachmentMods(S.G.stats["att"+S.G.weapon]).adsSpeed;
   S.G.ads=clamp(S.G.ads+(wantAds&&S.G.boltT<=0?dt*rateIn:-dt*rateIn*1.3),0,1);
-  var feel=REDUCED?sprintFeel("off"):sprintFeel(S.sprintFeel);
+  var feel=REDUCED?SPRINT_CALM:SPRINT_FEEL;
   S.G.sprintK=easeSprint(S.G.sprintK||0,S.G.sprinting||sliding,dt,feel);
   S.G.gunDown=easeSprint(S.G.gunDown||0,S.G.sprinting,dt*(sliding?2.5:1),feel);
-  var zoomFov=w.scope?w.adsFov:(S.G.scopes[w.id]?40:S.baseFov*0.78);
+  var zoomFov=w.zoom?zoomed(S.baseFov,w.zoom):w.scope?w.adsFov:(S.G.scopes[w.id]?40:S.baseFov*0.78);
   var targetFov=lerp(S.baseFov+feel.fov*shape(S.G.sprintK),zoomFov,S.G.ads*S.G.ads*(3-2*S.G.ads));
   if (Math.abs(camera.fov-targetFov)>0.05){
     camera.fov=targetFov; camera.updateProjectionMatrix();
   }
   var scoped=(w.scope||S.G.scopes[w.id])&&S.G.ads>0.82;
-  $("scope").classList.toggle("optic",!w.scope);
+  $("scope").classList.toggle("optic",!w.scope||!!w.zoom); $("scope").classList.toggle("low",!!w.zoom);
   $("scope").style.display=scoped?"block":"none";
   $("cross").style.visibility=(scoped||S.G.ads>0.5)?"hidden":"visible";
   viewmodel.visible=!scoped;

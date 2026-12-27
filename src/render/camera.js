@@ -1,3 +1,4 @@
+import { placeDot, showRedDot } from "./redDot.js";
 import { updateOutlines } from "./outline.js";
 import * as THREE from "three";
 import { S } from "../core/state.js";
@@ -7,7 +8,7 @@ import { akimboModel, dualModel, flashCore, flashLight, flashSprite, gunModels, 
 import { gunKickTick, initCases, slideBack } from "./gunKick.js";
 import { reloadMove } from "./reloadMoves.js";
 import { bladePose, buildHands, cameraKnock, poseParts, reloadOffset } from "./reloadRig.js";
-import { shape, sprintFeel } from "./sprintFeel";
+import { SPRINT_CALM, SPRINT_FEEL, shape } from "./sprintFeel";
 import { WEAPONS } from "../game/state.js";
 import { currentSpread } from "../combat/weapons.js";
 import { updateLaserSight } from "../game/meta.js";
@@ -20,7 +21,7 @@ function pumpStroke(p){       /* back, hold, forward */
 var cocked=0;
 export function updateCameraAndGun(dt){
   updateOutlines();
-  var feel=REDUCED?sprintFeel("off"):sprintFeel(S.sprintFeel), run=shape(S.G.sprintK||0)*(1-S.G.ads);
+  var feel=REDUCED?SPRINT_CALM:SPRINT_FEEL, run=shape(S.G.sprintK||0)*(1-S.G.ads);
   var bobY=0,bobX=0;
   var spd=Math.hypot(S.player.vel.x,S.player.vel.z);
   if (!REDUCED&&S.player.grounded&&spd>0.6){
@@ -61,7 +62,7 @@ export function updateCameraAndGun(dt){
   var gm=gunModels[S.G.weapon];
   gunModels.forEach(function(m,i){ m.group.visible=i===S.G.weapon; });
   var adsT=S.G.ads*S.G.ads*(3-2*S.G.ads);
-  var base=new THREE.Vector3().lerpVectors(gm.hip,gm.ads,adsT);
+  var dot=showRedDot(gm,WEAPONS[S.G.weapon]), base=new THREE.Vector3().lerpVectors(gm.hip,dot||gm.ads,adsT);
   var narrow=clamp(1-camera.aspect,0,0.62);
   base.x*=1-narrow*0.58;
   base.z-=narrow*0.34;
@@ -105,7 +106,7 @@ export function updateCameraAndGun(dt){
     second.group.position.set(-gm.group.position.x,gm.group.position.y,gm.group.position.z);
     second.group.rotation.set(gm.group.rotation.x,-gm.group.rotation.y,-gm.group.rotation.z);
   }
-  updateLaserSight(gm);
+  updateLaserSight(gm); placeDot(gm,adsT);
   var slides=!!gm.anim&&!gm.anim.swing;          /* a belt cover or a cylinder stays shut */
   poseParts(gm,move,{id:w.nade?"nade":w.id,gun:S.G.weapon,t:pose.t,rp:rp,cp:cp,pump:works?cycle:slides?slideBack(false):0,pump2:slides?slideBack(!!w.dual):0,two:two,second:second,
     elbow:cut&&cut.e,

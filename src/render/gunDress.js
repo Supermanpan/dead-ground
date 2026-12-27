@@ -22,7 +22,7 @@ function fill(group,mesh,y,z){
 /* Looking down the sights runs the eye flat along the stock, where the lighting turns any surface into a mirror.
    Metal may do that; rubber, plastic and wood would only wash out to grey. The lamps by the camera are also very close to a held gun, so its paint is toned down. */
 function dull(shader){
-  shader.fragmentShader=shader.fragmentShader.replace("#include <lights_physical_fragment>","#include <lights_physical_fragment>\n material.specularF90=mix(0.12,1.0,metalnessFactor); material.diffuseColor*=0.5; material.diffuseContribution*=0.5;");
+  shader.fragmentShader=shader.fragmentShader.replace("#include <lights_physical_fragment>","#include <lights_physical_fragment>\n material.specularF90=mix(0.12,1.0,metalnessFactor); material.roughness=max(material.roughness,0.5); material.diffuseColor*=0.5; material.diffuseContribution*=0.5;");
 }
 function dress(name){
   var parts=partsOf(name), id=name.slice(1), i=IDS.indexOf(id), early=i<CORE;       /* match guns go to the graphics card when first drawn */
@@ -34,18 +34,24 @@ function dress(name){
     gunModels.forEach(function(g,n){ if (g.optic) fill(g.optic,parts.body,opticAt[n][0],opticAt[n][1]); });
     return;
   }
+  if (id==="mags"){ loose=parts; Object.keys(FITS).forEach(function(g){ var n=IDS.indexOf(g); seatLoose(g,gunModels[n].anim); redo(n); });
+    seatLoose("pistol",akimboModel); seatLoose("dualies",dualModel); return; }
   if (i<0) return;
   var gm=gunModels[i];
   if (gm.kinds) Object.keys(gm.kinds).forEach(function(k){ fill(gm.kinds[k],parts[k]); });
   else {
-    wear(gm.group,gm.anim,parts);
-    if (id==="pistol") wear(akimboModel.group,akimboModel,parts);
-    if (id==="dualies") wear(dualModel.group,dualModel,parts);
+    wear(gm.group,gm.anim,parts,id);
+    if (id==="pistol") wear(akimboModel.group,akimboModel,parts,id);
+    if (id==="dualies") wear(dualModel.group,dualModel,parts,id);
   }
-  forgetGun(i); forgetMagazine(i); forgetPictures();
+  redo(i);
 }
-function wear(group,anim,parts){
+function redo(i){ forgetGun(i); forgetMagazine(i); forgetPictures(); }
+/* Magazines made to measure for the guns that keep their first bodies; pistols share one. */
+var loose=null, FITS={pistol:"pistol",p250:"pistol",fiveseven:"pistol",dualies:"pistol",cz75:"cz75",deagle:"deagle",sniper:"sniper",ssg08:"ssg08"};
+function seatLoose(id,anim){ if (loose&&FITS[id]) fill(anim.mag,loose[FITS[id]]); }
+function wear(group,anim,parts,id){
   fill(group,parts.body);
-  if (anim){ fill(anim.mag,parts.mag); if (anim.action!==anim.mag) fill(anim.action,parts.action); }
+  if (anim){ fill(anim.mag,loose&&FITS[id]?loose[FITS[id]]:parts.mag); if (anim.action!==anim.mag) fill(anim.action,parts.action); }
 }
 export function dressGuns(){ return loadModels("guns",dress); }

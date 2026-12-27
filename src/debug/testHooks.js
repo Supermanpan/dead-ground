@@ -45,6 +45,8 @@ import { netHostHandleMessage } from "../net/messages.js";
 import { gameOver, startGame } from "../game/flow.js";
 import { hitBody } from "../combat/bodyHit.js";
 import { liveNades, nadeAreas } from "../combat/grenades.js";
+import { redDotState } from "../render/redDot.js";
+import { gunIndex } from "../game/arsenal";
 import { hiddenTick } from "../game/loop.js";
 import { addCoins } from "../game/coins.js";
 import { buyShop } from "../ui/shop.js";
@@ -172,6 +174,7 @@ window.__deadGround.test={
   bleedOut:function(){ NET.bleedT=0.01; },
   failObjective:function(){ endObjective(false); },
   zombies:function(){ return S.G.zombies.filter(function(z){ return !z.dead; }).map(function(z){ return [z.type,z.maxhp,z.speed]; }); },
+  redDot:redDotState, gun:gunIndex,
   keys:keys
 };
 

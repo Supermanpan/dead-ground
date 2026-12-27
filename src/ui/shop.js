@@ -5,7 +5,7 @@ import { S } from "../core/state.js";
 import { $ } from "../core/utils";
 import { sfx } from "../audio/gunSounds.js";
 import { NADE_KINDS, NADE_NAMES, canCarry } from "../combat/nades";
-import { GUN_MAX_LEVEL, GUN_PRICES, NADE_DESC, NADE_PRICES, SCOPE_PRICE, SHOP_ITEMS, gunUpgradePrice, priceOf } from "../game/economy";
+import { GUN_MAX_LEVEL, GUN_PRICES, NADE_DESC, NADE_PRICES, RED_DOT_COINS, SCOPE_PRICE, SHOP_ITEMS, gunUpgradePrice, priceOf } from "../game/economy";
 import { WEAPONS } from "../game/state.js";
 import { UPGRADES, refillMags, unlockWeapon } from "../game/upgrades.js";
 import { checkEvolutions } from "../game/meta.js";
@@ -41,6 +41,8 @@ export function shopOffers(){
     out.push({id:"scope:"+w.id,cat:"Scopes",name:w.name+" scope",desc:"Right click to zoom. Tighter aim while zoomed.",
       price:SCOPE_PRICE,sold:!!G.scopes[w.id],apply:function(){ G.scopes[w.id]=true; }});
   });
+  out.push({id:"reddot",cat:"Equipment",name:"Red dot sight",desc:"Fits every gun without a scope. Clear view, red aiming dot.",
+    price:RED_DOT_COINS,sold:!!G.redDot,apply:function(){ G.redDot=true; }});
   WEAPONS.forEach(function(w,i){
     if (!G.unlocked[i]) return;
     ATTACHMENTS.forEach(function(a){
@@ -143,7 +145,7 @@ var toWorkshop=false;
 export function escapeShop(){ closeShop(false); showPause(); }
 
 /* The columns of the two zombie menus. Guns share the match modes' columns. */
-var SUPPLY_CATEGORIES=[{id:"supplies",name:"Supplies"},{id:"tech",name:"Tech"},{id:"grenades",name:"Grenades"}];
+var SUPPLY_CATEGORIES=[{id:"supplies",name:"Supplies"},{id:"equipment",name:"Equipment"},{id:"tech",name:"Tech"},{id:"grenades",name:"Grenades"}];
 var GUN_CATEGORIES=BUY_CATEGORIES.filter(function(c){ return ["pistols","smgs","midtier","rifles"].indexOf(c.id)>=0; }).concat([{id:"special",name:"Special"}]);
 var SUPPLIES=["barricade","medkit","ammo","armor","maxhp","regen","stim"];
 function offersById(){ var out={}; shopOffers().forEach(function(o){ out[o.id]=o; }); return out; }
@@ -152,6 +154,7 @@ function supplyItems(){
   var out=SHOP_ITEMS.filter(function(i){ return offers[i.id]; }).map(function(i){
     return {id:i.id,name:i.name,desc:i.desc,cat:SUPPLIES.indexOf(i.id)>=0?"supplies":"tech",offer:offers[i.id]}; });
   out.sort(function(a,b){ return SUPPLIES.indexOf(a.id)-SUPPLIES.indexOf(b.id); });
+  out.push({id:"reddot",name:"Red Dot Sight",cat:"equipment",sight:true,offer:offers.reddot,desc:offers.reddot.desc});
   BUY_ITEMS.forEach(function(i){
     if (i.nade) out.push({id:i.id,name:i.name,cat:"grenades",nade:i.nade,offer:offers["nade:"+i.nade],desc:NADE_DESC[i.nade]});
   });

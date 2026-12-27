@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { actionFor, keyName, loadKeys, physicalKey, rebind, refusal, resetKeys, savedKeys } from '../../src/input/keybinds';
+import { actionFor, keyName, loadKeys, physicalKey, rebind, refusal, resetKeys, savedKeys, unbind } from '../../src/input/keybinds';
 
 describe('key bindings', () => {
   beforeEach(resetKeys);
@@ -18,6 +18,19 @@ describe('key bindings', () => {
     expect(rebind('c', 'x')).toBe('x');
     expect(actionFor('x')).toBe('c');
     expect(actionFor('c')).toBe('x');
+  });
+  it('has a second key for jumping, empty until you pick one', () => {
+    expect(keyName('jump2')).toBe('None');
+    rebind('jump2', 'wheeldown');
+    expect(actionFor('wheeldown')).toBe(' ');
+    expect(actionFor(' ')).toBe(' ');
+    const text = savedKeys();
+    resetKeys();
+    loadKeys(text);
+    expect(actionFor('wheeldown')).toBe(' ');
+    expect(unbind('jump2')).toBe(true);
+    expect(actionFor('wheeldown')).toBe('wheeldown');
+    expect(unbind('w')).toBe(false);
   });
   it('remembers them, and ignores a damaged save', () => {
     rebind(' ', 'wheeldown');

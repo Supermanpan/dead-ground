@@ -35,6 +35,7 @@ export const NADE_DESC: Record<string, string> = {
 };
 
 export const SCOPE_PRICE = 120;
+export const RED_DOT_COINS = 150;
 
 export interface ShopItem {
   id: string;

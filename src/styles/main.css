@@ -281,6 +281,8 @@
   #objective b{color:#ffd75e;text-transform:uppercase;letter-spacing:.14em}
   #minimap{position:absolute;top:52px;right:14px;width:148px;height:148px;z-index:6;pointer-events:none;
     background:rgba(5,10,8,.62);border:1px solid rgba(125,240,221,.5);border-radius:50%}
+  #fps{position:absolute;top:30px;right:14px;width:148px;text-align:center;z-index:6;pointer-events:none;font-size:12px;font-weight:800;color:#c9f7ee;text-shadow:0 1px 3px #000;font-variant-numeric:tabular-nums}
+  body.touch #fps{top:68px;width:104px}
   body.touch #minimap{width:104px;height:104px;top:88px}
   #killfeed{position:absolute;left:14px;top:120px;z-index:6;pointer-events:none;display:flex;flex-direction:column;gap:3px}
   .feeditem{font-size:12px;font-weight:800;letter-spacing:.06em;color:#e8ecdf;background:rgba(5,8,6,.55);
@@ -657,3 +659,8 @@ input,textarea{-webkit-user-select:text;user-select:text}
 .keyrow .opt{min-width:112px;min-height:36px;padding:6px 10px;font-weight:700}
 .keyrow .opt.listening{border-color:#ffb04e;background:#48300e;color:#ffd08a}
 #controlsbody .setbtns{grid-column:1/-1;margin:0;background:none;border:0;padding:0}
+
+/* the AUG's own scope: twice as big, with a ring round the aiming point */
+#scope.optic.low{background:radial-gradient(circle at center,transparent 0 42vmin,rgba(8,9,10,.98) 42.6vmin,rgba(8,9,10,.94) 45vmin,rgba(8,9,10,.8) 100%)}
+#scope.low i{width:7vmin;height:7vmin;margin:-3.5vmin;background:none;border:2px solid rgba(10,10,10,.92);box-shadow:none}
+#scope.low i:after{content:"";position:absolute;left:50%;top:50%;width:4px;height:4px;margin:-2px;border-radius:50%;background:#111}

@@ -32,6 +32,8 @@ export interface MatchGun {
   bolt?: number;
   /** Field of view through its scope. */
   scope?: number;
+  /** A weak scope that magnifies this many times, whatever the field of view. */
+  zoom?: number;
   dual?: boolean;
   /** Seconds until a spent charge is back. */
   recharge?: number;
@@ -61,7 +63,7 @@ export const MATCH_GUNS: ReadonlyArray<MatchGun> = [
   { id: 'famas', name: 'FAMAS', kind: 'main', like: 'rifle', dmg: 30, rpm: 666, auto: true, mag: 25, reload: 3.3, speed: 220, feel: [0.034, 0.0022, 0.0105, 0.005, 5.2], range: 0.96, sound: { base: 'rifle', pitch: 1.16, vol: 0.92 } },
   { id: 'm4a1s', name: 'M4A1-S', kind: 'main', like: 'rifle', dmg: 38, rpm: 600, auto: true, mag: 20, reload: 3.07, speed: 225, feel: [0.031, 0.0012, 0.009, 0.0035, 5.2], range: 0.94, head: 3.48, sound: { base: 'smg', pitch: 0.92, vol: 1.3 } },
   { id: 'm4a4', name: 'M4A4', kind: 'main', like: 'rifle', dmg: 33, rpm: 666, auto: true, mag: 30, reload: 3.07, speed: 225, feel: [0.033, 0.0016, 0.0108, 0.005, 5.2], range: 0.97, sound: { base: 'rifle', pitch: 1.08, vol: 0.96 } },
-  { id: 'aug', name: 'AUG', kind: 'main', like: 'rifle', dmg: 28, rpm: 600, auto: true, mag: 30, reload: 3.77, speed: 220, feel: [0.036, 0.0008, 0.0095, 0.004, 4.4], range: 0.98, sound: { base: 'rifle', pitch: 1.02, vol: 0.92 }, scope: 45 },
+  { id: 'aug', name: 'AUG', kind: 'main', like: 'rifle', dmg: 28, rpm: 600, auto: true, mag: 30, reload: 3.77, speed: 220, feel: [0.036, 0.0008, 0.0095, 0.004, 4.4], range: 0.98, sound: { base: 'rifle', pitch: 1.02, vol: 0.92 }, scope: 41, zoom: 2 },
   { id: 'scar20', name: 'SCAR-20', kind: 'main', like: 'rifle', dmg: 80, rpm: 240, auto: true, mag: 20, reload: 3.07, speed: 200, feel: [0.08, 0.0008, 0.03, 0.007, 3.8], range: 0.98, sound: { base: 'heavy', pitch: 0.8, vol: 1 }, scope: 30.6 },
   // equipment
   { id: 'zeus', name: 'Zeus x27', kind: 'zeus', like: 'pistol', dmg: 500, rpm: 60, auto: false, mag: 1, reload: 1, speed: 240, feel: [0.004, 0.002, 0.004, 0, 7], range: 1, reach: 5, sound: { base: 'zap', pitch: 1, vol: 1 }, recharge: 30 },
@@ -82,5 +84,5 @@ export const matchWeapons = () =>
     dmg: g.dmg, rate: g.rpm / 60, auto: g.auto, pellets: g.pellets ?? 1, mag: g.mag, reserve: g.recharge ? Infinity : g.mag * SPARE[g.like], reload: g.reload,
     shellReload: g.shellReload, pump: g.pump, bolt: g.bolt, dual: g.dual, recharge: g.recharge, reach: g.reach, rangeMod: g.range,
     spread: g.feel[1], moveSpread: 0.05, airSpread: 0.1, kick: Math.min(0.05, g.feel[2]), falloff: 60, sfx: g.id,
-    scope: g.scope !== undefined, adsFov: g.scope ?? 74, match: true,
+    scope: g.scope !== undefined, adsFov: g.scope ?? 74, zoom: g.zoom, match: true,
   }));

@@ -85,6 +85,7 @@ function triggerGuard(g,z,y){
   profile([[z+0.008,y],[z-0.002,y-0.024,z-0.006,y-0.012],[z+0.006,y-0.022],[z+0.016,y]],0.006,steel,g);
 }
 function model(g,muzzle,hip,ads,anim){
+  if (anim&&!anim.loose) anim.mag.userData.mag=true;      /* part of the gun: see snapshots */
   return {group:g,anim:anim||null,muzzle:new THREE.Vector3().fromArray(muzzle),
     hip:new THREE.Vector3().fromArray(hip),ads:new THREE.Vector3().fromArray(ads)};
 }

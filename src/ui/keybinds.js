@@ -1,7 +1,7 @@
 /* The key bindings window, opened from Settings and from the controls list, in the main menu and the Esc menu. */
 import { $ } from "../core/utils";
 import { S } from "../core/state.js";
-import { ACTION_GROUPS, actionName, initKeys, keyName, physicalKey, rebind, refusal, resetKeys } from "../input/keybinds";
+import { ACTION_GROUPS, actionName, initKeys, keyName, physicalKey, rebind, refusal, resetKeys, unbind } from "../input/keybinds";
 import { clearKeys } from "../input/input.js";
 import { updateWeaponUI } from "./hud.js";
 
@@ -32,7 +32,7 @@ function take(key){
   waiting=null;
   var other=rebind(id,key);
   clearKeys(); S.mouseDown=false; S.rmbHeld=false;
-  say(actionName(id)+" is now "+keyName(id)+"."+(other?" "+actionName(other)+" moved to "+keyName(other)+".":""));
+  say(actionName(id)+" is now "+keyName(id)+"."+(!other?"":keyName(other)==="None"?" "+actionName(other)+" has no key now, so give it a new one.":" "+actionName(other)+" moved to "+keyName(other)+"."));
   render(); relabel();
 }
 function stop(e){ e.preventDefault(); e.stopImmediatePropagation(); }
@@ -44,7 +44,7 @@ export function initKeybinds(){
     g.actions.forEach(function(a){
       var row=document.createElement("div"), name=document.createElement("span"), b=document.createElement("button");
       row.className="keyrow"; name.textContent=a.name; b.type="button"; b.className="opt"; b.dataset.bind=a.id;
-      b.addEventListener("click",function(){ waiting=a.id; say("Press the new key for “"+a.name+"”. Esc cancels."); render(); });
+      b.addEventListener("click",function(){ waiting=a.id; say("Press the new key for “"+a.name+"”. Esc cancels"+(a.id==="jump2"?", Delete removes it.":".")); render(); });
       row.appendChild(name); row.appendChild(b); box.appendChild(row);
     });
     $("keyrows").appendChild(box);
@@ -55,6 +55,7 @@ export function initKeybinds(){
     stop(e);
     if (e.repeat) return;
     if (e.key==="Escape"){ waiting=null; say("Nothing changed."); render(); return; }
+    if (e.key==="Delete"&&unbind(waiting)){ say(actionName(waiting)+" has no key now."); waiting=null; clearKeys(); render(); relabel(); return; }
     take(physicalKey(e));
   },true);
   window.addEventListener("mousedown",function(e){ if (waiting){ stop(e); eat=true; take("mouse"+e.button); } },true);

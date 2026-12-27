@@ -407,7 +407,7 @@ test('defusal: a bought pistol takes slot 2, and the Zeus shares slot 3', async 
   await expect.poll(async () => (await hooks(page)).locked, slow).toBe(true);
   await page.evaluate(() => (window as any).__deadGround.test.money(9000));
   await page.keyboard.press('b');
-  await expect(page.locator('#buylist .buycard')).toHaveCount(32); // everything but the defuse kit
+  await expect(page.locator('#buylist .buycard')).toHaveCount(33); // everything but the defuse kit
   await page.locator('[data-id="deagle"]').click();
   await page.locator('[data-id="zeus"]').click();
   await page.locator('[data-id="scar20"]').click();
@@ -440,7 +440,7 @@ test('free for all buy menu: everything is free, any time, and kept after dying'
   await expect.poll(async () => (await s()).weapon, slow).toBe('rifle');
   await page.keyboard.press('b');
   await expect(page.locator('#buylist .buycol')).toHaveCount(6);
-  await expect(page.locator('#buylist .buycard')).toHaveCount(32);
+  await expect(page.locator('#buylist .buycard')).toHaveCount(33);
   expect(await page.locator('#buylist .buycard em').allTextContents()).not.toContainEqual(expect.stringContaining('$'));
   await expect(page.locator('#buyauto')).toBeHidden();
   for (const id of ['deagle', 'zeus', 'negev', 'smoke']) await page.locator(`#buylist [data-id="${id}"]`).click();
@@ -469,7 +469,7 @@ test('the gun stand sells every gun and B sells the rest, and the keys follow th
   await deploy(page);
   await page.evaluate(() => (window as any).__deadGround.test.addCoins(20000));
   await page.keyboard.press('b');
-  await expect(page.locator('#buylist .buycol')).toHaveCount(3);
+  await expect(page.locator('#buylist .buycol')).toHaveCount(4);
   const ids = () => page.locator('#buylist .buycard').evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.id));
   expect(await ids()).not.toContain('famas');
   for (const id of ['barricade', 'armor', 'molotov']) await page.locator(`#buylist [data-id="${id}"]`).click();
@@ -1003,4 +1003,63 @@ test('keys can be changed in the menu and in the Esc menu, work in the game and 
   await page.keyboard.press('Escape');
   await expect(page.locator('#keybinds')).toBeHidden();
   await expect(page.locator('#paused')).toBeVisible();
+});
+
+test('jumping under the bridge does not throw you out from under it', async ({ page }) => {
+  await open(page);
+  await page.locator('.mode[data-mode="ffa"]').click();
+  await page.locator('#maprow button[data-map="temple"]').click();
+  await page.locator('#startbtn').click();
+  await expect.poll(async () => (await hooks(page)).locked, slow).toBe(true);
+  await page.evaluate(() => (window as any).__deadGround.test.teleport(63 - 36, 35.4 - 39, 0));
+  await page.waitForTimeout(2000);
+  const from = (await hooks(page)).player;
+  expect(from.y).toBeLessThan(0.1);
+  await page.keyboard.down(' ');
+  for (let i = 0; i < 25; i++) {
+    const p = (await hooks(page)).player;
+    expect(Math.hypot(p.x - from.x, p.z - from.z)).toBeLessThan(0.2);
+    expect(p.y).toBeLessThan(0.3);
+    await page.waitForTimeout(150);
+  }
+  await page.keyboard.up(' ');
+  // out in the open the same key does jump
+  await page.evaluate(() => (window as any).__deadGround.test.teleport(55 - 36, 42 - 39, 0));
+  await page.waitForTimeout(1500);
+  await page.keyboard.down(' ');
+  await expect.poll(async () => (await hooks(page)).player.y, { ...slow, intervals: [50] }).toBeGreaterThan(0.4);
+  await page.keyboard.up(' ');
+});
+
+test('the red dot fits guns without a scope, the AUG doubles the view, and frames are counted', async ({ page }) => {
+  await open(page);
+  await page.locator('[role="tab"]', { hasText: 'Settings' }).click();
+  await expect(page.locator('#sprintfeel')).toHaveCount(0);
+  await page.locator('.tabs button').first().click();
+  await page.locator('.mode[data-mode="ffa"]').click();
+  await page.locator('#startbtn').click();
+  await expect.poll(async () => (await hooks(page)).locked, slow).toBe(true);
+  await expect(page.locator('#fps')).toHaveText(/^\d+ FPS$/);
+  await page.keyboard.press('b');
+  await page.locator('#buylist [data-id="reddot"]').click();
+  await expect(page.locator('#buylist [data-id="reddot"]')).toContainText('On');
+  await page.keyboard.press('b');
+  await expect.poll(async () => (await hooks(page)).locked, slow).toBe(true);
+  const dot = () => page.evaluate(() => (window as any).__deadGround.test.redDot());
+  const hold = async (i: number) => {
+    await page.evaluate((n) => { const t = (window as any).__deadGround.test; t.unlock(n); t.switchTo(n); }, i);
+    await expect.poll(async () => { const s = await hooks(page); return s.weaponIdx === i && s.switchT <= 0; }, slow).toBe(true);
+  };
+  await page.mouse.down({ button: 'right' });
+  for (const [gun, fits] of [[0, true], [3, true], [4, false]] as const) {
+    await hold(gun);
+    await expect.poll(async () => (await hooks(page)).ads, slow).toBe(1);
+    await expect.poll(dot, slow).toEqual({ on: fits, seen: fits });
+  }
+  const aug = await page.evaluate(() => (window as any).__deadGround.test.gun('aug'));
+  await hold(aug);
+  await expect.poll(async () => (await hooks(page)).ads, slow).toBe(1);
+  const half = (d: number) => Math.tan((d * Math.PI) / 360);
+  await expect.poll(async () => { const s = await hooks(page); return half(s.baseFov) / half(s.fov); }, slow).toBeCloseTo(2, 1);
+  await page.mouse.up({ button: 'right' });
 });

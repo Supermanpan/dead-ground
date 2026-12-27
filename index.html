@@ -29,6 +29,7 @@
       <div class="stat" id="coinstat"><div class="lab">Coins · B supplies</div><div class="num" id="h-coins">0</div></div>
     </div>
     <div id="slots"></div>
+    <div id="fps" aria-hidden="true"></div>
     <canvas id="minimap" width="148" height="148" aria-label="Minimap"></canvas>
     <div id="ffahud">
       <div class="ffatop"><b id="ffa-time">10:00</b><span id="ffa-goal">First to 25</span></div>
@@ -315,7 +316,6 @@
         <div class="senswrap"><span>Sprint</span>
           <button class="opt" type="button" data-sprint="hold">Hold <span data-act="shift">Shift</span></button>
           <button class="opt" type="button" data-sprint="toggle">Toggle</button></div>
-        <div class="senswrap"><span>Sprint view</span><span id="sprintfeel" class="opts" role="group" aria-label="Sprint view"></span></div>
         <p class="senswrap"><label for="sens3">Sensitivity</label>
           <input type="range" class="sensslider" id="sens3" min="0.1" max="8" step="0.05" value="2.5">
           <input type="number" class="sensnum" min="0.01" max="50" step="0.01" value="2.50" inputmode="decimal" aria-label="Type a sensitivity"></p>

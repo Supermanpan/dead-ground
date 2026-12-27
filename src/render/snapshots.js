@@ -28,7 +28,7 @@ function snap(scene,camera,w,h,lit){
 }
 function still(object){
   var o=object.clone(true); o.visible=true; o.position.set(0,0,0); o.rotation.set(0,0,0);
-  o.traverse(function(m){ if (m.isMesh) m.frustumCulled=false; });
+  o.traverse(function(m){ if (m.isMesh) m.frustumCulled=false; if (m.userData.mag) m.visible=true; if (m.userData.extra) m.visible=false; });
   return o;
 }
 /* Side view in white, muzzle to the right. `object` defaults to the gun's own model. */

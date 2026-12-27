@@ -43,12 +43,18 @@ export interface BuyItem {
   gun?: number;
   nade?: 'he' | 'flash' | 'smoke' | 'molotov' | 'decoy';
   ctOnly?: boolean;
+  sight?: boolean;
+  desc?: string;
 }
+
+/** One sight fits every gun you carry that has no scope of its own. */
+export const RED_DOT_PRICE = 200;
 
 const own = (id: string, cat: BuyCategory, price: number): BuyItem => ({ id, name: matchGun(id)!.name, cat, price, gun: gunIndex(id) });
 export const BUY_ITEMS: ReadonlyArray<BuyItem> = [
   own('zeus', 'equipment', 200),
   { id: 'kit', name: 'Defuse Kit', cat: 'equipment', price: 400, ctOnly: true },
+  { id: 'reddot', name: 'Red Dot Sight', cat: 'equipment', price: RED_DOT_PRICE, sight: true, desc: 'For every gun you carry without a scope.' },
   { id: 'pistol', name: 'USP-S', cat: 'equipment', price: 200, gun: 2 },
   own('p250', 'pistols', 300),
   own('dualies', 'pistols', 300),

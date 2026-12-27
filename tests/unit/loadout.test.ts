@@ -4,7 +4,7 @@ import { aimSpread } from '../../src/combat/ballistics';
 import { BUY_ITEMS } from '../../src/modes/defuseRules';
 import { pvpDamage } from '../../src/modes/ffaRules';
 import { KNIFE, NADE, PISTOL, bestGun, nextSlot, noGuns, slotWeapon, takeGun } from '../../src/modes/loadout';
-import { SPRINT_FEELS, easeSprint, shape, sprintFeel } from '../../src/render/sprintFeel';
+import { SPRINT_CALM, SPRINT_FEEL, easeSprint, shape } from '../../src/render/sprintFeel';
 
 const [AK, NOVA, MP5, AWP] = [0, 1, 3, 4];
 
@@ -50,18 +50,17 @@ describe('the full arsenal', () => {
 
 describe('sprint view', () => {
   it('never changes the view by more than a sliver in one frame', () => {
-    for (const f of SPRINT_FEELS) {
+    for (const f of [SPRINT_CALM, SPRINT_FEEL]) {
       let k = 0;
       let last = 0;
       for (let i = 0; i < 90; i++) {
         k = easeSprint(k, i < 60, 1 / 60, f);
         const fov = f.fov * shape(k);
-        expect(Math.abs(fov - last), f.id).toBeLessThan(0.6);
+        expect(Math.abs(fov - last)).toBeLessThan(0.6);
         last = fov;
         if (i === 59) expect(k).toBe(1);
       }
       expect(k).toBeCloseTo(0);
     }
-    expect(sprintFeel('nonsense').id).toBe('subtle');
   });
 });

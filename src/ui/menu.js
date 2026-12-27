@@ -1,5 +1,4 @@
 import { paintball, setPaintball } from "../render/bulletHoles.js";
-import { SPRINT_FEELS, sprintFeel } from "../render/sprintFeel";
 import { difficulty } from "../game/difficulty";
 import { mapId, mapName } from "../modes/layouts";
 import { chooseTeam } from "../modes/defuse.js";
@@ -119,23 +118,6 @@ export function initUiMenu() {
     b.addEventListener("click",function(){ setPaintball(b.dataset.marks==="paint"); showMarks(); });
   });
   showMarks();
-  var feels=$("sprintfeel");
-  SPRINT_FEELS.forEach(function(f){
-    var b=document.createElement("button");
-    b.type="button"; b.className="opt"; b.dataset.feel=f.id; b.textContent=f.label;
-    b.addEventListener("click",function(){
-      S.sprintFeel=f.id;
-      try{ localStorage.setItem("dg_sprintfeel",f.id); }catch(e){ /* private mode */ }
-      showFeel();
-    });
-    feels.appendChild(b);
-  });
-  function showFeel(){
-    Array.prototype.forEach.call(feels.children,function(b){
-      b.setAttribute("aria-pressed",String(b.dataset.feel===S.sprintFeel)); });
-  }
-  try{ S.sprintFeel=sprintFeel(localStorage.getItem("dg_sprintfeel")).id; }catch(e){ S.sprintFeel="subtle"; }
-  showFeel();
   try{ S.toggleSprint=localStorage.getItem("dg_sprint")==="toggle"; }catch(e){ S.toggleSprint=false; }
   showSprint();
   function showFov(){

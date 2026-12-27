@@ -9,7 +9,7 @@ export interface Action {
 export const ACTION_GROUPS: ReadonlyArray<{ title: string; actions: readonly Action[] }> = [
   { title: 'Movement', actions: [
     { id: 'w', name: 'Forward' }, { id: 's', name: 'Back' }, { id: 'a', name: 'Left' }, { id: 'd', name: 'Right' },
-    { id: ' ', name: 'Jump' }, { id: 'c', name: 'Crouch and slide' }, { id: 'shift', name: 'Sprint' },
+    { id: ' ', name: 'Jump' }, { id: 'jump2', name: 'Jump (second key)' }, { id: 'c', name: 'Crouch and slide' }, { id: 'shift', name: 'Sprint' },
   ] },
   { title: 'Combat', actions: [
     { id: 'mouse0', name: 'Shoot' }, { id: 'mouse2', name: 'Aim' }, { id: 'r', name: 'Reload' },
@@ -30,6 +30,8 @@ export const ACTION_GROUPS: ReadonlyArray<{ title: string; actions: readonly Act
   ] },
 ];
 const IDS = ACTION_GROUPS.flatMap((g) => g.actions.map((a) => a.id));
+/** Actions that are a second way to do another one. They start without a key. */
+const SECOND: Record<string, string> = { jump2: ' ' };
 const STORE = 'dg_keys';
 
 /* Keys whose character changes with Shift go by their place on the keyboard. */
@@ -56,10 +58,10 @@ let bound: Record<string, string> = {}; // action -> key
 let action: Record<string, string> = {}; // key -> action
 function index(): void {
   action = {};
-  for (const id of IDS) action[bound[id]!] = id;
+  for (const id of IDS) if (bound[id]) action[bound[id]!] = id;
 }
 function defaults(): void {
-  bound = Object.fromEntries(IDS.map((id) => [id, id]));
+  bound = Object.fromEntries(IDS.map((id) => [id, id in SECOND ? '' : id]));
   index();
 }
 export function loadKeys(text: string | null): void {
@@ -68,14 +70,15 @@ export function loadKeys(text: string | null): void {
   try { saved = JSON.parse(text ?? '{}'); } catch { return; }
   if (!saved || typeof saved !== 'object') return;
   const next = { ...bound };
-  for (const [id, key] of Object.entries(saved)) if (IDS.includes(id) && typeof key === 'string' && !refusal(key)) next[id] = key;
-  if (new Set(Object.values(next)).size !== IDS.length) return; // two actions on one key: not something we saved
+  for (const [id, key] of Object.entries(saved)) if (IDS.includes(id) && typeof key === 'string' && (key === '' || !refusal(key))) next[id] = key;
+  const used = Object.values(next).filter(Boolean);
+  if (new Set(used).size !== used.length) return; // two actions on one key: not something we saved
   bound = next;
   index();
 }
 /** Only what differs from the defaults. */
 export function savedKeys(): string {
-  return JSON.stringify(Object.fromEntries(IDS.filter((id) => bound[id] !== id).map((id) => [id, bound[id]])));
+  return JSON.stringify(Object.fromEntries(IDS.filter((id) => bound[id] !== (id in SECOND ? '' : id)).map((id) => [id, bound[id]])));
 }
 function save(): void {
   try { localStorage.setItem(STORE, savedKeys()); } catch { /* private mode */ }
@@ -89,10 +92,12 @@ defaults();
 
 /** What a pressed key does: an action, '' for a key that has lost its own, or the key itself (arrows, Esc). */
 export function actionFor(key: string): string {
-  return action[key] ?? (IDS.includes(key) ? '' : key);
+  const id = action[key];
+  if (id) return SECOND[id] ?? id;
+  return IDS.includes(key) ? '' : key;
 }
 export const isBound = (key: string): boolean => key in action;
-/** Gives an action a new key. Whatever had that key gets the old one in return; its id is the answer. */
+/** Gives an action a new key. Whatever had that key gets the old one in return, if there was one; its id is the answer. */
 export function rebind(id: string, key: string): string | null {
   if (refusal(key) || bound[id] === undefined) return null;
   const other = action[key] ?? null, old = bound[id]!;
@@ -102,6 +107,14 @@ export function rebind(id: string, key: string): string | null {
   index();
   save();
   return other;
+}
+/** Takes the key off an action that can do without one. */
+export function unbind(id: string): boolean {
+  if (!(id in SECOND)) return false;
+  bound[id] = '';
+  index();
+  save();
+  return true;
 }
 export function resetKeys(): void {
   defaults();
@@ -116,6 +129,7 @@ const NAMES: Record<string, string> = {
 /** What to call the key an action is on. Safe to put in HTML. */
 export function keyName(id: string): string {
   const key = bound[id] ?? id;
+  if (!key) return 'None';
   return (NAMES[key] ?? key.charAt(0).toUpperCase() + key.slice(1)).replace(/[<>&"]/g, '?');
 }
 export const actionName = (id: string): string =>

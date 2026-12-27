@@ -8,6 +8,7 @@ export interface FreeKit {
   guns: Guns;
   /** Grenades carried at every spawn. */
   nades: NadeBag;
+  redDot?: boolean;
 }
 export const RIFLE = 0;
 export const startKit = (): FreeKit => ({ guns: { ...noGuns(), primary: RIFLE }, nades: startNades() });
