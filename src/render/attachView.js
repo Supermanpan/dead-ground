@@ -18,7 +18,7 @@ function build(gm,id,second){
   put("laser",group,s.side[0]-0.002,s.side[1],s.side[2]);
   if (s.under) put("grip",group,0,s.under[0],s.under[1]);
   if (s.back) put("quick",group,s.back[0]-0.001,s.back[1],s.back[2]);
-  if (s.mag&&mag){ var e=put("extmag",mag,0,s.mag[0]+0.004,s.mag[1]); e.scale.set((s.mag[2]+0.004)/0.066,0.8,(s.mag[3]+0.003)/0.07); }
+  if (s.mag&&mag){ var e=put("extmag",mag,0,s.mag[0],s.mag[1]); e.scale.set((s.mag[2]+0.004)/0.066,0.8,(s.mag[3]+0.003)/0.07); e.rotation.x=s.mag[4]; }
   return o;
 }
 function show(key,gm,id,mask,second){

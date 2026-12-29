@@ -10,6 +10,8 @@ import * as temple from "../modes/templeLayout";
 import { setArena } from "../modes/arena.js";
 import { groundHeightAt } from "../world/zones.js";
 import * as THREE from "three";
+import { spawnPickup } from "../game/pickups.js";
+import { dropCoins } from "../game/coins.js";
 import { sharpGuns } from "../render/gunDress.js";
 import { aimPose, holdGun } from "../render/bodies.js";
 import { portrait } from "../render/snapshots.js";
@@ -148,7 +150,16 @@ window.__deadGround.test={
     av.plate.sprite.visible=av.flash.visible=av.ring.visible=false; av.group.rotation.y=yaw; av.hips.rotation.x=0.05; holdGun(av,gun); aimPose(av,0);
     av.legL.hip.rotation.set(-0.3,0,-0.03); av.legR.hip.rotation.set(0.15,0,0.03); av.legL.knee.rotation.x=0.2; av.legR.knee.rotation.x=0.15; return av;
   },
-  models:modelNames, sharp:sharpGuns,
+  pickup:spawnPickup, coins:dropCoins,
+  where:function(){ var at=function(o){ return o&&o.group.getWorldPosition(new THREE.Vector3()).toArray(); };
+    return {turret:at(S.turrets[0]),drone:at(S.drones[0]),med:at(S.medDrones[0]),decoy:at(decoys[0]),supply:S.G.objective?[S.G.objective.x,S.G.objective.y,S.G.objective.z]:null}; },
+  models:modelNames, sharp:sharpGuns, pose:aimPose,
+  attach:function(i,mask){ S.G.stats["att"+i]=mask; },
+  /* the gun in your hands with everything on it, seen square from its right side */
+  sideOfGun:function(){
+    var g=gunModels[S.G.weapon].group, b=new THREE.Box3().setFromObject(g), c=b.getCenter(new THREE.Vector3()), q=g.getWorldQuaternion(new THREE.Quaternion()), eye=new THREE.OrthographicCamera(-0.75,0.75,0.375,-0.375,0.01,5);
+    eye.position.copy(c).add(new THREE.Vector3(2,0,0).applyQuaternion(q)); eye.up.set(0,1,0).applyQuaternion(q); eye.lookAt(c); eye.updateMatrixWorld(true);
+    var size=renderer.getSize(new THREE.Vector2()); renderer.setSize(1200,600,false); renderer.render(scene,eye); var url=renderer.domElement.toDataURL("image/jpeg",0.9); renderer.setSize(size.x,size.y,false); return url; },
   give:function(id){ var u=UPGRADES.filter(function(x){return x.id===id;})[0];
     if(u&&S.G){ S.G.buffLv[id]=(S.G.buffLv[id]||0)+1; u.apply(S.G.stats); syncCompanions(); updateBuffBar(); } },
   spawn:function(type,x,z){ return spawnZombie(type,[x===undefined?S.player.pos.x+8:x,

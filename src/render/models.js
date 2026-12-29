@@ -33,8 +33,9 @@ export function loadModels(folder,done){
   }
   if (folder!=="guns") return asked[folder]=Promise.all(list.map(load));
   /* the guns have very large pictures: a few at a time, so that they are never all unpacked at once */
+  var first=["gpistol","gknife","gnade","grifle"]; list.sort(function(a,b){ var i=first.indexOf(nameOf(a)), j=first.indexOf(nameOf(b)); return (i<0?9:i)-(j<0?9:j); });   /* what everybody starts with */
   function next(){ var p=list.shift(); return p?load(p).then(next):null; }
-  return asked[folder]=Promise.all([next(),next(),next()]);
+  return asked[folder]=Promise.all([next(),next(),next(),next()]);
 }
 /* Every gun waits in memory with pictures of ordinary size; the one in your hands gets its full ones back (see gunDress.js). */
 var MAPS=["map","normalMap","roughnessMap"], WAIT=1024;

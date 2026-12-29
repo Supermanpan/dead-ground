@@ -144,12 +144,12 @@ function towers(){
   LANDMARKS.push({x:52,z:-52,letter:"D",color:"#ff7ad9"});
 
   /* radio tower: mast with a blinking top, supply drop on call */
-  furnish("ammostation",[solid(2,1.2,1.2,0x55603a,-46,45.6)],-46,45.7,Math.PI,1);
+  var bench=solid(2,1.2,1.2,0x55603a,-46,45.6);
   addObstacle(-46,45.7,0.62,0.3,1.7,0);
   prop(cyl(0.08,0.14,14,8),0xb8bcc2,-44.4,7,46);
   for (var y=2;y<13;y+=2.2) prop(box(1.2-y*0.05,0.08,0.08),0xd0343f,-44.4,y,46);
   beacon(-44.4,14.3,46,"rgba(255,60,60,.95)");
-  prop(sph(0.45,14),0xd8dde2,-46.4,1.7,45.6);
+  furnish("ammostation",[bench,prop(sph(0.45,14),0xd8dde2,-46.4,1.7,45.6)],-46,45.7,Math.PI,1);
   service({name:"Radio tower",what:"call an ammo and armor drop",cost:120,wait:60,x:-46,z:43.6,color:"rgba(155,227,61,.9)",
     use:moreAmmo});
   LANDMARKS.push({x:-52,z:52,letter:"R",color:"#9be33d"});
