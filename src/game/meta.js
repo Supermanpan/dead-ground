@@ -502,12 +502,12 @@ export function updateObjective(dt){
 export function initGameMeta() {
 
 /* ============================== expansion: meta / boss / objectives / polish ============================== */
-S.baseFov = 74;
-meta = {cores:0,owned:{},cls:"assault",fov:74,best:{wave:0,kills:0,time:0,level:0}};
+S.baseFov = 60;          /* the same for everyone; there is no setting */
+meta = {cores:0,owned:{},cls:"assault",best:{wave:0,kills:0,time:0,level:0}};
 try{
   _m = JSON.parse(localStorage.getItem("deadground-meta-v1")||"null");
   if (_m){ meta.cores=_m.cores||0; meta.owned=_m.owned||{}; meta.cls=_m.cls||"assault";
-    meta.fov=clamp(_m.fov||74,60,100); if(_m.best) meta.best=_m.best;
+    if(_m.best) meta.best=_m.best;
     /* guns are bought from the dealer now: give back the cores spent on starting guns */
     var refund={w_smg:90,w_sniper:160,w_lmg:140,w_launcher:180,w_katana:160};
     Object.keys(refund).forEach(function(k){
@@ -515,7 +515,6 @@ try{
     });
   }
 }catch(e){}
-S.baseFov=meta.fov;
 CLASSES = {
   assault:{name:"Assault",desc:"+15% bullet damage, +40 starting armor. Front-line gunner."},
   engineer:{name:"Engineer",desc:"Turrets & drones +45% damage, start with a sentry turret. Let the machines work."},

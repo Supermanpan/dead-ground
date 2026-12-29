@@ -1,7 +1,7 @@
 /* The key bindings window, opened from Settings and from the controls list, in the main menu and the Esc menu. */
 import { $ } from "../core/utils";
 import { S } from "../core/state.js";
-import { ACTION_GROUPS, actionName, initKeys, keyName, physicalKey, rebind, refusal, resetKeys, unbind, wheelTurn } from "../input/keybinds";
+import { ACTION_GROUPS, actionName, initKeys, keyName, physicalKey, isBound, rebind, refusal, resetKeys, unbind, wheelTurn } from "../input/keybinds";
 import { clearKeys } from "../input/input.js";
 import { updateWeaponUI } from "./hud.js";
 
@@ -21,10 +21,22 @@ function render(){
     b.setAttribute("aria-label",actionName(b.dataset.bind)+": "+b.textContent);
   });
 }
+/* Ctrl + W closes a tab. Only a full screen page may keep such keys for itself, and only in Chrome, Edge and the like. */
+var held=["KeyW","KeyT","KeyN","Escape"], canHold=function(){ return !!(navigator.keyboard&&navigator.keyboard.lock&&document.documentElement.requestFullscreen); };
+function fullScreen(){
+  document.documentElement.requestFullscreen().then(function(){ return navigator.keyboard.lock(held); }).then(ctrlNote,ctrlNote);
+}
+function ctrlNote(){
+  var on=isBound("control"), full=!!document.fullscreenElement;
+  $("ctrlnote").classList.toggle("hidden",!on);
+  $("ctrltext").textContent=canHold()?(full?"Full screen is on: Ctrl + W stays in the game.":"Ctrl + W closes the tab. In full screen it stays in the game."):"Ctrl + W closes the tab in this browser. It will ask you first during a game.";
+  $("ctrlfull").classList.toggle("hidden",!canHold()||full);
+}
 /* Every place in the menus that names a key. */
 function relabel(){
   document.querySelectorAll("[data-act]").forEach(function(el){ el.textContent=keyName(el.dataset.act); });
   if (S.G) updateWeaponUI();
+  ctrlNote();
 }
 function take(key){
   var id=waiting, no=refusal(key);
@@ -72,6 +84,7 @@ export function initKeybinds(){
     stop(e); take(wheelTurn(e)<0?"wheelup":"wheeldown");
   },{capture:true,passive:false});
   document.querySelectorAll(".keysbtn").forEach(function(b){ b.addEventListener("click",openKeybinds); });
+  $("ctrlfull").addEventListener("click",fullScreen); document.addEventListener("fullscreenchange",ctrlNote);
   $("keysclose").addEventListener("click",closeKeybinds);
   $("keysreset").addEventListener("click",function(){ waiting=null; resetKeys(); clearKeys(); say("All keys are back to how they came."); render(); relabel(); });
   render(); relabel();

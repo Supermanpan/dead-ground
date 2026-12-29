@@ -249,6 +249,8 @@ window.addEventListener("wheel", function(e){
   }
   switchWeapon(isPvp()?slotWheel(dir):nextUnlockedWeapon(dir));
 },{passive:true});
+/* Ctrl and the wheel would zoom the page. */
+window.addEventListener("wheel",function(e){ if (e.ctrlKey&&isBound("control")&&S.G&&!S.inMenu) e.preventDefault(); },{passive:false});
 window.addEventListener("keydown", function(e){
   var tag=e.target&&e.target.tagName;
   if (tag==="INPUT"||tag==="TEXTAREA"||tag==="SELECT"){
@@ -256,7 +258,7 @@ window.addEventListener("keydown", function(e){
     return;
   }
   var raw=physicalKey(e);
-  if (S.G&&!S.inMenu&&!S.paused&&!NET.pauseOverlay&&isBound(raw)&&!e.ctrlKey&&!e.metaKey&&tag!=="BUTTON") e.preventDefault();
+  if (S.G&&!S.inMenu&&!S.paused&&!NET.pauseOverlay&&(isBound("control")&&e.ctrlKey||isBound(raw)&&!e.ctrlKey)&&!e.metaKey&&tag!=="BUTTON") e.preventDefault();
   press(actionFor(raw),raw,e);
 });
 /* k: what the key does, by the name of its default key. raw: the key itself, for the menus. */
@@ -329,6 +331,8 @@ function release(k){
   if (k==="tab") showTabScreen(false);
 }
 window.addEventListener("keyup", function(e){ release(actionFor(physicalKey(e))); });
+/* With Ctrl as a game key, Ctrl + W is one slip away. The browser will not let a page stop it, but it does ask first. */
+window.addEventListener("beforeunload",function(e){ if (isBound("control")&&S.G&&!S.inMenu&&!S.G.over){ e.preventDefault(); e.returnValue=""; } });
 window.addEventListener("blur",pauseOnLeave);
 document.addEventListener("visibilitychange",function(){
   if (document.hidden) pauseOnLeave();

@@ -322,9 +322,6 @@
           <button class="opt" type="button" data-marks="holes">Bullet holes</button>
           <button class="opt" type="button" data-marks="paint">Paintball</button></div>
         <p class="tag">Paintball leaves bright splats instead of holes. Only you see the change.</p>
-        <p class="senswrap"><label for="fovmenu">Field of view</label>
-          <input type="range" id="fovmenu" min="60" max="100" step="1" value="74">
-          <span class="sensval" id="fovmenuval">74°</span></p>
         <p class="setbtns"><button class="ghost lockbtn keysbtn" id="keysbtn" type="button">Key Bindings</button>
           <button class="ghost lockbtn" id="crossbtn" type="button">Crosshair</button>
           <button class="ghost lockbtn" id="soundbtn1" type="button">🔊 Gun Sounds — pick yours</button>
@@ -458,6 +455,7 @@
       <div class="kicker">Controls</div>
       <h2>Key Bindings</h2>
       <p class="sub" id="keysnote" role="status"></p>
+      <p id="ctrlnote" class="hidden"><span id="ctrltext"></span> <button class="opt" id="ctrlfull" type="button">Full screen</button></p>
       <div id="keyrows"></div>
       <p class="setbtns"><button class="big" id="keysclose" type="button">Done</button>
         <button class="ghost" id="keysreset" type="button">Reset all to default</button></p>

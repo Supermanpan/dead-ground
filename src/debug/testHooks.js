@@ -1,3 +1,4 @@
+import { gunModels, muzzleFlash } from "../render/guns.js";
 import { armsAreTan } from "../render/reloadRig.js";
 import { removeZombie } from "../entities/zombies.js";
 import { PLACE } from "../world/place.js";
@@ -128,7 +129,12 @@ window.__deadGround.state=function(){
 };
 window.__deadGround.test={
   /* change the match in play, and what the minimap says about the bomb */
-  match:function(fn){ fn(S.ffa); }, bombOnMap:function(){ return bombOnMap(); }, tanArms:function(){ return armsAreTan(); },
+  match:function(fn){ fn(S.ffa); }, barrel:function(){          /* where the barrel ends, what it points at on the screen (0,0 is the crosshair), and where the last tracer began */
+    var gm=gunModels[S.G.weapon], end=gm.muzzle.clone(), far=gm.muzzle.clone(); far.z-=13; camera.updateMatrixWorld(true);
+    gm.group.localToWorld(end); gm.group.localToWorld(far).project(camera);
+    var last=tracers.filter(function(t){ return t.mesh.visible&&t.fly; }).sort(function(a,b){ return a.t-b.t; })[0];
+    return {end:end.toArray(),at:[far.x,far.y],flash:muzzleFlash.getWorldPosition(new THREE.Vector3()).toArray(),tracer:last?last.from.toArray():null}; },
+  bombOnMap:function(){ return bombOnMap(); }, tanArms:function(){ return armsAreTan(); },
   /* look at a match map without starting a match */
   arena:function(mode,id){ S.mapId=id; setArena(mode); },
   floor:function(x,z){ return groundHeightAt(x,z,99); },

@@ -54,8 +54,8 @@ describe('key bindings', () => {
     expect(wheelTurn({ deltaX: 100, deltaY: 0 })).toBe(0);
   });
   it('refuses keys the browser needs', () => {
-    for (const key of ['control', 'escape', 'f5']) expect(refusal(key)).not.toBeNull();
-    expect(rebind('w', 'control')).toBeNull();
+    for (const key of ['meta', 'escape', 'f5']) expect(refusal(key)).not.toBeNull();
+    expect(rebind('w', 'meta')).toBeNull();
     expect(actionFor('w')).toBe('w');
   });
 });

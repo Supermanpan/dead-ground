@@ -186,7 +186,7 @@ test('sprint can be set to toggle, and every setting is in the Esc menu', async 
   await deploy(page);
   await page.keyboard.press('p');
   await expect(page.locator('#paused')).toBeVisible();
-  for (const id of ['#fovmenu', '#sens3', '#mixbtn1', '#soundbtn1']) await expect(page.locator(`#paused ${id}`)).toBeVisible();
+  for (const id of ['#sens3', '#mixbtn1', '#soundbtn1']) await expect(page.locator(`#paused ${id}`)).toBeVisible();
   await page.locator('#paused [data-sprint="toggle"]').click();
   await page.locator('#resumebtn').click();
   await expect.poll(async () => (await hooks(page)).locked, slow).toBe(true);
@@ -983,11 +983,11 @@ test('keys can be changed in the menu and in the Esc menu, work in the game and 
   await bind('mouse0').click();
   await page.mouse.click(300, 300); // the same button again: nothing changes, and nothing else gets clicked
   await expect(bind('mouse0')).toHaveText('Left click');
-  await bind('q').click();
+  await bind('c').click();
+  await expect(page.locator('#ctrlnote')).toBeHidden();
   await page.keyboard.press('Control');
-  await expect(page.locator('#keysnote')).toContainText('close the tab');
-  await page.keyboard.press('Escape');
-  await expect(bind('q')).toHaveText('Q');
+  await expect(bind('c')).toHaveText('Ctrl');
+  await expect(page.locator('#ctrltext')).toContainText('closes the tab');
   await page.locator('#keysclose').click();
   await page.reload();
   await page.locator('#startbtn:enabled').waitFor({ timeout: 60_000 });
@@ -995,6 +995,16 @@ test('keys can be changed in the menu and in the Esc menu, work in the game and 
   await expect.poll(async () => (await hooks(page)).locked, slow).toBe(true);
   await page.evaluate(() => { const t = (window as any).__deadGround.test; t.killAll(); t.fire(); });
   await expect.poll(async () => (await hooks(page)).shots, slow).toBeGreaterThan(0);
+  /* Ctrl crouches, also together with other keys */
+  const eye = async () => (await hooks(page)).player.eyeH;
+  await page.keyboard.down('Control');
+  await expect.poll(eye, slow).toBeLessThan(1.3);
+  const x = (await hooks(page)).player.x;
+  await page.keyboard.down('d');
+  await expect.poll(async () => Math.abs((await hooks(page)).player.x - x), slow).toBeGreaterThan(0.3);
+  await page.keyboard.up('d');
+  await page.keyboard.up('Control');
+  await expect.poll(eye, slow).toBeGreaterThan(1.5);
   await page.keyboard.press('r');
   await page.waitForTimeout(2500);
   expect((await hooks(page)).reloadT).toBeLessThanOrEqual(0);
@@ -1256,4 +1266,33 @@ test('against zombies everyone is the soldier, and he is one of the looks in fre
   await squad(page, 'ffa'); // the host takes the first look, Ann the next
   await expect.poll(tan, slow).toBe(true);
   await expect.poll(seen, slow).toEqual(['operator']);
+});
+
+test('the barrel points at the crosshair, and flash and tracer leave its end', async ({ page }) => {
+  await open(page);
+  await page.locator('.mode[data-mode="ffa"]').click();
+  await page.locator('#startbtn').click();
+  await expect.poll(async () => (await hooks(page)).locked, slow).toBe(true);
+  expect((await hooks(page)).baseFov).toBe(60);
+  await expect(page.locator('#fovmenu')).toHaveCount(0);
+  const barrel = () => page.evaluate(() => (window as any).__deadGround.test.barrel());
+  for (const gun of [0, 1, 2, 3, 4, 5, 10, 14]) {
+    await page.evaluate((n) => { const t = (window as any).__deadGround.test; t.unlock(n); t.switchTo(n); }, gun);
+    await expect.poll(async () => { const s = await hooks(page); return s.weaponIdx === gun && s.switchT <= 0; }, slow).toBe(true);
+    await expect.poll(async () => { const b = await barrel(); return Math.hypot(b.at[0], b.at[1]); }, slow).toBeLessThan(0.03);
+    // strafing while firing: the picture right after the shot has all three in one place
+    const gap = await page.evaluate(() => new Promise<number[]>((done) => {
+      const t = (window as any).__deadGround.test, g = (window as any).__deadGround;
+      const shots = g.state().shots; t.keys.a = true; t.trigger(true);
+      const look = () => {
+        if (g.state().shots === shots) { requestAnimationFrame(look); return; }
+        t.trigger(false); t.keys.a = false;
+        const b = t.barrel(), d = (p: number[]) => Math.hypot(p[0]! - b.end[0], p[1]! - b.end[1], p[2]! - b.end[2]);
+        done([b.tracer ? d(b.tracer) : 9, d(b.flash)]);
+      };
+      requestAnimationFrame(look);
+    }));
+    expect(gap[0], `tracer of gun ${gun}`).toBeLessThan(0.02);
+    expect(gap[1], `flash of gun ${gun}`).toBeLessThan(0.06);
+  }
 });

@@ -184,7 +184,7 @@ export function holdGun(av,i){
   p.meshes.forEach(function(m){ av.held.add(new THREE.Mesh(m.geo,m.mat)); });
   av.gunG.add(av.held);
   av.hold=one?HOLDS.blade:w.id==="pistol"||(own&&(own.kind==="pistol"||own.kind==="zeus"))?HOLDS.pistol:HOLDS.long;
-  av.tip=p.tip;
+  var m=gunModels[i].muzzle; av.muzzle=[-m.x,m.y,-m.z];      /* turned about, like the gun */
 }
 
 /* ---- posing ---- */

@@ -53,7 +53,7 @@ export function wheelTurn(e: { deltaX: number; deltaY: number; shiftKey?: boolea
 
 /** Why a key cannot be used, or null. */
 export function refusal(key: string): string | null {
-  if (key === 'control' || key === 'meta' || key === 'os') return 'That key makes browser shortcuts: with W it would close the tab.';
+  if (key === 'meta' || key === 'os') return 'That key makes browser shortcuts: with W it would close the tab.';
   if (['escape', 'f5', 'f11', 'f12', 'capslock', 'contextmenu', 'altgraph', 'dead', 'process', 'unidentified', ''].includes(key))
     return 'That key is taken by the browser. Pick another one.';
   return null;
@@ -129,7 +129,7 @@ export function resetKeys(): void {
 const NAMES: Record<string, string> = {
   ' ': 'Space', mouse0: 'Left click', mouse1: 'Middle click', mouse2: 'Right click', mouse3: 'Mouse 4', mouse4: 'Mouse 5',
   wheelup: 'Wheel up', wheeldown: 'Wheel down', arrowup: '↑', arrowdown: '↓', arrowleft: '←', arrowright: '→',
-  pageup: 'Page up', pagedown: 'Page down', iso: 'ISO key',
+  pageup: 'Page up', pagedown: 'Page down', iso: 'ISO key', control: 'Ctrl',
 };
 /** What to call the key an action is on. Safe to put in HTML. */
 export function keyName(id: string): string {

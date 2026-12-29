@@ -624,8 +624,12 @@ export function netApplyFx(fx){
   if (!S.G) return;
   var d=Math.hypot(S.player.pos.x-(fx.x||0),S.player.pos.z-(fx.z||0));
   if (fx.kind==="tracer"){
-    fireTracer(new THREE.Vector3(fx.from[0],fx.from[1],fx.from[2]),
-      new THREE.Vector3(fx.to[0],fx.to[1],fx.to[2]),fx.color||0xffd98a,
+    var from=new THREE.Vector3(fx.from[0],fx.from[1],fx.from[2]), av=NET.avatars[fx.by], tip;
+    if (av&&av.group.visible){                 /* out of the barrel you see in their hands */
+      tip=av.flash.getWorldPosition(new THREE.Vector3());
+      if (tip.distanceTo(from)<3) from=tip;
+    }
+    fireTracer(from,new THREE.Vector3(fx.to[0],fx.to[1],fx.to[2]),fx.color||0xffd98a,
       {width:fx.width||(isPvp()?2:1.4),life:isPvp()?0.24:0.16,opacity:0.92});
     markWall(fx.from,fx.to);
   } else if (fx.kind==="arc"){

@@ -10,7 +10,7 @@ import { reloadMove } from "./reloadMoves.js";
 import { bladePose, buildHands, cameraKnock, poseParts, reloadOffset } from "./reloadRig.js";
 import { SPRINT_CALM, SPRINT_FEEL, shape } from "./sprintFeel";
 import { WEAPONS } from "../game/state.js";
-import { currentSpread } from "../combat/weapons.js";
+import { currentSpread, settleShots } from "../combat/weapons.js";
 import { updateLaserSight } from "../game/meta.js";
 
 function pumpStroke(p){       /* back, hold, forward */
@@ -19,6 +19,12 @@ function pumpStroke(p){       /* back, hold, forward */
 }
 
 var cocked=0;
+/* Turns a gun held beside the eye in, so that its barrel points at the middle of the crosshair this far out. */
+var AIM_AT=14;
+function toeIn(gm,at){
+  var x=at.x+gm.muzzle.x, y=at.y+gm.muzzle.y, d=AIM_AT+at.z;
+  return {yaw:Math.atan2(x,d),pitch:Math.atan2(-y,Math.hypot(x,d))};
+}
 export function updateCameraAndGun(dt){
   var feel=REDUCED?SPRINT_CALM:SPRINT_FEEL, run=shape(S.G.sprintK||0)*(1-S.G.ads);
   var bobY=0,bobX=0;
@@ -89,8 +95,9 @@ export function updateCameraAndGun(dt){
     base.x+S.swayX*(1-adsT)+bobX*0.55+px0,
     base.y+S.swayY*(1-adsT)+bobY*0.7-switchDip+py0+jolt.y+cocked*0.05,
     base.z+jolt.z+pz0+cocked*0.1);
-  gm.group.rotation.set(jolt.pitch+pose.r[0]+kick[3]+cycle*0.05,
-    S.swayX*1.6+0.13*(1-adsT)+pose.r[1]+kick[4]+jolt.yaw,pose.r[2]+kick[5]+jolt.roll);
+  var held=w.dual?{x:0.13,y:-0.17,z:base.z}:base, toe=w.melee||w.nade?{yaw:0.13,pitch:0}:toeIn(gm,held);
+  gm.group.rotation.set(jolt.pitch+toe.pitch*(1-adsT)+pose.r[0]+kick[3]+cycle*0.05,
+    S.swayX*1.6+toe.yaw*(1-adsT)+pose.r[1]+kick[4]+jolt.yaw,pose.r[2]+kick[5]+jolt.roll);
   var cut=bladePose(w.id,dt);
   if (cut){                                                   /* blades have their own moves, drawing included */
     gm.group.position.set(base.x+cut.p[0]+S.swayX+bobX*0.55,base.y+cut.p[1]+S.swayY+bobY*0.7,base.z+cut.p[2]);
@@ -105,7 +112,7 @@ export function updateCameraAndGun(dt){
     second.group.position.set(-gm.group.position.x,gm.group.position.y,gm.group.position.z);
     second.group.rotation.set(gm.group.rotation.x,-gm.group.rotation.y,-gm.group.rotation.z);
   }
-  updateLaserSight(gm); placeDot(gm,adsT);
+  settleShots(); updateLaserSight(gm); placeDot(gm,adsT);
   var slides=!!gm.anim&&!gm.anim.swing;          /* a belt cover or a cylinder stays shut */
   poseParts(gm,move,{id:w.nade?"nade":w.id,gun:S.G.weapon,t:pose.t,rp:rp,cp:cp,pump:works?cycle:slides?slideBack(false):0,pump2:slides?slideBack(!!w.dual):0,two:two,second:second,
     elbow:cut&&cut.e,

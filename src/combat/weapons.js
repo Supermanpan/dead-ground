@@ -22,7 +22,7 @@ import { sfx } from "../audio/gunSounds.js";
 import { glowSprite } from "../render/textures.js";
 import { camera, scene } from "../render/renderer.js";
 import { barrels } from "../world/props.js";
-import { addDecal, bloodPS, fireArc, fireTracer, sparkPS, spawnParticles } from "../render/particles.js";
+import { addDecal, aimTracer, bloodPS, fireArc, fireTracer, sparkPS, spawnParticles } from "../render/particles.js";
 import { flashCore, flashLight, flashSprite, dualModel, gunModels, muzzleFlash } from "../render/guns.js";
 import { WEAPONS } from "../game/state.js";
 import { magSize } from "../game/upgrades.js";
@@ -129,6 +129,26 @@ export function tryFire(dt){
   }
   S.mouseClicked=false;
 }
+/* The barrel that fired last. The view and the gun still move this frame, after the shot and before the picture,
+   so whatever leaves the barrel is put at its end once both have settled. */
+var barrel=null, fresh=[], _end=new THREE.Vector3();
+function barrelEnd(out){
+  if (barrel.scoped){                            /* the gun is hidden, so it comes from just under the lens */
+    camera.updateWorldMatrix(true,false);
+    return out.set(0,-0.05,-0.5).applyMatrix4(camera.matrixWorld);
+  }
+  barrel.group.updateWorldMatrix(true,false);
+  return out.copy(barrel.muzzle).applyMatrix4(barrel.group.matrixWorld);
+}
+export function settleShots(){
+  if (!barrel) return;
+  barrel.group.updateMatrix();
+  muzzleFlash.position.set(barrel.muzzle.x,barrel.muzzle.y,barrel.muzzle.z-0.04).applyMatrix4(barrel.group.matrix);
+  if (!fresh.length) return;
+  barrelEnd(_end); flashLight.position.copy(_end);
+  fresh.forEach(function(f){ aimTracer(f.tr,_end,f.to); });
+  fresh=[];
+}
 export function fireWeapon(w){
   if (w.nade){ throwNade(); return; }
   sfx[w.sfx]();
@@ -147,14 +167,8 @@ export function fireWeapon(w){
   var gm=gunModels[S.G.weapon];
   S.G.leftShot=!!w.dual&&!S.G.leftShot;          /* a pair fires in turn */
   var from=S.G.leftShot?dualModel.group:gm.group;
-  _muzzleWorld.copy(gm.muzzle);
-  from.updateWorldMatrix(true,false);            /* where the barrel is now, not where it was drawn last */
-  from.localToWorld(_muzzleWorld);
-  if (S.G.ads>0.8&&w.scope){                     /* scoped: the gun is hidden, so it comes from just under the lens */
-    _muzzleWorld.set(0,-0.05,-0.5).applyMatrix4(camera.matrixWorld);
-  }
-  muzzleFlash.position.copy(from.position).add(gm.muzzle);
-  muzzleFlash.position.z-=0.04;
+  barrel={group:from,muzzle:gm.muzzle,scoped:S.G.ads>0.8&&!!w.scope};
+  barrelEnd(_muzzleWorld);
   flashSprite.material.opacity=w.melee?0:0.95;
   flashSprite.material.rotation=rand(0,6.3);
   flashSprite.scale.setScalar(rand(0.34,0.5)*(w.pellets>1?1.6:1));
@@ -317,11 +331,12 @@ export function shootRay(origin,dir,w,claims){
     endT=blockT;
   }
   _hitPoint.copy(origin).addScaledVector(dir,Math.min(endT,120));
-  fireTracer(_muzzleWorld.clone(),_hitPoint.clone(),
+  var streak=fireTracer(_muzzleWorld.clone(),_hitPoint.clone(),
     S.G.stats.storm>0&&Math.random()<0.3?0xbfe6ff:0xffd98a);
+  if (streak&&!NET.currentOwner) fresh.push({tr:streak,to:_hitPoint.clone()});
   if (NET.mode==="host")
     netFx({kind:"tracer",from:[_muzzleWorld.x,_muzzleWorld.y,_muzzleWorld.z],
-      to:[_hitPoint.x,_hitPoint.y,_hitPoint.z],color:0xffd98a},
+      to:[_hitPoint.x,_hitPoint.y,_hitPoint.z],color:0xffd98a,by:NET.currentOwner||NET.myId},
       NET.currentOwner||null);
   return summary;
 }

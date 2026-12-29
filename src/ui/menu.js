@@ -98,7 +98,6 @@ export function initUiMenu() {
       tellLobby();
     });
   });
-  var sliders=[["fovmenu","fovmenuval"]];
   document.querySelectorAll("[data-sprint]").forEach(function(b){
     b.addEventListener("click",function(){
       S.toggleSprint=b.dataset.sprint==="toggle";
@@ -121,17 +120,6 @@ export function initUiMenu() {
   showMarks();
   try{ S.toggleSprint=localStorage.getItem("dg_sprint")==="toggle"; }catch(e){ S.toggleSprint=false; }
   showSprint();
-  function showFov(){
-    sliders.forEach(function(p){ $(p[0]).value=S.baseFov; $(p[1]).textContent=S.baseFov+"°"; });
-  }
-  sliders.forEach(function(p){
-    $(p[0]).addEventListener("input",function(){
-      S.baseFov=parseInt($(p[0]).value,10)||74;
-      meta.fov=S.baseFov; saveMeta();
-      showFov();
-    });
-  });
-  showFov();
   $("menubtn").addEventListener("click",toMenu);
   ["lobbyplayers","lobbyplayersguest"].forEach(function(id){
     $(id).addEventListener("click",function(e){

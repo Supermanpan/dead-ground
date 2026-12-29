@@ -88,6 +88,14 @@ export function fireTracer(from,to,color,opts){
   tr.fly=!opts.life; tr.len=len; tr.from.copy(from); tr.dir.copy(_dir); tr.w=w;
   tr.mesh.material.blending=tr.fly?THREE.NormalBlending:THREE.AdditiveBlending;     /* must show against bright sand too */
   if (tr.fly) streak(tr,Math.min(len,STREAK));
+  return tr;
+}
+/** Moves the start of a tracer that was only just fired. */
+export function aimTracer(tr,from,to){
+  _dir.subVectors(to,from); var len=_dir.length(); if (len<0.1) return;
+  tr.from.copy(from); tr.dir.copy(_dir.normalize()); tr.len=len;
+  tr.mesh.quaternion.setFromUnitVectors(_up,_dir);
+  streak(tr,Math.min(len,STREAK));
 }
 var STREAK=7, BULLET=230;                        /* metres, metres per second */
 function streak(tr,head){

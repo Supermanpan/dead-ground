@@ -138,7 +138,7 @@ export function netUpdateAvatars(dt){
     var down=!!(pl.downed||pl.dead);
     if (av.weapon!==pl.weapon){
       av.weapon=pl.weapon; holdGun(av,pl.weapon);
-      av.flash.position.set(0,0.02,(av.tip||0.5)+0.05);
+      if (av.muzzle) av.flash.position.set(av.muzzle[0],av.muzzle[1],av.muzzle[2]+0.03);
     }
     var low=pl.crouch&&pl.grounded&&!down;
     av.hips.rotation.x=lerp(av.hips.rotation.x,down?-1.45:0.05,Math.min(1,dt*8));
