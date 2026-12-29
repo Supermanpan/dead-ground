@@ -11,7 +11,7 @@ import { placedStep } from "../audio/placed.js";
 import { wading } from "../modes/arena.js";
 import { glowSprite } from "../render/textures.js";
 import { scene } from "../render/renderer.js";
-import { CHARACTERS } from "../render/characters.js";
+import { CHARACTERS, CT_DEFAULT } from "../render/characters.js";
 import { aimPose, holdGun, makeBody, warmBodies } from "../render/bodies.js";
 import { groundHeightAt, markerSprite } from "../world/zones.js";
 import { escapeHtml } from "../input/input.js";
@@ -49,14 +49,15 @@ export function netDrawNameplate(av,pl){
   g.fillRect(40,46,176*frac,9);
   av.plate.tex.needsUpdate=true;
 }
-/* Which of the six someone is: by team in Bomb Defusal, by seat everywhere else. The same on every screen. */
+/* Which character someone is: by team in Bomb Defusal, by seat everywhere else. The same on every screen. */
 export function netCharacter(id){
   if (!isDefuse()||!S.ffa) return ALL[((NET.players[id]||{}).slot||0)%ALL.length];
   var team=teamOf(id), mates=Object.keys(NET.players).filter(function(x){ return teamOf(x)===team; }).sort();
-  return CHARACTERS[team==="ct"?"ct":"t"][Math.max(0,mates.indexOf(id))%3].id;
+  if (team==="ct") return CT_DEFAULT;
+  return CHARACTERS.t[Math.max(0,mates.indexOf(id))%3].id;
 }
 var ALL=[0,1,2].reduce(function(l,i){ return l.concat(CHARACTERS.ct[i].id,CHARACTERS.t[i].id); },[]);
-export function netWarmCharacters(){ warmBodies(ALL); }
+export function netWarmCharacters(){ warmBodies(isDefuse()?CHARACTERS.t.map(function(c){ return c.id; }).concat(CT_DEFAULT):ALL); }
 export function netBuildAvatar(pl,character){
   var col=new THREE.Color(pl.color);
   var accent=new THREE.MeshStandardMaterial({color:col,roughness:0.9,

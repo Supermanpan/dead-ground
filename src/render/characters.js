@@ -4,6 +4,8 @@ import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { canvasTex } from "./textures.js";
 
+/** What every Counter-Terrorist wears in Bomb Defusal. The others are seen in the other modes. */
+export var CT_DEFAULT="soldier";
 export var CHARACTERS={
   ct:[{id:"operator",name:"Operator"},{id:"breacher",name:"Breacher"},{id:"marksman",name:"Marksman"}],
   t:[{id:"enforcer",name:"Enforcer"},{id:"mercenary",name:"Mercenary"},{id:"saboteur",name:"Saboteur"}]
@@ -258,7 +260,7 @@ export function buildCharacter(id){
       cyl(hips,0.006,0.008,0.26,black,0.09,0.6,-0.2); holster(1);
     }
   };
-  DRESS[id]();
+  DRESS[id==="soldier"?"operator":id]();          /* the soldier is a model; until it has loaded, a stand-in in his colours */
 
   return {group:root,hips:hips,headG:headG,armL:armL,armR:armR,legL:legL,legR:legR};
 
@@ -303,6 +305,8 @@ function look(id){
   switch (id){
     case "operator": return {skin:0xc79a78,top:cloth("navyuniform",["#2c3b52"],2),legs:cloth("navytrousers",["#2a3548"],2),
       gloves:mat(0x1b1d20,0.8),knuckles:true,boots:mat(0x1c1c1d,0.6),kneePads:true,elbowPads:true,cargo:true,eyes:0x3a5a78,hair:0x3a2a1e};
+    case "soldier": return {skin:0xb98a68,top:cloth("tanuniform",["#6f6350"],2),legs:cloth("tantrousers",["#665b49"],2),
+      gloves:mat(0x4a4136,0.85),knuckles:true,boots:mat(0x5a4a38,0.7),kneePads:true,elbowPads:true,cargo:true,hair:0x3a2a1e};
     case "breacher": return {skin:0xb98a68,top:cloth("olivecamo",["#4c5440","#3b422f","#606750","#2c3125"],2),legs:cloth("olivecamo",["#4c5440"],2),
       gloves:mat(0x23261f,0.85),knuckles:true,boots:mat(0x2b2621,0.65),kneePads:true,elbowPads:true,cargo:true};
     case "marksman": return {skin:0x8a5b3e,top:cloth("greyshirt",["#7c8894"],2),legs:cloth("slatetrousers",["#3f4852"],2),

@@ -508,15 +508,15 @@ test('players are the CT and T characters, by team, holding the gun they carry',
     for (const n of ['Ann', 'Bob', 'Cy']) net.mockGuest(n);
     net.startCoop();
   });
-  const CT = ['operator', 'breacher', 'marksman'];
   const net = () => page.evaluate(() => (window as any).__deadGround.net.state());
   await expect.poll(async () => (await net()).characters.length, slow).toBe(3);
   const mine = (await net()).myId;
   const teams = (await hooks(page)).ffa.df.teams;
   const expected = Object.keys(teams).filter((id) => id !== mine && teams[id] === 'ct').length;
-  await expect.poll(async () => (await net()).characters.filter((c: string) => CT.includes(c)).length, slow).toBe(expected);
+  await expect.poll(async () => (await net()).characters.filter((c: string) => c === 'soldier').length, slow).toBe(expected);
   const { characters } = await net();
-  expect(new Set(characters).size).toBe(3); // nobody on screen looks the same
+  const ts = characters.filter((c: string) => c !== 'soldier');
+  expect(new Set(ts).size).toBe(ts.length); // the terrorists still each look different
   expect(errors).toEqual([]);
 });
 

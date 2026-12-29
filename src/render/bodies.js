@@ -81,13 +81,18 @@ export function warmBodies(ids){ ids.forEach(bake); }
 /* ---- the Blender bodies ---- */
 /* Which joint each piece of a model hangs on, and where those joints stood when it was made. */
 var PIECE={hips:"hips",torso:"hips",neck:"hips",extra:"hips",head:"headG",eyes:"headG",upperL:"armLsh",foreL:"armLel",upperR:"armRsh",foreR:"armRel",
-  thighL:"legLhip",shinL:"legLknee",thighR:"legRhip",shinR:"legRknee"};
+  thighL:"legLhip",shinL:"legLknee",thighR:"legRhip",shinR:"legRknee",
+  handL:"armLel",handR:"armRel",footL:"legLknee",footR:"legRknee"};
 var MADE_AT={hips:[0,0.98,0],headG:[0,1.705,0],armLsh:[-0.205,1.5,0],armLel:[-0.205,1.22,0],armRsh:[0.205,1.5,0],armRel:[0.205,1.22,0],
   legLhip:[-0.095,0.93,0],legLknee:[-0.095,0.48,0],legRhip:[0.095,0.93,0],legRknee:[0.095,0.48,0]};
+/* A model with joints of its own: where each sits from the joint above it, how far the grip is from the elbow, where the
+   armband goes and how wide it is, and how much to lighten a dark picture. */
+var BUILD={soldier:{palm:0.34,band:[-0.235,0.09],light:[2.15,1.9,1.55],headG:[0,0.622,0.005],armLsh:[-0.185,0.547,-0.026],armLel:[0,-0.278,0],armRsh:[0.185,0.547,-0.026],armRel:[0,-0.278,0],
+  legLhip:[-0.112,-0.048,0],legLknee:[0,-0.402,0],legRhip:[0.112,-0.048,0],legRknee:[0,-0.402,0]}};
 var live=[];
 /* The model for one character has arrived: everyone already wearing the old body changes into it. */
 function dress(id){
-  var parts=partsOf(id), old=bake(id), lists={}, plan={}, mat=null;
+  var parts=partsOf(id), old=bake(id), lists={}, plan={}, mat=null, own=BUILD[id]||{};
   Object.keys(parts).forEach(function(k){
     var n=PIECE[k], o=parts[k], at=MADE_AT[n]; if (!n) return;
     o.updateWorldMatrix(true,false); mat=o.material;
@@ -98,9 +103,11 @@ function dress(id){
   mat.emissive.setHex(0x34343a);                             /* friends and enemies must still read at night */
   if (!Object.keys(old).every(function(n){ return lists[n]; })) return;          /* a piece is missing: keep the old one */
   Object.keys(old).forEach(function(n){
-    plan[n]={at:old[n].at,scale:old[n].scale,parent:old[n].parent,meshes:[{geo:lists[n].length>1?mergeGeometries(lists[n]):lists[n][0],mat:mat}]};
+    plan[n]={at:own[n]?new V().fromArray(own[n]):old[n].at,scale:old[n].scale,parent:old[n].parent,meshes:[{geo:lists[n].length>1?mergeGeometries(lists[n]):lists[n][0],mat:mat}]};
   });
-  plan.band=armWidth(plan.armLsh.meshes[0].geo)/0.0635;
+  plan.palm=own.palm||0.31;
+  plan.band=(own.band?own.band[1]:armWidth(plan.armLsh.meshes[0].geo))/0.0635; plan.bandAt=own.band?own.band[0]:-0.15;
+  if (own.light) mat.color.setRGB(own.light[0],own.light[1],own.light[2]);
   baked[id]=plan; forgetHit("man:"+id);
   live=live.filter(function(r){ return r.deref(); });
   live.forEach(function(r){ var av=r.deref(); if (av.character===id){ fill(av,plan); warmHit("man:"+id,av,[av.gunG]); } });
@@ -118,6 +125,7 @@ function fill(av,plan){
   av.pieces=[];
   Object.keys(av.joints).forEach(function(n){
     var p=plan[n], arm=n.indexOf("arm")>=0;
+    if (n!=="hips") av.joints[n].position.copy(p.at);          /* the hips bob, the rest keep their place */
     p.meshes.forEach(function(m){
       var o=new THREE.Mesh(m.geo,m.mat);
       o.receiveShadow=true; av.joints[n].add(o); av.pieces.push(o);
@@ -125,7 +133,8 @@ function fill(av,plan){
       o.castShadow=!av.noShadow&&!arm&&p.meshes.every(function(x){ return x.geo.attributes.position.count<=m.geo.attributes.position.count; });
     });
   });
-  av.bands.forEach(function(b){ b.scale.set(plan.band||1,1,plan.band||1); });
+  av.armL.palm=av.armR.palm=plan.palm;
+  av.bands.forEach(function(b){ b.scale.set(plan.band||1,1,plan.band||1); b.position.y=plan.bandAt||-0.15; });
 }
 /* A body to animate. `accent` colours the armbands. */
 export function makeBody(id,accent){
@@ -188,8 +197,8 @@ function aim(out,dir,ref){
 }
 /* Bends an arm so its palm lands on a point given from the hips. */
 export function reach(arm,to,hint,palm){
-  var s=arm.sh.position, a=0.28, b=0.31;
-  u.copy(to).sub(s); var l=Math.min(Math.max(u.length(),0.12),0.588); u.normalize();
+  var s=arm.sh.position, a=-arm.el.position.y, b=arm.palm||0.31;
+  u.copy(to).sub(s); var l=Math.min(Math.max(u.length(),0.12),a+b-0.002); u.normalize();
   var c=(a*a+l*l-b*b)/(2*a*l);
   side.copy(hint).addScaledVector(u,-hint.dot(u)).normalize();
   elbow.copy(u).multiplyScalar(a*c).addScaledVector(side,a*Math.sqrt(Math.max(0,1-c*c)));
