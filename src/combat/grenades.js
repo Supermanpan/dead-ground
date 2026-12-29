@@ -5,6 +5,7 @@ import { isPvp } from "../core/state.js";
 import { afterThrow } from "../modes/slots.js";
 import { ffaBlast } from "../modes/ffa.js";
 import * as THREE from "three";
+import { addGrenade } from "../render/items.js";
 import { S } from "../core/state.js";
 import { $, REDUCED, clamp, rand } from "../core/utils";
 import { camera, scene } from "../render/renderer.js";
@@ -87,11 +88,11 @@ export function addNade(kind,pos,vel,owner){
   var vals=(pos||[]).concat(vel||[]);
   if (vals.length!==6||!vals.every(function(v){ return typeof v==="number"&&isFinite(v)&&Math.abs(v)<200; })) return;
   var mesh=new THREE.Group();
-  var body=new THREE.Mesh(kind==="molotov"?new THREE.CylinderGeometry(0.045,0.06,0.22,10):
+  var body=addGrenade(kind,mesh,1.6)||new THREE.Mesh(kind==="molotov"?new THREE.CylinderGeometry(0.045,0.06,0.22,10):
       (kind==="he"?new THREE.SphereGeometry(0.085,12,10):new THREE.CylinderGeometry(0.055,0.055,0.17,12)),
     new THREE.MeshStandardMaterial({color:COLORS[kind],roughness:0.45,metalness:0.5,emissive:COLORS[kind],emissiveIntensity:0.25}));
   mesh.add(body);
-  if (kind==="molotov"){ var flame=glowSprite("rgba(255,160,60,.95)",0.5,0.9); flame.position.y=0.16; mesh.add(flame); }
+  if (kind==="molotov"){ var flame=glowSprite("rgba(255,160,60,.95)",0.5,0.9); flame.position.y=body.parent===mesh&&body.scale.x>1?0.2:0.16; mesh.add(flame); }
   mesh.position.set(pos[0],pos[1],pos[2]); scene.add(mesh);
   live.push({kind:kind,mesh:mesh,p:new THREE.Vector3(pos[0],pos[1],pos[2]),
     v:new THREE.Vector3(vel[0],vel[1],vel[2]),t:0,owner:owner,bounces:0,ticks:0,still:false});

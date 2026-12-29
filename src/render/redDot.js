@@ -5,6 +5,7 @@ import { S } from "../core/state.js";
 import { NET } from "../net/common.js";
 import { gunModels, viewmodel } from "./guns.js";
 import { partsOf } from "./models.js";
+import ANCHORS from "./gunAnchors.json";
 
 var SIZE=1.2, GLASS=0.036*SIZE, HOLE=0.0176*SIZE, EYE=-0.23;
 /* [top of the gun, how far back, middle of the glass], clear of the sights each gun already has */
@@ -14,6 +15,8 @@ var AT={
   ump45:[0.043,0,0.103], mp9:[0.0485,-0.02,0.107], mp7:[0.0525,-0.01,0.111], bizon:[0.0425,-0.03,0.115], p90:[0.1,-0.072,0.15],
   mag7:[0.042,-0.02,0.092], xm1014:[0.052,-0.03,0.11], negev:[0.064,-0.03,0.13], famas:[0.104,-0.05,0.156], m4a1s:[0.094,-0.03,0.142], m4a4:[0.043,-0.01,0.132]
 };
+/* the measured guns say themselves where their rail is; the glass sits just clear of their own sights */
+Object.keys(AT).forEach(function(id){ var a=ANCHORS[id]; if (a) AT[id]=[a.top,a.dot,Math.max(a.top+0.048,a.sight+0.036)]; });
 export function takesRedDot(w){ return !w.scope&&!!AT[w.id]; }
 /* A scope bought for this gun wins, and a second pistol leaves no hand to aim with. */
 export function redDotOn(w){

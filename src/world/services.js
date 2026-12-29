@@ -11,6 +11,7 @@ import { netSendStats } from "../net/common.js";
 import { canCarry } from "../combat/nades";
 import { addInteract } from "./zones.js";
 import { gunStand } from "./gunStand.js";
+import { addItem, whenItem } from "../render/items.js";
 
 /* Services shown on the minimap. */
 export var LANDMARKS=[];
@@ -24,8 +25,18 @@ function mat(color,glow){
 function prop(geo,color,x,y,z,parent,glow){ return mesh(geo,mat(color,glow),x,y,z,parent); }
 function solid(w,h,d,color,x,z,y0){
   y0=y0||0;
-  prop(box(w,h,d),color,x,y0+h/2,z);
+  var m=prop(box(w,h,d),color,x,y0+h/2,z);
   addObstacle(x,z,w/2,d/2,y0+h,y0);
+  return m;
+}
+/* The modelled furniture takes the place of the plain blocks once it has loaded; what stops you stays the same. */
+function furnish(name,blocks,x,z,turn,scale){
+  whenItem(name,function(){
+    var g=new THREE.Group(), hidden=blocks[0].visible; g.position.set(x,0,z); g.rotation.y=turn;
+    addItem(name,g,{scale:scale,shadow:true}); g.visible=hidden;
+    scene.add(g); S.cityObjects.push(g);
+    blocks.forEach(function(b){ scene.remove(b); });
+  });
 }
 export function beacon(x,y,z,css){
   var g=glowSprite(css,3.2,0.7); g.position.set(x,y,z); scene.add(g);
@@ -106,9 +117,9 @@ function clinic(){
     prop(cyl(0.03,0.03,1.9,8),0xc8ccd0,x+0.9,0.95,80.4);
     prop(box(0.22,0.36,0.1),0xff6a6a,x+0.9,1.85,80.4,null,0.6);
   });
-  solid(1.8,2.1,0.6,0xf2f4f5,-6,82.6);
-  prop(box(0.7,0.22,0.06),0xe02f2f,-6,1.5,82.26,null,0.8);
-  prop(box(0.22,0.7,0.06),0xe02f2f,-6,1.5,82.26,null,0.8);
+  var shelf=solid(1.8,2.1,0.6,0xf2f4f5,-6,82.6);
+  var sign=[prop(box(0.7,0.22,0.06),0xe02f2f,-6,1.5,82.26,null,0.8),prop(box(0.22,0.7,0.06),0xe02f2f,-6,1.5,82.26,null,0.8)];
+  furnish("healthstation",[shelf].concat(sign),-6,82.55,Math.PI,1.15);
   beacon(-10,4.6,82,"rgba(255,90,90,.9)");
   service({name:"Clinic",what:"full heal, +10 max health",cost:100,wait:40,x:-8,z:80,color:"rgba(255,90,90,.9)",
     use:clinicCare});
@@ -133,7 +144,8 @@ function towers(){
   LANDMARKS.push({x:52,z:-52,letter:"D",color:"#ff7ad9"});
 
   /* radio tower: mast with a blinking top, supply drop on call */
-  solid(2,1.2,1.2,0x55603a,-46,45.6);
+  furnish("ammostation",[solid(2,1.2,1.2,0x55603a,-46,45.6)],-46,45.7,Math.PI,1);
+  addObstacle(-46,45.7,0.62,0.3,1.7,0);
   prop(cyl(0.08,0.14,14,8),0xb8bcc2,-44.4,7,46);
   for (var y=2;y<13;y+=2.2) prop(box(1.2-y*0.05,0.08,0.08),0xd0343f,-44.4,y,46);
   beacon(-44.4,14.3,46,"rgba(255,60,60,.95)");

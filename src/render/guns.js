@@ -192,7 +192,7 @@ export function buildPistol(){
   block(0.006,0.016,0.008,gunMetal,g,0,0.068,-0.18);
   block(0.008,0.016,0.012,gunMetal,g,-0.009,0.068,0.028); block(0.008,0.016,0.012,gunMetal,g,0.009,0.068,0.028);
   g.children.slice(sightFrom).forEach(function(m){ act.add(m); });
-  return model(g,[0,0.036,-0.42],[0.17,-0.18,-0.4],[0,-0.078,-0.32],{mag:mag,action:act,drop:[-0.02,-0.16,0.04],travel:[0,0,0.05],grab:[0,-0.05,0]});
+  return model(g,[0,0.036,-0.42],[0.165,-0.15,-0.42],[0,-0.078,-0.32],{mag:mag,action:act,drop:[-0.02,-0.16,0.04],travel:[0,0,0.05],grab:[0,-0.05,0]});
 }
 /* MP5-SD */
 export function buildSMG(){

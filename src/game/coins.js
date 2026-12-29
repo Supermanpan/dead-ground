@@ -5,6 +5,7 @@ import { S } from "../core/state.js";
 import { clamp, lerp, rand } from "../core/utils";
 import { sfx } from "../audio/gunSounds.js";
 import { scene } from "../render/renderer.js";
+import { addItem, whenItem } from "../render/items.js";
 import { groundHeightAt } from "../world/zones.js";
 import { updateHUD } from "../ui/hud.js";
 
@@ -67,4 +68,10 @@ export function initGameCoins(){
     var m=new THREE.Mesh(geo,mat); m.visible=false; scene.add(m);
     pool.push({mesh:m,active:false,value:0,t:0,x:0,y:0,z:0,vx:0,vy:0,vz:0});
   }
+  whenItem("coin",function(){                      /* the minted coin takes the place of the plain disc */
+    var made=addItem("coin",new THREE.Group()), gold=made.material;
+    gold.emissive.setHex(0x8a6a28);
+    pool.forEach(function(c){ c.mesh.geometry=made.geometry; c.mesh.material=gold; });
+    geo.dispose(); mat.dispose();
+  });
 }

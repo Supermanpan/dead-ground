@@ -51,7 +51,7 @@ export function buildMatchGuns(k){
     });
     k.triggerGuard(g,-0.045,-0.012);
     if (o.extra) o.extra(g,top);
-    return k.model(g,[0,top-0.02,-L-0.01],[0.17,-0.18,-0.4],[0,-top-0.017,-0.32],
+    return k.model(g,[0,top-0.02,-L-0.01],[0.165,-0.15,-0.42],[0,-top-0.017,-0.32],
       {mag:mag,action:act,drop:[-0.02,-0.16,0.04],travel:[0,0,0.045],grab:[0,-0.05,0]});
   }
   /* mag, action and the usual way a long gun is held */
@@ -119,7 +119,7 @@ export function buildMatchGuns(k){
       P([[0.04,0.022],[0.0,-0.006],[0.02,-0.05],[0.034,-0.13],[0.09,-0.128],[0.088,-0.1],[0.062,-0.03]],0.034,M.woodMat,g);
       k.triggerGuard(g,-0.026,-0.004);
       B(0.005,0.014,0.014,metal,g,0,0.071,-0.285); B(0.014,0.009,0.012,metal,g,0,0.072,0.02);
-      return k.model(g,[0,0.05,-0.31],[0.17,-0.18,-0.4],[0,-0.081,-0.32],{mag:mag,loose:true,action:act,drop:[-0.03,-0.1,0.05],travel:[-0.03,0,0],grab:[0,-0.04,0]});
+      return k.model(g,[0,0.05,-0.31],[0.165,-0.15,-0.42],[0,-0.081,-0.32],{mag:mag,loose:true,action:act,drop:[-0.03,-0.1,0.05],travel:[-0.03,0,0],grab:[0,-0.04,0]});
     },
     zeus:function(){
       var g=k.newGun();
@@ -133,7 +133,7 @@ export function buildMatchGuns(k){
       P([[0.045,0.004],[-0.014,-0.01],[0.012,-0.06],[0.02,-0.128],[0.082,-0.124],[0.062,-0.05]],0.034,poly,g);
       k.triggerGuard(g,-0.045,-0.01);
       post(g,-0.12,0.054,0.01); B(0.014,0.01,0.01,metal,g,0,0.06,0.02);
-      return k.model(g,[0,0.027,-0.19],[0.17,-0.18,-0.4],[0,-0.074,-0.32],{mag:mag,action:mag,drop:[0,0,-0.05],travel:[0,0,0],grab:[0,0,0]});
+      return k.model(g,[0,0.027,-0.19],[0.165,-0.15,-0.42],[0,-0.074,-0.32],{mag:mag,action:mag,drop:[0,0,-0.05],travel:[0,0,0],grab:[0,0,0]});
     },
     ump45:function(){
       var g=k.newGun();

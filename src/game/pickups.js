@@ -6,6 +6,7 @@ import { glowSprite } from "../render/textures.js";
 import { MAT, box, cyl, mesh, scene } from "../render/renderer.js";
 import { groundHeightAt } from "../world/zones.js";
 import { WEAPONS } from "./state.js";
+import { addItem } from "../render/items.js";
 import { showKillPop, updateHUD, updateWeaponUI } from "../ui/hud.js";
 import { NET } from "../net/common.js";
 import { netUpdatePickupProxies } from "../net/sync.js";
@@ -13,7 +14,8 @@ import { netUpdatePickupProxies } from "../net/sync.js";
 export function spawnPickup(x,z,kind,y){
   y=(y===undefined?groundHeightAt(x,z,S.player?S.player.pos.y:0):y);
   var g=new THREE.Group(); g.position.set(x,y+0.55,z); scene.add(g);
-  if (kind==="medkit"){
+  if (addItem(kind==="medkit"?"medkit":"ammobox",g,{scale:1.35,shadow:true})){ /* made in Blender */ }
+  else if (kind==="medkit"){
     mesh(box(0.52,0.34,0.4),MAT.white,0,0,0,g);
     var red=new THREE.MeshStandardMaterial({color:0xc92e22,roughness:0.5});
     mesh(box(0.3,0.1,0.02),red,0,0,0.21,g).castShadow=false;

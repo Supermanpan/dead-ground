@@ -46,7 +46,7 @@ export function netBuildSnapshot(){
       hp:Math.round(pl.hp||0),maxhp:Math.round(pl.maxhp||100),
       armor:Math.round(pl.armor||0),downed:!!pl.downed,dead:!!pl.dead,
       level:pl.level||1,kills:pl.kills||0,away:!!pl.away,
-      crouch:!!pl.crouch,grounded:pl.grounded!==false,
+      crouch:!!pl.crouch,grounded:pl.grounded!==false,rl:pl.rl||0,
       reviveFrac:r2(NET.reviveProgress[id]||0),
       bleedFrac:r2(pl.bleedFrac||0)};
   });

@@ -2,6 +2,7 @@ import { keyName } from "../input/keybinds";
 /* Bomb defusal. The host owns teams, rounds, money and the bomb; ffa.js still owns
    health and hits. Everyone else is told the whole round state ten times a second. */
 import * as THREE from "three";
+import { addItem } from "../render/items.js";
 import { S } from "../core/state.js";
 import { $, clamp } from "../core/utils";
 import { sfx } from "../audio/gunSounds.js";
@@ -435,9 +436,9 @@ function drawBomb(dt){
   var d=df(), b=d.bomb;
   if (!bombMesh){
     bombMesh=new THREE.Group();
-    bombMesh.add(new THREE.Mesh(new THREE.BoxGeometry(0.5,0.2,0.34),
+    if (!addItem("c4",bombMesh,{at:[0,-0.065,0],shadow:true})) bombMesh.add(new THREE.Mesh(new THREE.BoxGeometry(0.5,0.2,0.34),
       new THREE.MeshStandardMaterial({color:0x3a4030,roughness:0.7})));
-    var lamp=glowSprite("rgba(255,40,30,1)",0.7,0.9); lamp.position.y=0.22; bombMesh.add(lamp);
+    var lamp=glowSprite("rgba(255,40,30,1)",0.5,0.9); lamp.position.set(-0.1,0.03,-0.14); bombMesh.add(lamp);
     bombMesh.userData.lamp=lamp; scene.add(bombMesh);
   }
   bombMesh.visible=b.planted||(!b.carrier&&d.phase!=="over"&&d.had.t>0);

@@ -2,6 +2,7 @@ import { hitBody } from "../combat/bodyHit.js";
 import { difficulty } from "./difficulty";
 import { gunDamageMul } from "./economy";
 import * as THREE from "three";
+import { addItem } from "../render/items.js";
 import { S } from "../core/state.js";
 import { $, REDUCED, choice, clamp, fmtTime, rand } from "../core/utils";
 import { sfx } from "../audio/gunSounds.js";
@@ -379,11 +380,12 @@ export function startObjective(forceKind){
     o.title="SUPPLY DROP"; o.desc="Race to the drop before the timer ends";
     setObjectiveMarker(o.x,o.y,o.z,null,o.r);
     S.objectiveProp=new THREE.Group(); S.objectiveProp.position.set(o.x,o.y,o.z); scene.add(S.objectiveProp);
+    if (!addItem("supplies",S.objectiveProp,{shadow:true})){
     mesh(box(1.2,0.9,1.2),MAT.woodDark,0,0.45,0,S.objectiveProp);
     var trim=new THREE.MeshStandardMaterial({color:0xffd75e,emissive:0xaa7711,emissiveIntensity:1.8,roughness:0.4});
     mesh(box(1.3,0.16,1.3),trim,0,0.98,0,S.objectiveProp).castShadow=false;
     var chute=mesh(cyl(0.1,1.1,0.5,12),new THREE.MeshStandardMaterial({color:0xc92e22,roughness:0.8}),0,2.1,0,S.objectiveProp);
-    chute.castShadow=false;
+    chute.castShadow=false; }
   } else if (kind==="nest"){
     var na=rand(0,Math.PI*2), nd=rand(30,48);
     var rim=Math.min(72,PLACE.edge);

@@ -45,7 +45,7 @@ export function netSyncLocalRecord(){
   pl.hp=S.player.hp; pl.maxhp=S.player.maxhp; pl.armor=S.player.armor;
   pl.downed=NET.downed; pl.dead=NET.dead;
   pl.level=S.G?S.G.level:1;
-  pl.crouch=!!keys["c"];
+  pl.crouch=!!keys["c"]; pl.rl=reloading();
   pl.grounded=S.player.grounded;
   pl.bleedFrac=NET.downed?clamp(NET.bleedT/45,0,1):0;
   return pl;
@@ -282,3 +282,7 @@ NET = {
   joinRetries:0, statusAction:null, hostReady:false
 };
 }
+
+/** How long the reload you are in takes, 0 when you are not reloading; and the same number from someone else, checked. */
+export function reloading(){ return S.G&&S.G.reloadT>0?Math.round(S.G.reloadDur*100)/100:0; }
+export function clampReload(v){ return typeof v==="number"&&v>0&&v<20?v:0; }

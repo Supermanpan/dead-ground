@@ -22,7 +22,7 @@ import { hurtPlayer } from "../entities/player.js";
 import { showHitmarker, showKillPop, spawnDmgNumber, updateHUD, updateWeaponUI } from "../ui/hud.js";
 import { showLevelUp } from "../game/leveling.js";
 import { announce, feedItem, launchGrenade, meleeSwing } from "../game/meta.js";
-import { NET, netMaxPlayers, NET_COLORS, NET_SPAWNS, NET_VERSION, netBroadcast, netBroadcastRoster, netClampStats, netLocalRecord, netMakeProxy, netPlayerName, netRosterMsg, netSend, netSendStats, netSendTo, netSyncGuestCompanions, netSyncLocalRecord, netWithGuestCtx } from "./common.js";
+import { NET, clampReload, reloading, netMaxPlayers, NET_COLORS, NET_SPAWNS, NET_VERSION, netBroadcast, netBroadcastRoster, netClampStats, netLocalRecord, netMakeProxy, netPlayerName, netRosterMsg, netSend, netSendStats, netSendTo, netSyncGuestCompanions, netSyncLocalRecord, netWithGuestCtx } from "./common.js";
 import { netCheckTeamWipe, netDie, netEnsureAvatars, netRespawnSelf, netReviveSelf, netShowCallout, netUpdateAvatars, netUpdateSquadHUD } from "./players.js";
 import { netApplyFx, netApplyInteractState, netApplyReward, netApplySnapshot, netBroadcastInteractState, netBuildSnapshot, netFlashAvatar, netHostHandleInteract, netHostHandlePickup, netHostHandleShot, netShotHeard, r2, r4 } from "./sync.js";
 import { holdTick, onHold } from "./hold.js";
@@ -104,7 +104,7 @@ export function netHostHandleMessage(conn,msg){
       pl.armor=clamp(parseFloat(msg.armor)||0,0,2000);
       pl.downed=!!msg.downed; pl.dead=!!msg.dead; pl.leveling=!!msg.leveling;
       pl.level=clamp(msg.level|0,1,200);
-      pl.crouch=!!msg.crouch;
+      pl.crouch=!!msg.crouch; pl.rl=clampReload(msg.rl);
       pl.grounded=msg.grounded!==false;
       pl.bleedFrac=clamp(parseFloat(msg.bleedFrac)||0,0,1);
       pl.reviveIntent=msg.revive||null;
@@ -476,7 +476,7 @@ export function netTick(dt){
         hp:Math.round(S.player.hp),maxhp:Math.round(S.player.maxhp),
         armor:Math.round(S.player.armor),downed:NET.downed,dead:NET.dead,leveling:S.leveling,
         level:S.G.level,
-        crouch:!!keys["c"],grounded:S.player.grounded,
+        crouch:!!keys["c"],grounded:S.player.grounded,rl:reloading(),
         bleedFrac:r2(NET.downed?NET.bleedT/45:0),
         revive:NET.reviveIntent});
     }

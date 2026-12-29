@@ -175,6 +175,15 @@ export function bladePose(id,dt){
   return {p:[at.p[0]+Math.sin(b*1.3)*0.0015,at.p[1]+Math.sin(b*1.9)*0.0025,at.p[2]],r:[at.r[0]+Math.sin(b*1.9+0.6)*0.008,at.r[1],at.r[2]],e:at.e};
 }
 
+/** Two hands at work on something that is no gun. thing: its matrix in front of the camera; keys as in a reload. */
+export function workHands(thing,left,right,t,elbows){
+  spaces.gun=thing;
+  showHand(hands.left,handAt(left,t),elbows&&elbows[0]||[-0.32,-0.62,0.12]);
+  var r=handAt(right,t); showHand(hands.right,r,elbows&&elbows[1]||[0.42,-0.6,0.22]);
+  return r;
+}
+export function hideHands(){ [hands.left,hands.right].forEach(function(h){ h.g.visible=h.arm.visible=false; }); }
+
 /* ---------- each frame ---------- */
 /* Where the reload carries the gun: call before placing it. rp and cp: progress of the reload and of
    working the bolt or pump, 0 when idle. lead: the part of a first shell spent rolling the gun over. */

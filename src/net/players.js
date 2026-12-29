@@ -163,7 +163,10 @@ export function netUpdateAvatars(dt){
         av.legL.knee.rotation.x=Math.max(0,-Math.sin(t-0.6))*0.85*gait+0.05;
         av.legR.knee.rotation.x=Math.max(0,Math.sin(t-0.6))*0.85*gait+0.05;
       }
-      aimPose(av,pose.pitch);
+      if (pl.rl&&!av.rl) av.reloadT=0; av.rl=pl.rl||0;         /* their magazine change, as long as theirs takes */
+      av.reloadT=av.reloadT===undefined||av.reloadT>1?2:av.reloadT+dt/Math.max(0.4,av.lastRl=pl.rl||av.lastRl||2);
+      if (pl.rl&&av.reloadT>1) av.reloadT=0;                    /* the next shell */
+      aimPose(av,pose.pitch,av.reloadT<=1?av.reloadT:-1);
       av.headG.rotation.x=-pose.pitch*0.6;
     }
     av.flash.material.opacity=Math.max(0,av.flash.material.opacity-dt*16);

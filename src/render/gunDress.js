@@ -8,6 +8,7 @@ import { akimboModel, dualModel, gunModels, gunShine, opticAt } from "./guns.js"
 import { loadModels, partsOf } from "./models.js";
 import { forgetMagazine } from "./reloadRig.js";
 import { renderer } from "./renderer.js";
+import ANCHORS from "./gunAnchors.json";
 import { forgetPictures } from "./snapshots.js";
 
 var IDS=["rifle","shotgun","pistol","smg","sniper","lmg","launcher","katana","knife","nade"], CORE=IDS.length;
@@ -31,15 +32,14 @@ function dress(name){
     ["map","normalMap","roughnessMap"].forEach(function(t){ if (m[t]){ m[t].anisotropy=8; if (early) renderer.initTexture(m[t]); } });
   });
   if (id==="optic"){
-    gunModels.forEach(function(g,n){ if (g.optic) fill(g.optic,parts.body,opticAt[n][0],opticAt[n][1]); });
+    optic=parts; gunModels.forEach(function(g,n){ seatOptic(n); });
     return;
   }
-  if (id==="mags"){ loose=parts; Object.keys(FITS).forEach(function(g){ var n=IDS.indexOf(g); seatLoose(g,gunModels[n].anim); redo(n); });
-    seatLoose("pistol",akimboModel); seatLoose("dualies",dualModel); return; }
   if (i<0) return;
   var gm=gunModels[i];
   if (gm.kinds) Object.keys(gm.kinds).forEach(function(k){ fill(gm.kinds[k],parts[k]); });
   else {
+    if (parts.body&&ANCHORS[id]) refit(i,ANCHORS[id]);
     wear(gm.group,gm.anim,parts,id); gm.far=parts.far;            /* a light copy for other players' hands */
     if (id==="pistol") wear(akimboModel.group,akimboModel,parts,id);
     if (id==="dualies") wear(dualModel.group,dualModel,parts,id);
@@ -47,11 +47,23 @@ function dress(name){
   redo(i);
 }
 function redo(i){ forgetGun(i); forgetMagazine(i); forgetPictures(); }
-/* Magazines made to measure for the guns that keep their first bodies; pistols share one. */
-var loose=null, FITS={pistol:"pistol",p250:"pistol",fiveseven:"pistol",dualies:"pistol",cz75:"cz75",deagle:"deagle",sniper:"sniper",ssg08:"ssg08"};
-function seatLoose(id,anim){ if (loose&&FITS[id]) fill(anim.mag,loose[FITS[id]]); }
+/* The models were built from real measurements, so each brings its own muzzle, line of sight and hinge points.
+   Written by tools/blender/bake.py into gunAnchors.json. */
+var optic=null;
+function seatOptic(i){ var g=gunModels[i]; if (optic&&g&&g.optic) fill(g.optic,optic.body,opticAt[i][0],opticAt[i][1]); }
+function hinge(part,at){ part.position.fromArray(at); part.userData.seat=new THREE.Vector3().fromArray(at); }
+function refit(i,a){
+  var gm=gunModels[i], pairs=[gm.anim,gm===gunModels[IDS.indexOf("pistol")]?akimboModel:gm===gunModels[IDS.indexOf("dualies")]?dualModel:null];
+  gm.muzzle.fromArray(a.muzzle); gm.ads.y=-a.sight;
+  pairs.forEach(function(p){
+    if (!p) return;
+    if (p.mag) hinge(p.mag,a.seat||a.mag);
+    if (p.action&&p.action!==p.mag) hinge(p.action,a.act||[0,0,0]);
+  });
+  if (opticAt[i]){ opticAt[i]=[a.top,a.dot]; seatOptic(i); }
+}
 function wear(group,anim,parts,id){
   fill(group,parts.body);
-  if (anim){ fill(anim.mag,loose&&FITS[id]?loose[FITS[id]]:parts.mag); if (anim.action!==anim.mag) fill(anim.action,parts.action); }
+  if (anim){ fill(anim.mag,parts.mag); if (anim.action!==anim.mag) fill(anim.action,parts.action); }
 }
 export function dressGuns(){ return loadModels("guns",dress); }

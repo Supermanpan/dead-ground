@@ -2,6 +2,7 @@
 matchGuns.js, which decide where the hands and the eye go. Magazines run up inside their well."""
 from kit import *
 from ak import SEAT, ak47
+from arsenal import NEW
 
 
 def mp7():
@@ -464,4 +465,4 @@ def ssg_mag():
 
 GUNS = {'mp7': (mp7, (0, -.17, .03)), 'mp9': (mp9, (0, -.17, .03)), 'mag7': (mag7, (0, -.16, .03)), 'p90': (p90, (0, .046, .08)), 'aug': (aug, (0, -.14, .14)),
         'famas': (famas, (0, -.13, .13)), 'ump45': (ump45, (0, -.14, -.105)), 'm4a1s': (m4a1s, (0, -.12, -.12)), 'm4a4': (m4a4, (0, -.12, -.12)),
-        'scar20': (scar20, (0, -.11, -.11)), 'bizon': (bizon, (0, -.045, -.24)), 'smg': (smg, (0, -.13, -.11)), 'rifle': (ak47, SEAT)}
+        'scar20': (scar20, (0, -.11, -.11)), 'bizon': (bizon, (0, -.045, -.24)), 'smg': (smg, (0, -.13, -.11)), 'rifle': (ak47, SEAT), **NEW}

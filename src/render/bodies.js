@@ -9,6 +9,7 @@ import { buildCharacter } from "./characters.js";
 import { gunModels } from "./guns.js";
 import { loadModels, partsOf } from "./models.js";
 import { dressHands } from "./reloadRig.js";
+import { holdOf } from "./reloadMoves.js";
 import { forgetHit, warmHit } from "../combat/bodyHit.js";
 
 var V=THREE.Vector3;
@@ -185,7 +186,25 @@ export function holdGun(av,i){
   p.meshes.forEach(function(m){ av.held.add(new THREE.Mesh(m.geo,m.mat)); });
   av.gunG.add(av.held);
   av.hold=one?HOLDS.blade:w.id==="pistol"||(own&&(own.kind==="pistol"||own.kind==="zeus"))?HOLDS.pistol:HOLDS.long;
+  if (av.hold!==HOLDS.blade) av.hold=measuredHold(i,w.id,av.hold);
+  if (av.mag){ av.gunG.remove(av.mag); av.mag=null; }
+  var mag=gunModels[i].anim&&gunModels[i].anim.mag, own1=mag&&mag.children.filter(function(c){ return c.isMesh; })[0];
+  if (own1&&own1.geometry.userData.shared){                 /* the fresh magazine they put in */
+    av.mag=new THREE.Mesh(own1.geometry,own1.material); av.mag.rotation.y=Math.PI; av.mag.visible=false; av.gunG.add(av.mag);
+    av.mag.userData.seat=new V(-mag.userData.seat.x,mag.userData.seat.y,-mag.userData.seat.z);
+  }
   var m=gunModels[i].muzzle; av.muzzle=[-m.x,m.y,-m.z];      /* turned about, like the gun */
+}
+
+/* Each gun is held where your own hands hold it: the grip by the right, the fore-end or front grip by the left. */
+var measured={};
+function measuredHold(i,id,base){
+  if (measured[i]) return measured[i];
+  var h=holdOf(id,false), L=h[0], R=h[1];
+  if (!L||!R||matchGun(id)&&matchGun(id).kind==="zeus") return base;
+  var back=R.p[2]-0.075, long=base===HOLDS.long;
+  return measured[i]={at:[base.at[0],base.at[1],base.at[2]+(long?Math.max(-0.02,back*0.8):0)],
+    grip:[0,R.p[1]+0.015,-R.p[2]+0.035],fore:[long?-L.p[0]*0.5:-0.03,L.p[1]+(long?0.004:0),-L.p[2]-(long?0.02:0)]};
 }
 
 /* ---- posing ---- */
@@ -207,24 +226,43 @@ export function reach(arm,to,hint,palm){
   arm.sh.quaternion.copy(aim(q,elbow,FORWARD));
   arm.el.quaternion.copy(q.invert().multiply(aim(q2,hand,palm)));
 }
-function hands(av){
+/* The left hand of someone reloading: off the gun, to the magazine, down to the pouch, back with a full one, home. */
+var POUCH=new V(-0.2,0.02,0.16), MAGZ=new V(), DOWN=new V(0,-0.075,0);
+function ease(v){ v=Math.min(1,Math.max(0,v)); return v*v*(3-2*v); }
+function loadingHand(av,h,k){
+  var seat=av.mag?av.mag.userData.seat:u.set(0,-0.08,0.1);
+  MAGZ.copy(seat).add(DOWN).applyMatrix4(av.gunG.matrix);
+  if (k<0.18) t.lerp(MAGZ,ease(k/0.18));
+  else if (k<0.42) t.copy(MAGZ).lerp(POUCH,ease((k-0.18)/0.24));
+  else if (k<0.7) t.copy(POUCH).lerp(MAGZ,ease((k-0.42)/0.28));
+  else if (k<0.8) t.copy(MAGZ);
+  else { side.copy(t); t.copy(MAGZ).lerp(side,ease((k-0.8)/0.2)); }
+  if (av.mag&&k>0.42&&k<0.72){                              /* carried in the hand until it is home */
+    av.mag.visible=true; basis.copy(av.gunG.matrix).invert();
+    av.mag.position.copy(t).applyMatrix4(basis).sub(DOWN);
+  }
+}
+function hands(av,k){
   var h=av.hold;
   av.gunG.updateMatrix();
-  reach(av.armR,t.copy(GRIP).applyMatrix4(av.gunG.matrix),OUT_R,PALM_R);
+  reach(av.armR,(h.grip?t.fromArray(h.grip):t.copy(GRIP)).applyMatrix4(av.gunG.matrix),OUT_R,PALM_R);
   if (h.free) t.fromArray(h.free); else t.fromArray(h.fore).applyMatrix4(av.gunG.matrix);
+  if (av.mag) av.mag.visible=false;
+  if (k>=0&&!h.free) loadingHand(av,h,k);
   reach(av.armL,t,OUT_L,PALM_L);
 }
 /* Shouldered and pointing where they look. */
-export function aimPose(av,pitch){
-  var h=av.hold.at;
+export function aimPose(av,pitch,k){
+  var h=av.hold.at, r=k>=0?Math.sin(Math.min(1,k*1.05)*Math.PI):0; r=Math.min(1,r*1.8);
   av.gunG.position.set(h[0],h[1]+Math.sin(pitch)*0.2,h[2]-Math.abs(Math.sin(pitch))*0.08);
-  av.gunG.rotation.set(-pitch,0,0);
-  hands(av);
+  if (r&&!av.hold.free){ av.gunG.position.y-=0.06*r; av.gunG.rotation.set(-pitch*(1-r*0.6)-0.22*r,0.12*r,0.42*r); }   /* tipped over to get at the magazine */
+  else av.gunG.rotation.set(-pitch,0,0);
+  hands(av,k===undefined?-1:k);
 }
 /* Held low across the body, for pictures. */
 export function restPose(av){
   av.gunG.position.set(0.12,0.27,0.3); av.gunG.rotation.set(0.3,-0.7,0);
-  hands(av);
+  hands(av,-1);
   av.legL.hip.rotation.set(-0.12,0.12,-0.07); av.legR.hip.rotation.set(0.1,-0.1,0.09);
   av.legL.knee.rotation.x=0.1; av.legR.knee.rotation.x=0.06;
 }

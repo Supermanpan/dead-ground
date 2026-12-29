@@ -4,6 +4,7 @@ import * as THREE from "three";
 import { S } from "../core/state.js";
 import { $, REDUCED, clamp, lerp, rand } from "../core/utils";
 import { camera } from "./renderer.js";
+import { bombWork } from "./bombHands.js";
 import { akimboModel, dualModel, flashCore, flashLight, flashSprite, gunModels, viewmodel } from "./guns.js";
 import { gunKickTick, initCases, slideBack } from "./gunKick.js";
 import { reloadMove } from "./reloadMoves.js";
@@ -25,6 +26,8 @@ function toeIn(gm,at){
   var x=at.x+gm.muzzle.x, y=at.y+gm.muzzle.y, d=AIM_AT+at.z;
   return {yaw:Math.atan2(x,d),pitch:Math.atan2(-y,Math.hypot(x,d))};
 }
+/* guns whose cocking handle does not travel with the shots */
+var STILL={smg:true,mp7:true,mp9:true,ump45:true,p90:true,aug:true,famas:true};
 export function updateCameraAndGun(dt){
   var feel=REDUCED?SPRINT_CALM:SPRINT_FEEL, run=shape(S.G.sprintK||0)*(1-S.G.ads);
   var bobY=0,bobX=0;
@@ -113,10 +116,11 @@ export function updateCameraAndGun(dt){
     second.group.rotation.set(gm.group.rotation.x,-gm.group.rotation.y,-gm.group.rotation.z);
   }
   settleShots(); updateLaserSight(gm); placeDot(gm,adsT);
-  var slides=!!gm.anim&&!gm.anim.swing;          /* a belt cover or a cylinder stays shut */
+  var slides=!!gm.anim&&!gm.anim.swing&&!STILL[w.id];          /* a belt cover, a cylinder or a cocking handle stays put */
   poseParts(gm,move,{id:w.nade?"nade":w.id,gun:S.G.weapon,t:pose.t,rp:rp,cp:cp,pump:works?cycle:slides?slideBack(false):0,pump2:slides?slideBack(!!w.dual):0,two:two,second:second,
     elbow:cut&&cut.e,
     show:shown&&adsT<0.6,left:!w.recharge});   /* arms stay out of the sight picture */
+  if (bombWork(shown,dt)){ gm.group.visible=false; if (second) second.group.visible=false; }
   /* muzzle flash decay */
   flashSprite.material.opacity=Math.max(0,flashSprite.material.opacity-dt*22);
   flashCore.material.opacity=Math.max(0,flashCore.material.opacity-dt*26);

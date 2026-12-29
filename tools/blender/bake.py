@@ -13,9 +13,10 @@ import mathutils
 import numpy as np
 import kit
 import look
+from arsenal import NEW
 from guns import GUNS
 
-from sights import MAGAZINES, SIGHTS
+from arsenal import KEEP, SIGHTS
 
 # colour, colour where it is worn, metal, roughness, how much it wears, grain, radius of the rounded edges
 M = {
@@ -29,11 +30,36 @@ M = {
     'maga': ((.082, .077, .061), (.44, .38, .27), .72, .35, .85, 1.1, .0012), 'bare': ((.42, .42, .42), (.62, .62, .61), 1, .26, .3, .15, .0008),
     'dark': ((.006, .006, .006), (.006, .006, .006), 0, .9, 0, 0, .0004), 'tip': ((.95, .95, .9), (.8, .8, .78), 0, .6, .2, 0, .0002), 'copper': ((.42, .17, .08), (.6, .3, .17), .6, .34, .2, .1, .0008), 'plum': ((.105, .034, .027), (.27, .13, .1), 0, .33, .5, .8, .0018), 'carrier': ((.085, .083, .08), (.42, .41, .39), .9, .3, .6, .3, .0009), 'mark': ((.55, .54, .5), (.3, .3, .3), 0, .6, .4, 0, .0002),
     'akwood': ((.245, .105, .034), (.6, .43, .26), 0, .34, 1., 1, .0030), 'akgrip': ((.22, .068, .018), (.38, .19, .08), 0, .38, .8, 1, .002),
+    'gpoly': ((.083, .08, .067), (.26, .24, .19), 0, .52, .55, 1.3, .0014), 'gcheck': ((.076, .073, .06), (.24, .22, .17), 0, .6, .6, 1.2, .0016),
+    'black': ((.036, .036, .035), (.16, .155, .14), 0, .55, .6, 1.2, .0014), 'gsteel': ((.13, .125, .108), (.46, .43, .36), .78, .34, .7, .8, .0010),
+    'chrome': ((.31, .31, .3), (.55, .55, .53), .95, .27, .45, .3, .0010), 'nickel': ((.19, .19, .18), (.5, .49, .46), .9, .28, .6, .4, .0010),
+    'olive': ((.135, .15, .075), (.32, .33, .22), 0, .5, .6, 1.2, .0016), 'sand': ((.4, .285, .16), (.62, .52, .38), 0, .52, .6, 1.2, .0016),
+    'alu': ((.27, .27, .255), (.5, .5, .48), .8, .4, .6, .8, .0012), 'waffle': ((.36, .27, .15), (.55, .45, .3), 0, .3, .5, .8, .0014),
+    'walnut': ((.155, .062, .025), (.42, .25, .14), 0, .3, .8, 1, .0022), 'fire': ((.5, .11, .02), (.8, .4, .2), 0, .5, .3, .3, .0012),
+    'white': ((.62, .63, .62), (.8, .8, .78), 0, .45, .5, .6, .0014), 'red': ((.4, .025, .02), (.6, .2, .16), .1, .45, .6, .6, .0014),
+    'yellow': ((.62, .45, .03), (.8, .7, .4), 0, .5, .5, .5, .0012), 'teal': ((.02, .5, .34), (.4, .75, .62), 0, .4, .3, .3, .0012),
+    'pbox': ((.055, .115, .062), (.3, .4, .3), 0, .5, .55, 1.4, .0024), 'camo': ((.21, .25, .14), (.45, .45, .33), 0, .92, .25, 2.4, .003),
+    'khaki': ((.36, .33, .13), (.55, .52, .32), 0, .75, .5, 2.2, .0014), 'gold': ((.42, .28, .09), (.7, .52, .25), .85, .34, .5, .4, .0008),
+    'skin': ((.52, .5, .44), (.7, .68, .6), 0, .6, .3, 3, .001), 'zeus': ((.052, .042, .034), (.26, .18, .1), .15, .42, .7, 1, .0012),
+    'zlit': ((.03, .62, .36), (.2, .8, .55), 0, .35, .2, .2, .0008), 'zglow': ((.1, .85, .55), (.3, .9, .7), 0, .3, .1, .1, .0006),
+    'cast': ((.058, .06, .055), (.28, .27, .24), .2, .55, .5, 2.6, .0014), 'olivemetal': ((.14, .135, .075), (.42, .4, .32), .5, .42, .8, .6, .0008),
+    'gunblue': ((.1, .12, .115), (.42, .44, .42), .7, .36, .7, .5, .0008), 'tanpaint': ((.42, .29, .18), (.6, .5, .4), 0, .5, .7, .8, .001),
+    'label': ((.5, .46, .36), (.62, .58, .5), 0, .8, .3, .6, .0006), 'rag': ((.17, .13, .11), (.3, .27, .25), 0, .92, .3, 2.6, .0016),
+    'army': ((.092, .102, .058), (.34, .34, .26), .25, .55, .7, 1.2, .002), 'clay': ((.44, .35, .22), (.6, .53, .4), 0, .8, .4, 1.6, .003), 'tape': ((.4, .41, .42), (.6, .6, .6), .45, .4, .5, .8, .001),
+    'lcd': ((.17, .19, .03), (.3, .32, .1), 0, .2, .2, .1, .0008), 'key': ((.5, .49, .44), (.62, .6, .55), 0, .5, .4, .5, .001), 'ribbon': ((.42, .42, .42), (.6, .6, .6), 0, .55, .2, .2, .0006),
+    'canvas': ((.112, .115, .075), (.3, .29, .2), 0, .95, .35, 2.6, .003), 'strap': ((.115, .078, .045), (.3, .24, .16), 0, .9, .3, 2.2, .0012), 'golddark': ((.27, .16, .03), (.6, .42, .16), .85, .45, .4, .6, .001),
+    'plank': ((.27, .18, .1), (.46, .36, .24), 0, .75, .6, 1, .004), 'chute': ((.46, .05, .035), (.6, .2, .16), 0, .85, .2, 2, .004), 'redbox': ((.34, .05, .04), (.5, .26, .2), 0, .7, .5, .8, .002),
+    'screen': ((.008, .03, .024), (.02, .06, .05), 0, .12, 0, 0, .001),
+    'glass': ((.02, .06, .02), (.12, .2, .12), 0, .1, .3, .1, .0014), 'cloth': ((.34, .28, .2), (.5, .45, .36), 0, .95, .3, 2.4, .0016),
+    'edge': ((.5, .5, .49), (.75, .75, .74), 1, .2, .3, .2, .0006), 'cord': ((.03, .03, .034), (.12, .12, .12), 0, .8, .3, 1.6, .0012),
+    'pcb': ((.04, .3, .06), (.3, .5, .3), 0, .5, .3, .4, .001), 'blue': ((.03, .1, .42), (.3, .4, .6), 0, .45, .5, .5, .0012),
     'x': ((.03, .03, .03), (.1, .1, .1), 1, .5, 0, 0, .001),
 }
 
 
-SIZE = {'rifle': 2048}        # the new guns get twice the detail
+FRESH = {'blued', 'cover', 'maga', 'akwood', 'plum', 'carrier', 'gpoly', 'gcheck', 'black', 'gsteel', 'chrome', 'nickel', 'olive', 'sand', 'alu', 'waffle', 'walnut', 'white', 'red', 'yellow', 'teal', 'cloth', 'cord', 'blue', 'edge', 'pbox', 'camo', 'khaki', 'gold', 'skin', 'zeus', 'cast', 'olivemetal', 'gunblue', 'tanpaint', 'label', 'rag', 'army', 'clay', 'tape', 'key', 'canvas', 'strap', 'golddark', 'plank', 'chute', 'redbox'}
+FAR = {'rifle', *NEW} - {'nade'}       # these also bring a light copy for other players' hands
+SIZE = {**dict.fromkeys(['rifle', *NEW], 2048), 'knife': 1024, 'katana': 1024, 'reddot': 512, 'optic': 512}        # the new guns get twice the detail
 
 
 def material(name, pictures):
@@ -82,7 +108,7 @@ def material(name, pictures):
     ao = node('AmbientOcclusion', {'Distance': .016}, samples=8).outputs['AO']
     big, mid, fine = noise(26, 5), noise(95, 5), noise(900, 3)
     # worn edges, broken up; scuffs on the flats
-    fresh = name in ('blued', 'cover', 'maga', 'akwood', 'plum', 'carrier')
+    fresh = name in FRESH
     worn_edge = math_('MULTIPLY', ramp(edge, .03, .16), ramp(mid, .38, .56))
     if fresh:                                         # rubbed through here and there, not outlined
         patchy = math_('MULTIPLY', ramp(noise(48, 4), .5, .62), ramp(noise(210, 3), .42, .56))
@@ -103,8 +129,8 @@ def material(name, pictures):
     tint = blend(ramp(big, .3, .7), tuple(c * .78 for c in col), tuple(c * 1.2 for c in col))
     r = math_('ADD', ramp(mid, .3, .7, rough - .07, rough + .08), 0.)
     height = math_('MULTIPLY', fine, .35 * grain)
-    if name.startswith('akwood') or name == 'akgrip':           # layered wood under old varnish: long grain, thin glue lines, dark dents
-        run = (lambda a, b: (a, a, b)) if name == 'akgrip' else (lambda a, b: (a, b, a))
+    if name in ('akwood', 'akgrip', 'walnut', 'plank'):           # layered wood under old varnish: long grain, thin glue lines, dark dents
+        run = (lambda a, b: (a, a, b)) if name != 'akwood' else (lambda a, b: (a, b, a))
         grain = noise(48, 9, run(3.6, .1))
         pores = noise(420, 5, run(2.2, .035))
         tint = blend(ramp(grain, .3, .7), tuple(c * .62 for c in col), tuple(c * 1.28 for c in col))
@@ -112,17 +138,23 @@ def material(name, pictures):
         dents = math_('MULTIPLY', ramp(noise(75, 2), .68, .73), ramp(big, .45, .6))
         tint = blend(math_('MULTIPLY', dents, .7), tint, tuple(c * .22 for c in col))
         height = math_('SUBTRACT', math_('MULTIPLY', pores, -.45), math_('MULTIPLY', dents, 1.3))
+    if name == 'camo':
+        blot = noise(17, 2)
+        tint = blend(ramp(blot, .5, .515), (.12, .165, .085), (.34, .3, .19))
+        tint = blend(ramp(noise(21, 2, (1, 1.3, .8)), .57, .585), tint, (.1, .07, .04))
+        weave = noise(1500, 1)
+        height = math_('MULTIPLY', weave, 2.)
     if name.startswith('wood'):
         rings = noise(34, 6, (3.2, .22, 3.2))
         lines = noise(150, 4, (3, .06, 3))
         tint = blend(ramp(rings, .36, .64), tuple(c * .42 for c in col), tuple(c * 1.5 for c in col))
         tint = blend(math_('MULTIPLY', ramp(lines, .52, .66), .5), tint, tuple(c * .25 for c in col))
         height = math_('MULTIPLY', lines, .5)
-    if name == 'polygrip' or name == 'woodgrip':       # chequering
+    if name in ('polygrip', 'woodgrip', 'gcheck'):       # chequering
         xyz = node('SeparateXYZ', {0: co})
         a, b = math_('ADD', xyz.outputs[1], xyz.outputs[2]), math_('SUBTRACT', xyz.outputs[1], xyz.outputs[2])
         dots = math_('MULTIPLY', math_('ABSOLUTE', math_('SINE', math_('MULTIPLY', a, 560.))), math_('ABSOLUTE', math_('SINE', math_('MULTIPLY', b, 560.))))
-        height = math_('ADD', height, math_('MULTIPLY', dots, 1.1 if name == 'polygrip' else .7))
+        height = math_('ADD', height, math_('MULTIPLY', dots, 1.1 if name != 'woodgrip' else .7))
         tint = blend(ramp(dots, .15, .5, .4, 0.), tint, tuple(c * .4 for c in col))
     color = blend(w, tint, worn)
     grime = ramp(ao, .35, .95, .45 if fresh else .3, 1.)
@@ -269,6 +301,15 @@ def slim(path):
         f.write(struct.pack('<4sII', b'glTF', 2, 28 + len(j) + len(out)) + struct.pack('<I4s', len(j), b'JSON') + j + struct.pack('<I4s', len(out), b'BIN\0') + out)
 
 
+def note(name, where):
+    """Writes down where the muzzle, the sights and the magazine's hinge are, for the game to read."""
+    path = os.path.join(HERE, '../../src/render/gunAnchors.json')
+    book = json.load(open(path)) if os.path.exists(path) else {}
+    book[name] = {k: [round(q, 4) for q in v] if isinstance(v, (list, tuple)) else round(v, 4) for k, v in where.items()}
+    with open(path, 'w') as f:
+        f.write('{\n' + ',\n'.join(f'  "{k}": {json.dumps(v)}' for k, v in sorted(book.items())) + '\n}\n')
+
+
 def bake(name, parts, size, folder, pivots, prefix='g'):
     sc = bpy.context.scene
     sc.render.engine = 'CYCLES'
@@ -297,7 +338,7 @@ def bake(name, parts, size, folder, pivots, prefix='g'):
     bpy.ops.mesh.select_all(action='SELECT')
     bpy.ops.uv.smart_project(angle_limit=math.radians(62), island_margin=.0034 if name in SIZE else .0022, area_weight=.2, correct_aspect=True, scale_to_bounds=False)
     bpy.ops.object.mode_set(mode='OBJECT')
-    for key, kind, samples in (('c', 'EMIT', 10), ('r', 'EMIT', 4), ('n', 'NORMAL', 10)):
+    for key, kind, samples in (('c', 'EMIT', 7), ('r', 'EMIT', 3), ('n', 'NORMAL', 7)):
         for m in mats.values():
             t = m.node_tree
             t.nodes['target'].image = pics[key]
@@ -347,7 +388,7 @@ def bake(name, parts, size, folder, pivots, prefix='g'):
         v = pivots.get(k, (0, 0, 0))
         o.data.transform(mathutils.Matrix.Translation((-v[0], v[2], -v[1])))
         o.name = o.data.name = f'{prefix}{name}_{k}'
-    if name in SIZE:
+    if name in FAR:
         parts['far'] = far(parts, pivots, prefix + name)
     bpy.ops.object.select_all(action='DESELECT')
     for o in parts.values():
@@ -365,10 +406,10 @@ if __name__ == '__main__':
     for name in ([*GUNS, *SIGHTS] if sys.argv[1] == 'all' else sys.argv[1].split(',')):
         kit.reset()
         build, seat = GUNS[name] if name in GUNS else SIGHTS[name]
-        build()
+        where, seats = build(), {'mag': seat}
+        if isinstance(where, dict):
+            note(name, {**where, 'mag': seat})
+            seats['action'] = where.get('act', (0, 0, 0))
         look.finish()
         bpy.context.view_layer.update()
-        if name == 'mags':
-            bake(name, collect(MAGAZINES), 512, folder, {k: v[1] for k, v in MAGAZINES.items()})
-        else:
-            bake(name, collect(), SIZE.get(name, 1024) if name in GUNS else 256, folder, {'mag': seat})
+        bake(name, collect(KEEP.get(name, ('body', 'mag', 'action'))), SIZE.get(name, 1024), folder, seats)

@@ -47,9 +47,12 @@ def fillet(pts, n=0, least=0):
         a, b = pts[i - 1], pts[(i + 1) % k]
         ua, ub = (a[0] - p[0], a[1] - p[1]), (b[0] - p[0], b[1] - p[1])
         la, lb = math.hypot(*ua), math.hypot(*ub)
+        if la < 1e-6 or lb < 1e-6:
+            out.append((p[0], p[1]))
+            continue
         ua, ub = (ua[0] / la, ua[1] / la), (ub[0] / lb, ub[1] / lb)
         ang = math.acos(max(-1, min(1, ua[0] * ub[0] + ua[1] * ub[1])))
-        if ang > 3.1:
+        if ang > 3.1 or ang < .02:
             out.append((p[0], p[1]))
             continue
         d = min(r / math.tan(ang / 2), la * .49, lb * .49)
@@ -94,10 +97,10 @@ def _prism(pts, w, x, least=0):
     return bm
 
 
-def cut(o, cutter):
+def cut(o, cutter, way='DIFFERENCE'):
     """Takes a shape out of an object."""
     m = o.modifiers.new('c', 'BOOLEAN')
-    m.operation, m.solver, m.object = 'DIFFERENCE', 'EXACT', cutter
+    m.operation, m.solver, m.object = way, 'EXACT', cutter
     dg = bpy.context.evaluated_depsgraph_get()
     me = bpy.data.meshes.new_from_object(o.evaluated_get(dg))
     o.modifiers.clear()
@@ -108,6 +111,7 @@ def cut(o, cutter):
     bm.to_mesh(me)
     bm.free()
     o.data = me
+    o['cut'] = 1
     bpy.data.objects.remove(cutter)
     return o
 

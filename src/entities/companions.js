@@ -1,4 +1,6 @@
 import * as THREE from "three";
+import { addItem } from "../render/items.js";
+import { rawModel } from "../render/models.js";
 import { S } from "../core/state.js";
 import { REDUCED, clamp, lerp, rand } from "../core/utils";
 import { sfx } from "../audio/gunSounds.js";
@@ -101,25 +103,34 @@ export function buildTurretMesh(){
   var g=new THREE.Group(); scene.add(g);
   var baseMat=new THREE.MeshStandardMaterial({color:0x39424e,roughness:0.45,metalness:0.8});
   var accent=new THREE.MeshStandardMaterial({color:0x37e0c8,emissive:0x1a8a7a,emissiveIntensity:1.8,roughness:0.4});
-  mesh(cyl(0.42,0.52,0.22,14),baseMat,0,0.11,0,g);
-  for (var i=0;i<3;i++){
+  var made=addItem("turret",g,{part:"base"});
+  if (!made) mesh(cyl(0.42,0.52,0.22,14),baseMat,0,0.11,0,g);
+  for (var i=0;i<3&&!made;i++){
     var a=i/3*Math.PI*2;
     var leg=mesh(cyl(0.045,0.045,0.85,8),baseMat,Math.cos(a)*0.34,0.3,Math.sin(a)*0.34,g);
     leg.rotation.z=Math.cos(a)*0.55; leg.rotation.x=-Math.sin(a)*0.55;
   }
-  mesh(cyl(0.13,0.17,0.55,12),baseMat,0,0.5,0,g);
+  if (!made) mesh(cyl(0.13,0.17,0.55,12),baseMat,0,0.5,0,g);
   var head=new THREE.Group(); head.position.y=0.92; g.add(head);
-  mesh(box(0.52,0.34,0.62),baseMat,0,0,0,head);
-  mesh(box(0.54,0.1,0.3),accent,0,0.2,-0.08,head).castShadow=false;
-  var barrels=[];
-  [-0.15,0.15].forEach(function(xo){
+  var barrels=[], bore=made?0.117:0.15;
+  if (made){
+    addItem("turret",head,{part:"head",scale:1.3});
+    [-bore,bore].forEach(function(xo){
+      var b=new THREE.Group(); b.position.set(xo,0.039,0.58); head.add(b); barrels.push(b);
+      addItem("turret",b,{part:"barrel",scale:1.35,at:[0,0,-0.17]});
+    });
+  } else {
+    mesh(box(0.52,0.34,0.62),baseMat,0,0,0,head);
+    mesh(box(0.54,0.1,0.3),accent,0,0.2,-0.08,head).castShadow=false;
+  }
+  if (!made) [-0.15,0.15].forEach(function(xo){
     var b=mesh(cyl(0.035,0.035,0.72,10),MAT.blackMetal,xo,0.03,0.58,head);
     b.rotation.x=Math.PI/2;
     barrels.push(b);
     mesh(cyl(0.05,0.05,0.1,10),MAT.steel,xo,0.03,0.9,head).rotation.x=Math.PI/2;
   });
-  var eye=mesh(sph(0.07,10),new THREE.MeshStandardMaterial({color:0xff5147,emissive:0xcc1408,emissiveIntensity:2.4}),
-    0,0.05,0.33,head);
+  var eye=mesh(sph(made?0.055:0.07,10),new THREE.MeshStandardMaterial({color:0xff5147,emissive:0xcc1408,emissiveIntensity:2.4}),
+    0,0.052,made?0.4:0.33,head);
   eye.castShadow=false;
   var glow=glowSprite("rgba(55,224,200,.9)",1.7,0.5);
   glow.position.y=1.05; g.add(glow);
@@ -128,7 +139,7 @@ export function buildTurretMesh(){
   g.traverse(function(o){ if (o.isMesh) o.castShadow=false; });
   var lock=glowSprite("rgba(255,81,71,.95)",0.85,0.6);
   lock.visible=false; scene.add(lock);
-  return {group:g,head:head,flash:flash,glow:glow,barrels:barrels,
+  return {group:g,head:head,flash:flash,glow:glow,barrels:barrels,bore:bore,
     laser:makeLaser(0x37e0c8),lock:lock};
 }
 export function deployTurretAt(t,x,z,y){
@@ -190,10 +201,14 @@ export function buildDrone(med){
     color:med?0xd8d8d2:0x39424e,roughness:0.4,metalness:0.75});
   var accent=new THREE.MeshStandardMaterial({
     color:med?0x7ee63a:0x37e0c8,emissive:med?0x2a9a1e:0x1a8a7a,emissiveIntensity:1.9,roughness:0.4});
-  var body=mesh(sph(0.24,14),bodyMat,0,0,0,g);
-  body.scale.set(1.15,0.72,1.35);
-  mesh(box(0.3,0.1,0.42),accent,0,0.13,0,g).castShadow=false;
-  if (med){
+  var file=med?"meddrone":"drone", made=addItem(file,g);
+  if (!made){
+    var body=mesh(sph(0.24,14),bodyMat,0,0,0,g);
+    body.scale.set(1.15,0.72,1.35);
+    mesh(box(0.3,0.1,0.42),accent,0,0.13,0,g).castShadow=false;
+  }
+  if (made){ /* cross, gun and eye are part of the model */ }
+  else if (med){
     mesh(box(0.3,0.09,0.05),new THREE.MeshStandardMaterial({color:0xc92e22,roughness:0.5}),0,0,0.3,g).castShadow=false;
     mesh(box(0.09,0.3,0.05),new THREE.MeshStandardMaterial({color:0xc92e22,roughness:0.5}),0,0,0.3,g).castShadow=false;
   } else {
@@ -204,6 +219,12 @@ export function buildDrone(med){
   }
   var rotors=[];
   [[-0.34,-0.3],[0.34,-0.3],[-0.34,0.3],[0.34,0.3]].forEach(function(p){
+    if (made){                               /* three blades, and a faint blur where they pass */
+      var hub=new THREE.Group(); hub.position.set(p[0],0.146,p[1]); hub.rotation.x=-Math.PI/2; g.add(hub); rotors.push(hub);
+      addItem(file,hub,{part:"rotor",turn:[Math.PI/2,0,0]});
+      hub.add(new THREE.Mesh(new THREE.CircleGeometry(0.2,24),new THREE.MeshBasicMaterial({color:0xaac4d8,transparent:true,opacity:0.12,side:THREE.DoubleSide,depthWrite:false})));
+      return;
+    }
     var arm=mesh(box(Math.abs(p[0])*1.7,0.045,0.07),bodyMat,p[0]/2,0.08,p[1],g);
     arm.rotation.y=Math.atan2(p[1],p[0])*0.35;
     mesh(cyl(0.05,0.05,0.09,8),MAT.blackMetal,p[0],0.1,p[1],g);
@@ -218,7 +239,7 @@ export function buildDrone(med){
   var flash=null, laser=null, lock=null;
   if (!med){
     flash=glowSprite("rgba(160,230,255,1)",1.05,0);
-    flash.position.set(0,-0.1,0.62); g.add(flash);
+    flash.position.set(0,-0.13,made?0.46:0.62); g.add(flash);
     laser=makeLaser(0x57d7ff);
     lock=glowSprite("rgba(255,81,71,.95)",0.8,0.6);
     lock.visible=false; scene.add(lock);
@@ -252,13 +273,17 @@ export function deployDecoyAt(x,z,y,lv,ownerId){
   var g=new THREE.Group(); g.position.set(x,y,z); scene.add(g);
   var holo=new THREE.MeshStandardMaterial({color:0x37e0c8,transparent:true,opacity:0.5,
     emissive:0x1a8a7a,emissiveIntensity:1.4,roughness:0.3,depthWrite:false});
+  addItem("emitter",g);
+  var man=rawModel("soldier"), twin=man&&man.clone(true);             /* a soldier of light, or a simple figure while his file is missing */
+  if (twin){ twin.traverse(function(o){ if (o.isMesh) o.material=holo; }); g.add(twin); }
+  else {
   var torso=mesh(cyl(0.24,0.17,0.62,12),holo,0,1.18,0,g); torso.scale.z=0.7;
-  mesh(sph(0.15,12),holo,0,1.72,0,g);
-  [-0.34,0.34].forEach(function(xo){
+  mesh(sph(0.15,12),holo,0,1.72,0,g); }
+  if (!twin) [-0.34,0.34].forEach(function(xo){
     var arm=mesh(cyl(0.055,0.045,0.68,8),holo,xo,1.18,0.14,g);
     arm.rotation.x=-0.9;
   });
-  [-0.13,0.13].forEach(function(xo){ mesh(cyl(0.075,0.055,0.85,8),holo,xo,0.45,0,g); });
+  if (!twin) [-0.13,0.13].forEach(function(xo){ mesh(cyl(0.075,0.055,0.85,8),holo,xo,0.45,0,g); });
   var ring=new THREE.Mesh(new THREE.TorusGeometry(0.85,0.035,8,28),
     new THREE.MeshBasicMaterial({color:0x37e0c8,transparent:true,opacity:0.8,
       blending:THREE.AdditiveBlending,depthWrite:false}));
@@ -382,8 +407,8 @@ export function updateCompanionSet(dt){
         t.fireT=1/(4.2*st.turretRateMul*genRate);
         t.firingT=0.4; companionShots++;
         t.barrelSide*=-1;
-        var mx=t.x+Math.sin(t.yaw)*1.02+Math.cos(t.yaw)*0.15*t.barrelSide;
-        var mz=t.z+Math.cos(t.yaw)*1.02-Math.sin(t.yaw)*0.15*t.barrelSide;
+        var mx=t.x+Math.sin(t.yaw)*1.02+Math.cos(t.yaw)*(t.bore||0.15)*t.barrelSide;
+        var mz=t.z+Math.cos(t.yaw)*1.02-Math.sin(t.yaw)*(t.bore||0.15)*t.barrelSide;
         var my=t.y+0.98;
         var pt=new THREE.Vector3(t.target.pos.x+rand(-0.14,0.14),
           t.target.pos.y+high+rand(-0.15,0.15),t.target.pos.z+rand(-0.14,0.14));
@@ -395,7 +420,7 @@ export function updateCompanionSet(dt){
         impactGlow(pt,tc[1],1.25);
         t.flash.material.opacity=1;
         t.flash.scale.setScalar(1.55);
-        t.flash.position.x=0.15*t.barrelSide;
+        t.flash.position.x=(t.bore||0.15)*t.barrelSide;
         if (t.barrels) t.barrels[t.barrelSide>0?1:0].position.z=0.45;
         t.head.position.z=-0.055;
         spawnParticles(sparkPS,mx,my,mz,5,0xffb45e,2.2,0.16,-1);

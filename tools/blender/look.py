@@ -5,11 +5,19 @@ import sys
 sys.path.insert(0, __file__.rsplit('/', 1)[0])
 import bpy
 import kit
+from arsenal import SIGHTS
 from guns import GUNS
+
+GUNS = {**GUNS, **SIGHTS}
 
 COL = {'metal': (.06, .062, .068), 'grey': (.1, .103, .11), 'steel': (.26, .265, .28), 'poly': (.05, .052, .055), 'polygrip': (.035, .036, .038), 'green': (.1, .13, .06), 'tan': (.4, .3, .18),
        'wood': (.35, .14, .05), 'woodgrip': (.22, .08, .03), 'rubber': (.02, .02, .02), 'smoke': (.2, .17, .13), 'amber': (.28, .17, .08), 'brass': (.7, .48, .15), 'lens': (.05, .12, .3), 'x': (1, 0, 1), 'blued': (.045, .048, .055), 'cover': (.05, .053, .06), 'maga': (.06, .062, .066), 'bare': (.3, .3, .31), 'dark': (.004, .004, .004), 'tip': (.9, .9, .9), 'copper': (.4, .18, .1), 'plum': (.16, .05, .05), 'carrier': (.1, .1, .1), 'mark': (.6, .6, .58),
        'akwood': (.34, .12, .035), 'akgrip': (.25, .08, .025)}
+
+
+import bake_names
+
+COL.update({k: v for k, v in bake_names.paints().items() if k not in COL})
 
 
 def finish():
@@ -29,14 +37,22 @@ def finish():
         else:
             e = o.modifiers.new('e', 'EDGE_SPLIT')
             e.split_angle = math.radians(40)
+        if o['bevel'] and o.get('cut'):
+            e = o.modifiers.new('e', 'EDGE_SPLIT')
+            e.split_angle = math.radians(29)
         w = o.modifiers.new('w', 'WEIGHTED_NORMAL')
         w.keep_sharp = True
 
 
-if __name__ == '__main__':
-    for name in sys.argv[1].split(','):
+def show(book):
+    for name in book:
         kit.reset()
-        GUNS[name][0]()
+        try:
+            book[name][0]()
+        except Exception:
+            import traceback
+            print('FAILED', name, traceback.format_exc()[-420:])
+            continue
         finish()
         sc = bpy.context.scene
         sc.render.engine = 'CYCLES'
@@ -65,3 +81,7 @@ if __name__ == '__main__':
             cam.rotation_euler = (mathutils.Vector(mid) - cam.location).to_track_quat('-Z', 'Y').to_euler()
             sc.render.filepath = f'/tmp/gv/{name}{tag}.png'
             bpy.ops.render.render(write_still=True)
+
+
+if __name__ == '__main__':
+    show({k: GUNS[k] for k in sys.argv[1].split(',')})

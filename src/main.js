@@ -1,3 +1,4 @@
+import { loadItems } from './render/items.js';
 import { prewarmZombies } from "./entities/zombies.js";
 import { initTabScreen } from "./ui/tabScreen.js";
 import "./core/errorOverlay";
@@ -120,6 +121,7 @@ initGameLoop();
 initTabScreen();
 dressGuns();
 dressBodies();
+loadItems();
 loadModels('maps');
 // The menu's city is prepared bit by bit, so that the graphics card never has to do it all in one go.
 await warmUp();
