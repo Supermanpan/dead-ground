@@ -25,10 +25,10 @@ M = {
     'tan': ((.3, .215, .12), (.5, .42, .3), 0, .56, .65, .7, .0018), 'wood': ((.2, .066, .018), (.4, .2, .08), 0, .4, .5, 1, .002),
     'woodgrip': ((.13, .04, .012), (.3, .13, .05), 0, .45, .5, 1, .002), 'rubber': ((.016, .016, .017), (.05, .05, .05), 0, .88, .3, .6, .0018),
     'smoke': ((.04, .036, .03), (.13, .12, .1), 0, .2, .3, .2, .0014), 'amber': ((.13, .072, .026), (.3, .2, .1), 0, .24, .4, .2, .0014),
-    'brass': ((.5, .31, .08), (.7, .5, .22), .3, .32, .2, .1, .0008), 'lens': ((.015, .035, .09), (.02, .04, .1), 0, .06, 0, 0, .0002), 'blued': ((.082, .086, .098), (.43, .43, .43), .9, .36, .85, .3, .0011), 'cover': ((.09, .093, .102), (.46, .46, .45), .9, .37, 1, .3, .0011),
-    'maga': ((.1, .104, .112), (.4, .4, .4), .85, .42, .9, .4, .0011), 'bare': ((.42, .42, .42), (.62, .62, .61), 1, .26, .3, .15, .0008),
-    'dark': ((.006, .006, .006), (.006, .006, .006), 0, .9, 0, 0, .0004), 'tip': ((.95, .95, .9), (.8, .8, .78), 0, .6, .2, 0, .0002), 'copper': ((.42, .17, .08), (.6, .3, .17), .6, .34, .2, .1, .0008), 'mark': ((.55, .54, .5), (.3, .3, .3), 0, .6, .4, 0, .0002),
-    'akwood': ((.31, .1, .026), (.46, .25, .11), 0, .36, .75, 1, .0022), 'akgrip': ((.22, .068, .018), (.38, .19, .08), 0, .38, .8, 1, .002),
+    'brass': ((.5, .31, .08), (.7, .5, .22), .3, .32, .2, .1, .0008), 'lens': ((.015, .035, .09), (.02, .04, .1), 0, .06, 0, 0, .0002), 'blued': ((.062, .059, .051), (.34, .31, .25), .72, .42, .6, 1.3, .0010), 'cover': ((.068, .064, .055), (.38, .34, .27), .72, .38, .7, 1.2, .0012),
+    'maga': ((.056, .053, .045), (.36, .32, .25), .72, .4, .7, 1.2, .0012), 'bare': ((.42, .42, .42), (.62, .62, .61), 1, .26, .3, .15, .0008),
+    'dark': ((.006, .006, .006), (.006, .006, .006), 0, .9, 0, 0, .0004), 'tip': ((.95, .95, .9), (.8, .8, .78), 0, .6, .2, 0, .0002), 'copper': ((.42, .17, .08), (.6, .3, .17), .6, .34, .2, .1, .0008), 'plum': ((.088, .031, .029), (.24, .12, .1), 0, .36, .5, .8, .0018), 'carrier': ((.085, .083, .08), (.42, .41, .39), .9, .3, .6, .3, .0009), 'mark': ((.55, .54, .5), (.3, .3, .3), 0, .6, .4, 0, .0002),
+    'akwood': ((.19, .082, .032), (.52, .37, .23), 0, .42, .9, 1, .0030), 'akgrip': ((.22, .068, .018), (.38, .19, .08), 0, .38, .8, 1, .002),
     'x': ((.03, .03, .03), (.1, .1, .1), 1, .5, 0, 0, .001),
 }
 
@@ -82,7 +82,14 @@ def material(name, pictures):
     ao = node('AmbientOcclusion', {'Distance': .016}, samples=8).outputs['AO']
     big, mid, fine = noise(26, 5), noise(95, 5), noise(900, 3)
     # worn edges, broken up; scuffs on the flats
+    fresh = name in ('blued', 'cover', 'maga', 'akwood', 'plum', 'carrier')
     worn_edge = math_('MULTIPLY', ramp(edge, .03, .16), ramp(mid, .38, .56))
+    if fresh:                                         # rubbed through here and there, not outlined
+        patchy = math_('MULTIPLY', ramp(noise(48, 4), .5, .62), ramp(noise(210, 3), .42, .56))
+        worn_edge = math_('MULTIPLY', ramp(edge, .05, .22), patchy)
+        if name == 'akwood':                          # chips and rubbed varnish along the corners and in a few spots
+            chips = math_('MULTIPLY', ramp(noise(70, 6, (1.6, .4, 1.6)), .6, .66), ramp(noise(17, 2), .5, .58))
+            worn_edge = math_('MINIMUM', math_('ADD', worn_edge, math_('MULTIPLY', chips, .5)), 1.)
     scuff = math_('MULTIPLY', ramp(noise(60, 6, (1, .25, 1.6)), .66, .74), ramp(big, .5, .62))
     w = math_('MULTIPLY', math_('MINIMUM', math_('ADD', worn_edge, math_('MULTIPLY', scuff, .35)), 1.), wear)
     # thin scratches in three directions, in patches
@@ -91,17 +98,17 @@ def material(name, pictures):
         at = node('Mapping', {'Vector': co, 'Rotation': (turn, 0, 0), 'Location': (off, off, off), 'Scale': (1, 24, 1)}, vector_type='TEXTURE').outputs[0]
         line = math_('MULTIPLY', ramp(node('TexNoise', {'Vector': at, 'Scale': thin, 'Detail': 1}).outputs[0], .7, .75), ramp(noise(31 + off, 3), .5, .62))
         scratch = line if scratch is None else math_('MAXIMUM', scratch, line)
-    scratch = math_('MULTIPLY', scratch, .55 * wear)
+    scratch = math_('MULTIPLY', scratch, (.28 if fresh else .55) * wear)
     w = math_('MAXIMUM', w, scratch)
     tint = blend(ramp(big, .3, .7), tuple(c * .78 for c in col), tuple(c * 1.2 for c in col))
     r = math_('ADD', ramp(mid, .3, .7, rough - .07, rough + .08), 0.)
     height = math_('MULTIPLY', fine, .35 * grain)
     if name.startswith('akwood') or name == 'akgrip':           # layered wood under old varnish: long grain, thin glue lines, dark dents
         run = (lambda a, b: (a, a, b)) if name == 'akgrip' else (lambda a, b: (a, b, a))
-        grain = noise(26, 8, run(4.5, .13))
-        pores = noise(260, 4, run(2.5, .03))
-        tint = blend(ramp(grain, .34, .66), tuple(c * .5 for c in col), tuple(c * 1.35 for c in col))
-        tint = blend(math_('MULTIPLY', ramp(pores, .52, .62), .8), tint, tuple(c * .3 for c in col))
+        grain = noise(48, 9, run(3.6, .1))
+        pores = noise(420, 5, run(2.2, .035))
+        tint = blend(ramp(grain, .3, .7), tuple(c * .62 for c in col), tuple(c * 1.28 for c in col))
+        tint = blend(math_('MULTIPLY', ramp(pores, .5, .64), .75), tint, tuple(c * .3 for c in col))
         dents = math_('MULTIPLY', ramp(noise(75, 2), .68, .73), ramp(big, .45, .6))
         tint = blend(math_('MULTIPLY', dents, .7), tint, tuple(c * .22 for c in col))
         height = math_('SUBTRACT', math_('MULTIPLY', pores, -.45), math_('MULTIPLY', dents, 1.3))
@@ -118,8 +125,11 @@ def material(name, pictures):
         height = math_('ADD', height, math_('MULTIPLY', dots, 1.1 if name == 'polygrip' else .7))
         tint = blend(ramp(dots, .15, .5, .4, 0.), tint, tuple(c * .4 for c in col))
     color = blend(w, tint, worn)
-    grime = ramp(ao, .35, .95, .3, 1.)
+    grime = ramp(ao, .35, .95, .45 if fresh else .3, 1.)
     dirt = math_('MULTIPLY', ramp(ao, .85, .4), ramp(mid, .4, .65, .1, .55))
+    if fresh:                                         # smudges and dust, so no surface is one flat colour
+        haze = math_('MULTIPLY', ramp(noise(14, 6), .42, .7), .3)
+        dirt = math_('MAXIMUM', dirt, haze if name != 'akwood' else math_('MULTIPLY', haze, 1.4))
     color = blend(dirt, color, (.05, .038, .026))
     dark = node('Mix', {0: 1.}, data_type='RGBA', blend_type='MULTIPLY')
     L.new(color, dark.inputs[6])
