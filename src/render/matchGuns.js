@@ -213,7 +213,7 @@ export function buildMatchGuns(k){
       var mag=moving(g,[0,-0.16,0.03],function(){ P([[0.03,-0.07],[0.082,-0.065],[0.096,-0.195],[0.044,-0.2]],0.028,M.magMat,g); });
       k.triggerGuard(g,-0.045,-0.02);
       post(g,-0.33,0.038,0.018); B(0.018,0.014,0.02,metal,g,0,0.045,0.05);
-      return long(g,[0,0.02,-0.41],0.06,mag,act,{travel:[0,0,0.08]});
+      return long(g,[0,0.02,-0.41],0.06,mag,act,{travel:[0,0,0.08],ads:-0.52});
     },
     xm1014:function(){
       var g=k.newGun();
