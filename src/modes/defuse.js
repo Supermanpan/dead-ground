@@ -16,9 +16,9 @@ import { showKillPop, updateHUD, updateWeaponUI } from "../ui/hud.js";
 import { NET, netBroadcast, netBroadcastRoster, netSend, netSendStats, netSendTo } from "../net/common.js";
 import { netRenderLobby } from "../net/lobby.js";
 import { applyDamage, ids, me, nameOf, position, showOver, standingsRows, stat } from "./ffa.js";
-import { BOMB_SECONDS, BUY_CATEGORIES, BUY_ITEMS, BUY_SECONDS, autoBuy, DEFUSE_SECONDS, FREEZE_SECONDS, HALF_ROUNDS, KILL_MONEY,
-  KIT_DEFUSE_SECONDS, LOSS_MONEY, OVER_SECONDS, PLANT_MONEY, PLANT_SECONDS, ROUND_SECONDS, START_MONEY,
-  WIN_MONEY, canJoin, matchResult, pay, pickTeam, roundWinner } from "./defuseRules";
+import { BOMB_SECONDS, BUY_CATEGORIES, BUY_ITEMS, BUY_SECONDS, autoBuy, DEFUSE_SECONDS, FREEZE_SECONDS, HALF_ROUNDS, LOSS_START,
+  KIT_DEFUSE_SECONDS, TEAM_KILL_MONEY, OVER_SECONDS, PLANT_MONEY, PLANT_SECONDS, ROUND_SECONDS, START_MONEY,
+  canJoin, killMoney, matchResult, nextStep, pay, roundPay, pickTeam, roundWinner } from "./defuseRules";
 import { defuseLayout, spawnHeight } from "./layouts";
 import { PISTOL, KNIFE, NADE, bestGun, gunToReplace, hasRoom, noGuns, owns, takeGun } from "./loadout";
 import { restGun } from "../combat/restGun.js";
@@ -69,12 +69,12 @@ export function dfReset(){
   sentUse=false; lastPhase=""; lastRound=0; closeBuyMenu(false); tanArms(false);
   S.holdStill=false; equipNext=null; useHeld=false; drawDrops([]);
   if (bombMesh) bombMesh.visible=false;
-  ["df-prompt","df-bar","df-money"].forEach(function(i){ $(i).classList.add("hidden"); });
+  ["df-prompt","df-bar","df-money","df-paid"].forEach(function(i){ $(i).classList.add("hidden"); });
 }
 export function dfSetup(){
   buyMenuNewMatch();
   dfReset();
-  S.ffa.df={hist:[],round:0,phase:"freeze",t:FREEZE_SECONDS,score:{ct:0,t:0},teams:{},money:{},kit:{},dot:{},use:{},guns:{},drops:[],
+  S.ffa.df={hist:[],loss:{ct:LOSS_START,t:LOSS_START},round:0,phase:"freeze",t:FREEZE_SECONDS,score:{ct:0,t:0},teams:{},money:{},kit:{},dot:{},use:{},guns:{},drops:[],
     had:{ct:0,t:0},bomb:{carrier:null,x:0,y:0,z:0,planted:false,site:null},prog:0,who:null,need:1};
 }
 export function dfStartMatch(){
@@ -87,8 +87,25 @@ export function dfStartMatch(){
 function alive(side){
   return ids().filter(function(id){ return teamOf(id)===side&&!stat(id).dead; });
 }
+/* ---- money (host) ---- */
+var earned={}, paidT=0;
+/* Pays someone, and remembers what for until the round is over. */
+function earn(id,why,amount){
+  var d=df(), list=earned[id]||(earned[id]=[]), had=list.filter(function(e){ return e[0]===why; })[0];
+  d.money[id]=pay(d.money[id]||0,amount);
+  if (had) had[1]+=amount; else list.push([why,amount]);
+}
+/* A line on what this round earned you and why. */
+function showPaid(list){
+  var box=$("df-paid"), sum=0;
+  box.textContent="";
+  list.forEach(function(e){ sum+=e[1]; });
+  var b=document.createElement("b"); b.textContent="+$"+sum; box.appendChild(b);
+  list.forEach(function(e){ var s=document.createElement("span"); s.textContent=e[0]+" $"+e[1]; box.appendChild(s); });
+  box.classList.remove("hidden"); paidT=OVER_SECONDS;
+}
 function startRound(wipe){
-  var d=df();
+  var d=df(); earned={};
   d.round++; d.phase="freeze"; d.t=FREEZE_SECONDS; d.use={}; d.prog=0; d.who=null; d.drops=[];
   var count={ct:0,t:0};
   ids().forEach(function(id){
@@ -128,9 +145,12 @@ export function dfOnAway(id){
   var s=stat(id), was=s.dead; s.dead=true; s.hp=0;
   if (!was) dfOnKill(id,id);
 }
-export function dfOnKill(killer,victim){
+export function dfOnKill(killer,victim,weapon){
   var d=df();
-  if (killer!==victim&&!sameTeam(killer,victim)) d.money[killer]=pay(d.money[killer]||0,KILL_MONEY);
+  if (killer!==victim&&!sameTeam(killer,victim)){
+    earn(killer,"Kills",killMoney(weapon));
+    if (teamOf(victim)==="t") ids().forEach(function(id){ if (teamOf(id)==="ct") earn(id,"Team kills",TEAM_KILL_MONEY); });
+  }
   d.kit[victim]=false; d.dot[victim]=false; d.use[victim]=false;
   if (d.bomb.carrier===victim) dropBomb(position(victim));
   var g=gunsOf(victim), at=position(victim);
@@ -187,8 +207,11 @@ function endRound(side,why,how,hero){
   d.phase="over"; d.t=OVER_SECONDS; d.use={}; d.prog=0; d.who=null;
   d.score[side]++;
   ids().forEach(function(id){
-    d.money[id]=pay(d.money[id]||0,teamOf(id)===side?WIN_MONEY:LOSS_MONEY);
+    var mine=teamOf(id);
+    roundPay({won:mine===side,how:how,side:mine,alive:!stat(id).dead,step:d.loss[mine]}).forEach(function(e){ earn(id,e[0],e[1]); });
+    if (id===me()) showPaid(earned[id]); else netSendTo(id,{t:"dfPaid",list:earned[id]});
   });
+  ["ct","t"].forEach(function(s){ d.loss[s]=nextStep(d.loss[s],s===side); });
   announce(side==="ct"?"CT win the round":"T win the round",why);
 }
 function explode(){
@@ -212,7 +235,7 @@ function nextRound(){
       d.teams[id]=d.teams[id]==="ct"?"t":"ct"; d.money[id]=START_MONEY;
       if (NET.players[id]) NET.players[id].team=d.teams[id];
     });
-    d.score={ct:d.score.t,t:d.score.ct};
+    d.score={ct:d.score.t,t:d.score.ct}; d.loss={ct:LOSS_START,t:LOSS_START};
     netBroadcastRoster();
     announce("Half time","Switching sides");
   }
@@ -257,7 +280,7 @@ function hostTick(dt){
       if (d.prog>=PLANT_SECONDS){
         b.planted=true; b.by=c; b.site=site; b.x=p.x; b.y=p.y||0; b.z=p.z; b.carrier=null;
         d.phase="planted"; d.t=BOMB_SECONDS; d.prog=0; d.who=null;
-        d.money[c]=pay(d.money[c]||0,PLANT_MONEY);
+        earn(c,"Planted the bomb",PLANT_MONEY);
         announce("Bomb planted","Site "+site+" — "+BOMB_SECONDS+" seconds");
       }
     } else { d.who=null; d.prog=0; }
@@ -268,7 +291,7 @@ function hostTick(dt){
     if (who){
       if (d.who!==who){ d.who=who; d.prog=0; }
       d.need=d.kit[who]?KIT_DEFUSE_SECONDS:DEFUSE_SECONDS; d.prog+=dt;
-      if (d.prog>=d.need&&d.t>0){ b.planted=false; endRound("ct","Bomb defused by "+nameOf(who),"defuse",who); return; }
+      if (d.prog>=d.need&&d.t>0){ b.planted=false; earn(who,"Defused the bomb",PLANT_MONEY); endRound("ct","Bomb defused by "+nameOf(who),"defuse",who); return; }
     } else { d.who=null; d.prog=0; }
   }
   var win=roundWinner({phase:d.phase,t:d.t,aliveT:alive("t").length,aliveCt:alive("ct").length,
@@ -293,6 +316,7 @@ export function dfHostMessage(id,msg){
 export function dfGuestMessage(msg){
   if (msg.t==="dfBoom") boom(msg.x,msg.z,msg.y);
   else if (msg.t==="dfBought") bought(msg.item,msg.gift);
+  else if (msg.t==="dfPaid") showPaid((Array.isArray(msg.list)?msg.list:[]).slice(0,9).map(function(e){ return [String(e[0]).slice(0,40),Number(e[1])||0]; }));
 }
 function itemById(id){ return BUY_ITEMS.filter(function(i){ return i.id===id; })[0]; }
 function hasItem(id,item){
@@ -446,6 +470,7 @@ export function dfTick(dt){
   if (authority()&&!S.ffa.over) hostTick(dt);
   else if (!authority()) d.t=Math.max(0,d.t-dt);
   var id=me(), b=d.bomb, p=S.player.pos;
+  if (paidT>0&&(paidT-=dt)<=0) $("df-paid").classList.add("hidden");
   if (d.round!==lastRound){ lastRound=d.round; clearNades(); }
   tanArms(teamOf(id)==="ct");                                  /* your arms match the soldier everyone else sees */
   if (d.phase!==lastPhase){

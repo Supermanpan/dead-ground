@@ -218,7 +218,7 @@ function kill(killer,victim,weapon,head){
     assistsFor(v.by,killer,victim).forEach(function(id){ stat(id).assists++; });
   }
   v.by={};
-  if (isDefuse()) dfOnKill(killer,victim);
+  if (isDefuse()) dfOnKill(killer,victim,weapon);
   var gun=weapon==="he"?"Frag":weapon==="bomb"?"Bomb":(WEAPONS.filter(function(x){ return x.id===weapon; })[0]||{}).name;
   feedItem(killer===victim?nameOf(victim)+" blew themselves up"
     :nameOf(killer)+" ["+gun+(head?" · headshot":"")+"] "+nameOf(victim),"obj");
@@ -247,7 +247,7 @@ function applyHurt(m){
 export function ffaGuestMessage(m){
   if (!active()) return;
   if (m.t==="ffaSpawn"){ if (isDefuse()) dfSpawn(m); else applySpawn(m); }
-  else if (m.t==="dfBoom"||m.t==="dfBought") dfGuestMessage(m);
+  else if (m.t==="dfBoom"||m.t==="dfBought"||m.t==="dfPaid") dfGuestMessage(m);
   else if (m.t==="ffaHurt") applyHurt(m);
   else if (m.t==="ffaKill") applyKill(m);
   else if (m.t==="ffaOver") showOver(m.rows,m.title);

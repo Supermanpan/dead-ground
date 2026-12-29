@@ -1219,3 +1219,30 @@ test('the scoreboard counts damage, assists and rounds, and the map shows the bo
   await expect(page.locator('.sbround svg.w-t')).toHaveCount(1, slow); // the round the bomb won
   await page.keyboard.up('Tab');
 });
+
+test('defusal pays each side for the round, for kills by weapon, and more after every loss', async ({ page }) => {
+  await squad(page, 'defuse');
+  const df = async () => (await hooks(page)).ffa.df;
+  await expect.poll(async () => (await df())?.phase, slow).toBe('freeze');
+  const ids = Object.keys((await df()).teams);
+  const host = ids.find((id) => id === 'p0')!, ann = ids.find((id) => id !== 'p0')!;
+  const start = () => page.evaluate(([h, a]) => {
+    const w = window as any; w.say({});
+    w.__deadGround.test.match((f: any) => {
+      f.df.teams[h!] = 'ct'; f.df.teams[a!] = 't'; f.df.money[h!] = f.df.money[a!] = 0; f.df.phase = 'live'; f.df.t = 90;
+      f.stats[a!].dead = false; f.stats[a!].hp = 1;
+    });
+    w.__deadGround.test.claim(a, 'pistol', 1); // not theirs to refuse: the host's own shot
+  }, [host, ann]);
+  await start();
+  /* a pistol kill 300, the team's share 50, the round 2750; the loser's first loss pays 1400 */
+  await expect.poll(async () => (await df()).money[host], slow).toBe(3100);
+  expect((await df()).money[ann]).toBe(1400);
+  expect((await df()).loss).toEqual({ ct: 0, t: 2 });
+  await expect(page.locator('#df-paid')).toContainText('+$3100');
+  expect(await page.evaluate(() => (window as any).sent('dfPaid').pop().list)).toEqual([['Round lost', 1400]]);
+  await page.screenshot({ path: '/tmp/paid.jpg', type: 'jpeg' });
+  await expect.poll(async () => (await df()).phase, slow).toBe('freeze');
+  await start();
+  await expect.poll(async () => (await df()).money[ann], slow).toBe(1900);
+});

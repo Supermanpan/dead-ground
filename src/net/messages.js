@@ -358,7 +358,7 @@ export function netGuestHandleMessage(msg){
         break;
       case "reward": netApplyReward(msg); break;
       case "fx": netApplyFx(msg); break;
-      case "ffaSpawn": case "ffaHurt": case "ffaKill": case "ffaState": case "ffaOver": case "dfBoom": case "dfBought":
+      case "ffaSpawn": case "ffaHurt": case "ffaKill": case "ffaState": case "ffaOver": case "dfBoom": case "dfBought": case "dfPaid":
         ffaGuestMessage(msg); break;
       case "shotfx": {
         netShotHeard(msg.id,WEAPONS[msg.weapon||0],msg.x,msg.z);

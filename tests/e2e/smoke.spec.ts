@@ -309,6 +309,9 @@ test('bomb defusal: buy, plant at a site and the bomb wins the round', async ({ 
   await page.keyboard.up('e');
   await page.evaluate(() => ((window as any).__deadGround.test.roundTime(0.05)));
   await expect.poll(async () => (await df()).score.t).toBe(1);
+  /* 600 left after the flashbang, 300 for planting, 3000 for the bomb */
+  expect(Object.values((await df()).money)[0]).toBe(3900);
+  await expect(page.locator('#df-paid')).toContainText('+$3300');
   expect(errors).toEqual([]);
 });
 

@@ -19,10 +19,45 @@ export const BUY_SECONDS = 15;
 
 export const START_MONEY = 800;
 export const MAX_MONEY = 16000;
-export const KILL_MONEY = 300;
-export const WIN_MONEY = 3250;
-export const LOSS_MONEY = 1900;
+/* Counter-Strike 2's payouts, $500 lower per round: its players also buy about $1000 of armour, which is not sold here. */
+export const WIN_MONEY = 2750;
+/** A round won by the bomb going off or being defused. */
+export const BOMB_WIN_MONEY = 3000;
+/** What losing pays. A loss moves a team up a step, a win one step down; each half starts on the second. */
+export const LOSS_STEPS: ReadonlyArray<number> = [900, 1400, 1900, 2400, 2900];
+export const LOSS_START = 1;
+/** For planting it, and for defusing it. */
 export const PLANT_MONEY = 300;
+/** Every terrorist gets this on top when their planted bomb is defused. */
+export const DEFUSED_MONEY = 600;
+/** Every counter-terrorist gets this for each terrorist their team kills. */
+export const TEAM_KILL_MONEY = 50;
+const KILL_MONEY = 300;
+const KILL_MONEY_BY_GUN: Record<string, number> = {
+  knife: 1500, shotgun: 900, mag7: 900, xm1014: 600, smg: 600, ump45: 600, mp9: 600, bizon: 600, mp7: 600, sniper: 100, zeus: 100,
+};
+/** What a kill pays: more for weapons that are hard to win with, little for the AWP. */
+export const killMoney = (weapon: string): number => KILL_MONEY_BY_GUN[weapon] ?? KILL_MONEY;
+
+export type Pay = [reason: string, amount: number];
+export interface RoundEndMoney {
+  won: boolean;
+  how: 'elim' | 'bomb' | 'defuse' | 'time';
+  side: Side;
+  alive: boolean;
+  /** The step this player's team is on before the round is counted. */
+  step: number;
+}
+/** What one player gets for how the round ended. Hiding until the clock runs out pays a terrorist nothing. */
+export function roundPay(r: RoundEndMoney): Pay[] {
+  if (r.won) return [r.how === 'bomb' ? ['Bomb exploded', BOMB_WIN_MONEY] : r.how === 'defuse' ? ['Bomb defused', BOMB_WIN_MONEY] : ['Round won', WIN_MONEY]];
+  if (r.how === 'time' && r.side === 't' && r.alive) return [['Out of time and alive', 0]];
+  const pay: Pay[] = [['Round lost', LOSS_STEPS[r.step]!]];
+  if (r.how === 'defuse' && r.side === 't') pay.push(['Bomb was planted', DEFUSED_MONEY]);
+  return pay;
+}
+export const nextStep = (step: number, won: boolean): number =>
+  Math.max(0, Math.min(LOSS_STEPS.length - 1, step + (won ? -1 : 1)));
 
 export type BuyCategory = 'equipment' | 'pistols' | 'smgs' | 'midtier' | 'rifles' | 'grenades';
 export const BUY_CATEGORIES: ReadonlyArray<{ id: BuyCategory; name: string }> = [
@@ -64,9 +99,9 @@ export const BUY_ITEMS: ReadonlyArray<BuyItem> = [
   own('deagle', 'pistols', 700),
   own('ump45', 'smgs', 1200),
   own('mp9', 'smgs', 1250),
-  own('bizon', 'smgs', 1400),
-  own('mp7', 'smgs', 1500),
-  { id: 'smg', name: 'MP5-SD', cat: 'smgs', price: 1500, gun: 3 },
+  own('bizon', 'smgs', 1300),
+  own('mp7', 'smgs', 1400),
+  { id: 'smg', name: 'MP5-SD', cat: 'smgs', price: 1400, gun: 3 },
   own('p90', 'smgs', 2350),
   { id: 'shotgun', name: 'Nova', cat: 'midtier', price: 1050, gun: 1 },
   own('mag7', 'midtier', 1300),
@@ -75,9 +110,9 @@ export const BUY_ITEMS: ReadonlyArray<BuyItem> = [
   own('negev', 'midtier', 1700),
   { id: 'lmg', name: 'M249', cat: 'midtier', price: 5200, gun: 5 },
   { id: 'rifle', name: 'AK-47', cat: 'rifles', price: 2700, gun: 0 },
-  own('famas', 'rifles', 2050),
+  own('famas', 'rifles', 1950),
   own('m4a1s', 'rifles', 2900),
-  own('m4a4', 'rifles', 3100),
+  own('m4a4', 'rifles', 2900),
   own('aug', 'rifles', 3300),
   { id: 'sniper', name: 'AWP', cat: 'rifles', price: 4750, gun: 4 },
   own('scar20', 'rifles', 5000),

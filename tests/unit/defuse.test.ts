@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { autoBuy, canJoin, matchResult, pay, pickTeam, roundWinner, BUY_ITEMS, type RoundState } from '../../src/modes/defuseRules';
+import { autoBuy, canJoin, matchResult, pay, pickTeam, roundWinner, BUY_ITEMS, killMoney, LOSS_START, nextStep, roundPay, type RoundState } from '../../src/modes/defuseRules';
 import { CELL, PROPS, PROP_SIZE, SITES, SIZE, SPAWNS, cellX, cellZ, isOpen, siteAt } from '../../src/modes/infernoLayout';
 
 const live: RoundState = { phase: 'live', t: 60, aliveT: 2, aliveCt: 2, hadT: 2, hadCt: 2 };
@@ -24,6 +24,23 @@ describe('defusal rules', () => {
     expect(matchResult({ ct: 7, t: 7 }, 14)).toBeNull();
     expect(pay(15000, 3250)).toBe(16000);
   });
+  it('pays like Counter-Strike 2, less the price of armour', () => {
+    const paid = (r: Partial<Parameters<typeof roundPay>[0]>) =>
+      roundPay({ won: false, how: 'elim', side: 't', alive: false, step: LOSS_START, ...r }).reduce((sum, p) => sum + p[1], 0);
+    expect([paid({ won: true }), paid({ won: true, how: 'time', side: 'ct' })]).toEqual([2750, 2750]);
+    expect([paid({ won: true, how: 'bomb' }), paid({ won: true, how: 'defuse', side: 'ct' })]).toEqual([3000, 3000]);
+    let step = LOSS_START;
+    expect([1, 2, 3, 4, 5].map(() => { const p = paid({ step }); step = nextStep(step, false); return p; })).toEqual([1400, 1900, 2400, 2900, 2900]);
+    step = nextStep(step, true);
+    expect(paid({ step })).toBe(2400); // a win takes one step back, not all of them
+    expect(paid({ step: nextStep(LOSS_START, true) })).toBe(900);
+    expect(paid({ how: 'defuse' })).toBe(2000); // planted, then defused
+    expect([paid({ how: 'time', alive: true }), paid({ how: 'time' })]).toEqual([0, 1400]);
+  });
+  it('pays kills by weapon', () => {
+    expect(['knife', 'shotgun', 'mag7', 'xm1014', 'mp9', 'smg', 'p90', 'rifle', 'pistol', 'he', 'sniper', 'zeus'].map(killMoney))
+      .toEqual([1500, 900, 900, 600, 600, 600, 300, 300, 300, 300, 100, 100]);
+  });
 });
 
 describe('auto-buy', () => {
@@ -33,7 +50,7 @@ describe('auto-buy', () => {
   it('never spends more than you have', () => {
     expect(autoBuy(800, 't', () => false)).toEqual(['smoke', 'flash', 'he']);
     expect(autoBuy(4100, 'ct', () => false)).toEqual(['rifle', 'kit', 'smoke', 'flash', 'he']);
-    expect(autoBuy(2200, 't', () => false)).toEqual(['smg', 'smoke', 'flash']);
+    expect(autoBuy(2200, 't', () => false)).toEqual(['smg', 'smoke', 'flash', 'he']);
   });
 });
 
