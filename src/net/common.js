@@ -260,13 +260,13 @@ NET_COLORS = ["#ffb04e","#57d7ff","#9be33d","#ff7ad9","#c08bff","#ff6a5c","#ffe4
 NET_SPAWNS = [[0,16],[-3.5,18.5],[3.5,18.5],[0,21],[-6,16],[6,16],[-3.5,23],[3.5,23],[-6,21],[6,21]];
 NET_ZTYPES = ["walker","runner","brute","spitter","exploder","leaper",
   "screamer","armored","stalker","crawler","bloater"];
-NET_VERSION = "12-ashgrove";
+NET_VERSION = "13-hitreg";
 NET = {
   mode:"solo", peer:null, code:"", myId:"p0", myName:"", mySlot:0,
   players:{}, conns:{}, hostConn:null, started:false, lobby:false,
   downed:false, dead:false, bleedT:0, pauseOverlay:false, touchUse:false,
   currentOwner:null, applyingRemote:false, zombieSeq:0, pickupSeq:0,
-  joinWave:1, ping:0, pingT:0, snapT:0, inputT:0, seq:0, lastSnapSeq:-1,
+  shotBudget:{}, reg:{got:0,ok:0,why:{}}, joinWave:1, ping:0, pingT:0, snapT:0, inputT:0, seq:0, lastSnapSeq:-1,
   reviveIntent:null, reviveProgress:{}, avatars:{}, puppets:{},
   compProxies:{}, pickupProxies:{}, poolProxies:[], projProxies:[],
   grenadeProxies:[], decoyProxies:{}, strikeProxies:[], markers:[],

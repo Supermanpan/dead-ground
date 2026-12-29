@@ -1151,3 +1151,38 @@ test('you can jump while sprinting, with Space and with the wheel', async ({ pag
   await page.keyboard.up('w');
   await page.keyboard.up('Shift');
 });
+
+test('hits that a bad connection delivers all at once still count', async ({ page }) => {
+  await squad(page, 'ffa');
+  await page.evaluate(() => { const w = window as any; w.keep = setInterval(() => w.say({}), 100); });
+  const burst = () => page.evaluate(() => {
+    const w = window as any, d = w.__deadGround;
+    d.net.noShield();
+    const before = d.net.hits().reg.ok;
+    for (let i = 0; i < 6; i++) w.guest.send({ t: 'ffaHit', target: d.net.state().myId, weapon: 'smg', hit: { leg: 1 } });
+    return d.net.hits().reg.ok - before;
+  });
+  expect(await burst()).toBeGreaterThanOrEqual(5); // six leg shots may already kill
+});
+
+test('a friend hits the zombie they saw, though it has run on since', async ({ page }) => {
+  await squad(page, 'zombies');
+  const got = await page.evaluate(async () => {
+    const w = window as any, d = w.__deadGround, t = d.test;
+    t.killAll();
+    w.say({});
+    const z = t.spawn('walker', 0, 0); // two metres to the side of where the friend aims
+    t.calm([z]);
+    z.hp = z.maxhp = 1000;
+    w.guest.send({ t: 'stats', stats: {}, unlocked: [true, true, true, true, true, true, true, true] });
+    const ann = d.net.state().players.find((p: { name: string }) => p.name === 'Ann');
+    const from = [ann.x, ann.y + 1.62, ann.z], to = [z.pos.x + 2, z.pos.y + 1.2, z.pos.z];
+    const len = Math.hypot(to[0] - from[0]!, to[1] - from[1]!, to[2] - from[2]!);
+    const dir = [0, 1, 2].map((i) => (to[i]! - from[i]!) / len);
+    const shoot = (on?: unknown) => { const hp = z.hp; w.guest.send({ t: 'shot', weapon: 0, origin: from, dirs: [dir], on }); return hp - z.hp; };
+    return { claimed: shoot([[[z.netId, len, 0, 0]]]), missed: shoot([[]]), far: shoot([[[z.netId, len + 30, 0, 0]]]) };
+  });
+  expect(got.claimed).toBeGreaterThan(0);
+  expect(got.missed).toBe(0);
+  expect(got.far).toBe(0);
+});

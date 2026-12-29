@@ -8,6 +8,7 @@ import { obstacles } from "../render/renderer.js";
 import { viewmodel } from "../render/guns.js";
 import { isPvp } from "../core/state.js";
 import { restGun } from "../combat/restGun.js";
+import { mayFire } from "../net/fireBudget";
 import { hitBody } from "../combat/bodyHit.js";
 import { rayBox } from "../game/collision.js";
 import { WEAPONS } from "../game/state.js";
@@ -124,6 +125,7 @@ export function ffaTrace(origin,dir,maxT,pad){
   if (!best) return null;
   var rec=pending[best.id]||(pending[best.id]={head:0,body:0,stomach:0,leg:0});
   rec[best.part]++;
+  best.safe=stat(best.id).shield>0;      /* just spawned: the bullet does nothing, so do not show a hit */
   return best;
 }
 export function ffaFlush(w){
@@ -156,32 +158,35 @@ function report(msg){
 }
 export function ffaClaim(id,weapon,heads){ report({t:"ffaHit",target:id,weapon:weapon,hit:{head:heads}}); }
 export function ffaHostMessage(fromId,msg){
-  if (active()&&msg.t==="ffaHit") applyHit(fromId,msg);
+  if (!active()||msg.t!=="ffaHit") return;
+  var why=applyHit(fromId,msg), reg=NET.reg;             /* a tally of hits that came in and what became of them */
+  reg.got++;
+  if (why) reg.why[why]=(reg.why[why]||0)+1; else reg.ok++;
 }
 
 function applyHit(attacker,m){
-  if (S.ffa.over||ids().indexOf(m.target)<0) return;
+  if (S.ffa.over||ids().indexOf(m.target)<0) return "over";
   var a=stat(attacker), t=stat(m.target), now=S.perfNow;
   var from=position(attacker), to=position(m.target);
-  if (!from||!to||t.dead||t.shield>0) return;
+  if (!from||!to||t.dead) return "target dead";
+  if (t.shield>0) return "spawn shield";
   if (isDefuse()){
     var phase=S.ffa.df.phase;
-    if (phase==="freeze"||(attacker!==m.target&&sameTeam(attacker,m.target))) return;
+    if (phase==="freeze"||(attacker!==m.target&&sameTeam(attacker,m.target))) return "not allowed";
   }
   var dmg=0, hit={}, landed=0;
   ["head","body","stomach","leg"].forEach(function(k){ var n=Math.max(0,Number(m.hit&&m.hit[k])|0); hit[k]=n; landed+=n; });
   if (m.weapon==="he"){
     var at=Array.isArray(m.at)?m.at.map(Number):[];
-    if (!at.every(isFinite)||at.length!==2||Math.hypot(at[0]-from.x,at[1]-from.z)>45) return;
+    if (!at.every(isFinite)||at.length!==2||Math.hypot(at[0]-from.x,at[1]-from.z)>45) return "bad data";
     dmg=blastDamage(Math.max(Math.hypot(at[0]-to.x,at[1]-to.z),Number(m.d)||0));
     from={x:at[0],z:at[1]};
   } else {
     var w=WEAPONS.filter(function(x){ return x.id===m.weapon; })[0];
-    if (!w||a.dead||landed<1||landed>w.pellets) return;
-    if (w.id==="knife"&&Math.hypot(to.x-from.x,to.z-from.z,to.y-from.y)>KNIFE_REACH+1.5) return;
-    /* one shot per target per cycle of the gun, with slack for network jitter */
-    if (now-(a.lastShot[m.target]||-9)<0.5/w.rate) return;
-    a.lastShot[m.target]=now;
+    if (!w||landed<1||landed>w.pellets) return "bad data";
+    if (a.dead) return "shooter dead";
+    if (w.id==="knife"&&Math.hypot(to.x-from.x,to.z-from.z,to.y-from.y)>KNIFE_REACH+1.5) return "out of reach";
+    if (!mayFire(a.lastShot,m.target+w.id,now,w.rate)) return "too soon";
     a.shield=0;
     var tyaw=m.target===me()?S.player.yaw:(NET.players[m.target]||{}).yaw||0, away=Math.hypot(to.x-from.x,to.z-from.z)||1;
     var behind=(-Math.sin(tyaw)*(to.x-from.x)-Math.cos(tyaw)*(to.z-from.z))/away>0.5;
@@ -240,7 +245,7 @@ export function ffaGuestMessage(m){
     if (m.df) S.ffa.df=m.df;
     Object.keys(m.stats||{}).forEach(function(id){
       var v=m.stats[id], s=stat(id);
-      s.hp=v[0]; s.kills=v[1]; s.deaths=v[2]; s.dead=!!v[3];
+      s.hp=v[0]; s.kills=v[1]; s.deaths=v[2]; s.dead=!!v[3]; s.shield=v[4]?1:0;
     });
     mirror();
   }
@@ -328,7 +333,7 @@ export function ffaTick(dt){
     if (sendT<=0&&NET.mode==="host"){
       sendT=0.1;
       var stats={};
-      ids().forEach(function(id){ var s=stat(id); stats[id]=[Math.ceil(s.hp),s.kills,s.deaths,s.dead?1:0]; });
+      ids().forEach(function(id){ var s=stat(id); stats[id]=[Math.ceil(s.hp),s.kills,s.deaths,s.dead?1:0,s.shield>0?1:0]; });
       netBroadcast({t:"ffaState",time:Math.ceil(S.ffa.time),stats:stats,df:S.ffa.df});
     }
     if (!isDefuse()&&S.ffa.time<=0) endMatch();

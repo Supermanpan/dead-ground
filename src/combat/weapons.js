@@ -181,7 +181,7 @@ export function fireWeapon(w){
   }
   S.G.spreadBloom=Math.min(0.02,S.G.spreadBloom+w.kick*0.2);
   var pellets=w.pellets+((w.id==="pistol"&&st.akimbo)?1:0);
-  var dirs=[], landed=false;
+  var dirs=[], on=[], landed=false;
   var yaw=S.player.yaw+off.yaw, pitch=S.player.pitch+off.pitch;
   for (var p=0;p<pellets;p++){
     _shootDir.set(-Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),-Math.cos(yaw)*Math.cos(pitch));
@@ -191,12 +191,13 @@ export function fireWeapon(w){
     _shootDir.addScaledVector(_right,Math.cos(turnBy)*off2).addScaledVector(_upward,Math.sin(turnBy)*off2).normalize();
     dirs.push([_shootDir.x,_shootDir.y,_shootDir.z]);
     var shot=shootRay(_origin,_shootDir,w);
+    on.push(shot.on);
     if (shot.hits){ landed=true; if (shot.head) S.G.headHits++; }
   }
   if (landed) S.G.shotsHit++;
   ffaFlush(w);
   if (NET.mode==="guest")
-    netSend({t:"shot",weapon:S.G.weapon,origin:[_origin.x,_origin.y,_origin.z],dirs:dirs});
+    netSend({t:"shot",weapon:S.G.weapon,origin:[_origin.x,_origin.y,_origin.z],dirs:dirs,on:on});
   else if (NET.mode==="host")
     netBroadcastShotFx(w,_muzzleWorld,null);
 }
@@ -212,6 +213,7 @@ function knifeStab(w){
     if (!on) continue;
     _hitPoint.copy(_origin).addScaledVector(_shootDir,on.t);
     spawnParticles(bloodPS,_hitPoint.x,_hitPoint.y,_hitPoint.z,10,0x8a0f0a,2.6,0.45,7);
+    if (on.safe){ showArmorMark(); sfx.clank(); break; }
     showHitmarker(on.head?"head":""); sfx.hit(); S.G.shotsHit++; S.G.hits++;
     break;
   }
@@ -219,11 +221,15 @@ function knifeStab(w){
 }
 /* A riot shield has its own test; the rest of an armored zombie is body. */
 function notFlesh(z){ return z.mesh.shield?[z.mesh.shield]:[]; }
+/* How far a zombie can have run on between a friend's screen and ours. */
+var CLAIM_REACH=4.5;
 function holeSize(w){ return w.pellets>1?0.05:w.bolt||w.id==="sniper"||w.id==="deagle"?0.1:0.07; }
-export function shootRay(origin,dir,w){
+/* claims: what a friend's own screen says this bullet hit, as [zombie, distance, head, shield]. Their zombies stand where
+   ours were a moment ago, so testing the shot against ours would throw most of their hits away. */
+export function shootRay(origin,dir,w,claims){
   var st=S.G.stats;
   var predict=(NET.mode==="guest");
-  var summary={hits:0,head:false,kill:false,dmg:0,point:null};
+  var summary={on:[],hits:0,head:false,kill:false,dmg:0,point:null};
   /* world blockers */
   var wall=solidRay(origin,dir,w.reach||140), blockT=wall?wall.t:w.reach||140;
   /* barrels */
@@ -238,7 +244,12 @@ export function shootRay(origin,dir,w){
   if (isPvp()&&!NET.currentOwner) enemy=ffaTrace(origin,dir,Math.min(blockT,barrelT));
   /* zombies sorted by distance */
   var hits=[];
-  S.G.zombies.forEach(function(z){
+  if (claims) claims.forEach(function(c){
+    var z=S.G.zombies.filter(function(q){ return q.netId===c[0]&&!q.dead; })[0];
+    if (!z||!(c[1]>0)||Math.hypot(origin.x+dir.x*c[1]-z.pos.x,origin.z+dir.z*c[1]-z.pos.z)>CLAIM_REACH+z.radius*2) return;
+    hits.push({z:z,t:c[1],head:!!c[2],shield:!!c[3]});
+  });
+  else S.G.zombies.forEach(function(z){
     if (z.dead) return;
     var on=hitBody(z.type,z.mesh,origin,dir,{skip:notFlesh(z)}), guard=shieldRay(z,origin,dir);
     if (guard>0&&guard<(on?on.head?on.t:on.t+0.5:1e9)) hits.push({z:z,t:guard,head:false,shield:true});
@@ -248,13 +259,14 @@ export function shootRay(origin,dir,w){
   var maxHits=1+st.pierce+(w.pierce||0), dealt=0, endT=Math.min(blockT,barrelT);
   for (var h=0;h<hits.length&&dealt<maxHits;h++){
     var hit=hits[h];
-    if (hit.t>blockT||hit.t>barrelT) break;
+    if (!claims&&(hit.t>blockT||hit.t>barrelT)) break;
     dealt++;
     endT=hit.t;
     _hitPoint.copy(origin).addScaledVector(dir,hit.t);
     if (predict){
       spawnParticles(bloodPS,_hitPoint.x,_hitPoint.y,_hitPoint.z,7,0x6e120c,2.4,0.5,7);
       if (hit.shield&&!NET.currentOwner) showArmorMark();
+      summary.on.push([hit.z.netId,Math.round(hit.t*100)/100,hit.head?1:0,hit.shield?1:0]);
       summary.hits++; summary.head=summary.head||hit.head;
       summary.point=[_hitPoint.x,_hitPoint.y,_hitPoint.z];
       continue;
@@ -282,9 +294,12 @@ export function shootRay(origin,dir,w){
     endT=enemy.t; dealt++;
     _hitPoint.copy(origin).addScaledVector(dir,enemy.t);
     spawnParticles(bloodPS,_hitPoint.x,_hitPoint.y,_hitPoint.z,8,0x8a0f0a,2.4,0.45,7);
-    S.G.hits++; summary.hits++; summary.head=summary.head||enemy.head;
-    showHitmarker(enemy.head?"head":"");
-    if (enemy.head) sfx.headshot(); else sfx.hit();
+    if (enemy.safe){ showArmorMark(); sfx.clank(); }
+    else {
+      S.G.hits++; summary.hits++; summary.head=summary.head||enemy.head;
+      showHitmarker(enemy.head?"head":"");
+      if (enemy.head) sfx.headshot(); else sfx.hit();
+    }
   }
   if (hitBarrel&&barrelT<=blockT&&(dealt===0||barrelT<endT)){
     endT=barrelT;

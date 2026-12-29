@@ -23,7 +23,7 @@ import { shielded } from "../combat/shield.js";
 import { mapId } from "../modes/layouts";
 import { MOVE } from "../game/movement";
 import { ffaClaim, ffaSpawnAll } from "../modes/ffa.js";
-import { S } from "../core/state.js";
+import { S, isPvp } from "../core/state.js";
 import { $ } from "../core/utils";
 import { AC, fxMix, gunMix, masterGain, mixer, resetMixer, setMixer, uiMix, zombieMix } from "../audio/engine.js";
 import { AK_SAMPLE_IDX, GUN_PROFILES, akBuf, akVoices, gunSoundSel, previewGun } from "../audio/gunSounds.js";
@@ -42,12 +42,12 @@ import { hurtPlayer } from "../entities/player.js";
 import { showKillPop, updateBuffBar } from "../ui/hud.js";
 import { gainXP } from "../game/leveling.js";
 import { buildMetaUI, buyMeta, checkEvolutions, meta, saveMeta, spawnBoss, startObjective } from "../game/meta.js";
-import { NET, NET_VERSION, netSend } from "../net/common.js";
+import { NET, NET_VERSION, netSend, netSendStats } from "../net/common.js";
 import { netCallout } from "../net/players.js";
 import { netCopyToClipboard, netInviteLink } from "../net/lobby.js";
 import { netPackCode, netUnpackCode } from "../net/signaling.js";
 import { netBroadcastStart, netHostAcceptConn, netHostGame, netJoinGame, netLeaveSession, netManualAcceptAnswer, netManualGenerateInvite, netManualHost, netManualJoin, netStartCoop } from "../net/session.js";
-import { netHostHandleMessage } from "../net/messages.js";
+import { netGuestHandleMessage, netHostHandleMessage } from "../net/messages.js";
 import { gameOver, startGame } from "../game/flow.js";
 import { hitBody } from "../combat/bodyHit.js";
 import { liveNades, nadeAreas } from "../combat/grenades.js";
@@ -155,6 +155,7 @@ window.__deadGround.test={
   switchTo:function(i){ S.G.switchT=0; switchWeapon(i); },
   fire:function(){ S.mouseClicked=true; S.mouseDown=true;
     setTimeout(function(){ S.mouseDown=false; },60); },
+  tellHost:netSendStats, trigger:function(on){ if (on&&!S.mouseDown) S.mouseClicked=true; S.mouseDown=!!on; if (on&&!WEAPONS[S.G.weapon].auto) S.mouseClicked=true; },
   giveCores:function(n){ meta.cores+=n; saveMeta(); buildMetaUI(); },
   buy:function(id){ buyMeta(id); },
   setClass:function(c){ meta.cls=c; saveMeta(); buildMetaUI(); },
@@ -217,6 +218,43 @@ window.__deadGround.net={
   host:netHostGame, join:netJoinGame, startCoop:netStartCoop,
   inviteLink:netInviteLink, copyText:netCopyToClipboard,
   leave:function(){ netLeaveSession(false); },
+  /* for tools/netbench.mjs: a connection made by hand, and a player that aims at what is drawn */
+  pipe:function(role,conn){
+    NET.attempt++;                         /* the real ways in stop trying */
+    if (role==="host"){ NET.mode="host"; netHostAcceptConn(conn); return function(m){ netHostHandleMessage(conn,m); }; }
+    netJoinGame("BENCH1"); NET.attempt++; NET.mode="guest"; NET.helloSent=true; NET.hostConn=conn; NET.via="bench"; conn.send({t:"hello",name:"Guest",version:NET_VERSION});
+    return netGuestHandleMessage;
+  },
+  drawn:function(){                          /* chests as they are on this screen right now */
+    var out=Object.keys(NET.avatars).filter(function(id){ return NET.players[id]&&!NET.players[id].dead; }).map(function(id){ return NET.avatars[id]; });
+    if (!isPvp()) out=S.G.zombies.filter(function(z){ return !z.dead; }).map(function(z){ return z.mesh; });
+    return out.map(function(r){ var g=r.torsoG||r.hips, v=new THREE.Vector3(0,r.torsoG?0.2:0.3,0); g.updateWorldMatrix(true,false); return g.localToWorld(v).toArray(); });
+  },
+  steady:function(yaw,pitch){ var G=S.G; S.player.yaw=yaw; S.player.pitch=pitch; ["punchYaw","punchPitch","sprayYaw","sprayPitch","sprayIdx","recoilIdx","spreadBloom"].forEach(function(k){ G[k]=0; }); G.sinceShot=9;
+    S.player.vel.set(0,0,0); WEAPONS.forEach(function(w,i){ if (G.ammo[i]<5) G.ammo[i]=30; }); },
+  hits:function(){ return {shots:S.G.shots,seen:S.G.shotsHit,reg:NET.reg}; },
+  straight:function(){                       /* would a bullet without any spread hit the player in front, and how wide is the spread? */
+    var o=new THREE.Vector3(), d=new THREE.Vector3(), cp=Math.cos(S.player.pitch); camera.getWorldPosition(o);
+    d.set(-Math.sin(S.player.yaw)*cp,Math.sin(S.player.pitch),-Math.cos(S.player.yaw)*cp);
+    var on=Object.keys(NET.avatars).some(function(id){ var av=NET.avatars[id]; return hitBody("man:"+av.character,av,o,d,{exact:true,skip:[av.gunG]}); });
+    return [on,currentSpread()]; },
+  /* rays over a player from `from`, tried against the hit test and against the meshes as drawn */
+  scan:function(from,step){
+    var id=Object.keys(NET.avatars)[0], av=NET.avatars[id], g=av.group, rc=Object.assign(new THREE.Raycaster(),{camera:camera}), o=new THREE.Vector3(from[0],from[1],from[2]), rows=[], both=0, only=0, extra=0;
+    g.updateWorldMatrix(true,true); av.posedAt=0;
+    var side=new THREE.Vector3(g.position.z-o.z,0,-(g.position.x-o.x)).normalize();
+    for (var h=1.95;h>0;h-=step){ var row="";
+      for (var x=-0.5;x<=0.5;x+=step){
+        var d=new THREE.Vector3(g.position.x,g.position.y+h,g.position.z).addScaledVector(side,x).sub(o).normalize();
+        rc.set(o,d);
+        var real=rc.intersectObject(av.hips,true).filter(function(q){ var m=q.object, up=m; while (up){ if (up===av.gunG||!up.visible) return false; up=up.parent; } return m.isMesh&&m.material.depthWrite; }).length>0;
+        var hit=hitBody("man:"+av.character,av,o,d,{exact:true,skip:[av.gunG]});
+        row+=real?(hit?"#":"X"):(hit?"+":"."); if (real&&hit) both++; else if (real) only++; else if (hit) extra++;
+      }
+      rows.push(row); }
+    return {rows:rows,both:both,missed:only,phantom:extra}; },
+  put:function(x,z){ Object.keys(NET.players).forEach(function(id){ if (id!==NET.myId){ NET.players[id].x=x; NET.players[id].z=z; } }); },
+  noShield:function(){ if (S.ffa) Object.keys(S.ffa.stats).forEach(function(id){ var s=S.ffa.stats[id]; s.shield=0; s.hp=100; }); },
   callout:netCallout,
   manualHost:netManualHost,
   manualInvite:netManualGenerateInvite,

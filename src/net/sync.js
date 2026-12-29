@@ -1,3 +1,4 @@
+import { mayFire } from "./fireBudget";
 import { placedBell } from "../audio/bell.js";
 import { squadLevel } from "../game/leveling.js";
 import { setHold } from "./hold.js";
@@ -698,6 +699,7 @@ export function netApplyReward(msg){
   updateHUD(); updateWeaponUI();
 }
 /* ---- host: guest action handlers ---- */
+function tally(ok,why){ var r=NET.reg; r.got++; if (ok) r.ok++; else r.why[why]=(r.why[why]||0)+1; }
 export function netHostHandleShot(pl,msg){
   if (!S.G||S.G.over||pl.dead) return;          /* downed players may still shoot */
   var wi=msg.weapon|0;
@@ -706,10 +708,9 @@ export function netHostHandleShot(pl,msg){
   if (w.melee||w.grenade) return;
   if (pl.unlocked&&!pl.unlocked[wi]) return;
   var now=S.perfNow;
-  var rate=w.rate*(pl.stats?pl.stats.rateMul:1)*1.5;
-  if (w.id==="pistol"&&pl.stats&&pl.stats.akimbo) rate*=1.4;
-  if (NET.lastShotAt[pl.id]&&now-NET.lastShotAt[pl.id]<0.72/rate) return;
-  NET.lastShotAt[pl.id]=now;
+  /* akimbo, adrenaline and overdrive all speed a gun up */
+  var rate=w.rate*(pl.stats?pl.stats.rateMul:1)*(w.id==="pistol"&&pl.stats&&pl.stats.akimbo?2.4:1.7);
+  if (!mayFire(NET.shotBudget,pl.id+"|"+wi,now,rate)){ if (!isPvp()) tally(0,"too soon"); return; }
   var origin=new THREE.Vector3(msg.origin[0],msg.origin[1],msg.origin[2]);
   var eyeDist=Math.hypot(origin.x-pl.x,origin.z-pl.z);
   if (eyeDist>3.2||Math.abs(origin.y-(pl.y+1.62))>2.6){
@@ -723,16 +724,17 @@ export function netHostHandleShot(pl,msg){
   if (arm&&!pl.downed) arm.flash.getWorldPosition(_muzzleWorld);
   var total={hits:0,head:false,kill:false,dmg:0,point:null};
   netWithGuestCtx(pl,function(){
-    dirs.forEach(function(da){
+    dirs.forEach(function(da,n){
       var dir=new THREE.Vector3(da[0],da[1],da[2]);
       if (dir.lengthSq()<0.01) return;
       dir.normalize();
-      var s=shootRay(origin,dir,w);
+      var s=shootRay(origin,dir,w,Array.isArray(msg.on)&&!isPvp()?(Array.isArray(msg.on[n])?msg.on[n]:[]).slice(0,12):null);
       if (s){ total.hits+=s.hits; total.head=total.head||s.head;
         total.kill=total.kill||s.kill; total.dmg+=s.dmg;
         if (s.point) total.point=s.point; }
     });
   });
+  if (!isPvp()) tally(total.hits,"missed");
   if (total.hits>0) netSendTo(pl.id,{t:"hitconf",head:total.head,
     kill:total.kill,dmg:Math.round(total.dmg),point:total.point});
   netBroadcast({t:"shotfx",id:pl.id,weapon:wi,
