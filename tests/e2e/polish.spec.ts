@@ -516,7 +516,7 @@ test('players are the CT and T characters, by team, holding the gun they carry',
   await expect.poll(async () => (await net()).characters.filter((c: string) => c === 'soldier').length, slow).toBe(expected);
   const { characters } = await net();
   const arms = (side: string) => page.evaluate(([id, s]) => (window as any).__deadGround.test.match((f: any) => { f.df.teams[id!] = s; }), [mine, side]);
-  const tan = () => page.evaluate(() => (window as any).__deadGround.test.tanArms());
+  const tan = () => page.evaluate(() => (window as any).__deadGround.test.soldierArms());
   await arms('ct');
   await expect.poll(tan, slow).toBe(true); // your own arms match the soldier
   await arms('t');
@@ -1259,7 +1259,7 @@ test('defusal pays each side for the round, for kills by weapon, and more after 
 
 test('against zombies everyone is the soldier, and he is one of the looks in free for all', async ({ page }) => {
   const seen = () => page.evaluate(() => (window as any).__deadGround.net.state().characters);
-  const tan = () => page.evaluate(() => (window as any).__deadGround.test.tanArms());
+  const tan = () => page.evaluate(() => (window as any).__deadGround.test.soldierArms());
   await squad(page, 'zombies');
   await expect.poll(seen, slow).toEqual(['soldier']);
   await expect.poll(tan, slow).toBe(true);

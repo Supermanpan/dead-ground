@@ -62,6 +62,7 @@ function recolour(m,tint){
 /** The meshes of a gun by part: body, mag, action (or the kinds of grenade). */
 export function partsOf(name){
   var out={};
+  if (!models[name]) return out;
   models[name].traverse(function(o){ if (o.isMesh) out[o.name.split("_")[1]]=o; });
   return out;
 }

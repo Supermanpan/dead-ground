@@ -183,6 +183,8 @@ def spread(image, size, steps=8, rest=None):
     image.pixels.foreach_get(a)
     a = a.reshape(size, size, 4)
     full = a[..., 3] > .5
+    if image.colorspace_settings.name == 'Non-Color':  # these pictures are never black, and come out of the baker marked as full everywhere
+        full = a[..., :3].sum(-1) > .05
     for _ in range(steps):
         total, n = np.zeros_like(a[..., :3]), np.zeros((size, size), np.float32)
         for dy, dx in ((0, 1), (0, -1), (1, 0), (-1, 0)):

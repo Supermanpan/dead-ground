@@ -31,7 +31,7 @@ import { onHold } from "../net/hold.js";
 import { spectateTick } from "../entities/spectate.js";
 import { netCharacter, netUpdateSquadHUD } from "../net/players.js";
 import { SOLDIER } from "../render/characters.js";
-import { tanArms } from "../render/reloadRig.js";
+import { soldierArms } from "../render/reloadRig.js";
 import { netUpdateGuestWorld } from "../net/sync.js";
 import { netTick } from "../net/messages.js";
 import { updateDamageDir } from "../ui/damageDir.js";
@@ -155,7 +155,7 @@ function tick(now,unseen){
         }
       }
       netTick(dt);
-      tanArms(netCharacter(NET.myId||"p0")===SOLDIER);      /* your arms match what everyone else sees */
+      soldierArms(netCharacter(NET.myId||"p0")===SOLDIER);      /* your arms match what everyone else sees */
       updateCameraAndGun(dt);
       updateDmgNumbers(dt);
       updateDamageDir(dt);

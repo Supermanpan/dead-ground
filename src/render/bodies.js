@@ -118,7 +118,7 @@ function armWidth(g){
   for (var i=0;i<p.count;i++) if (Math.abs(p.getY(i)+0.15)<0.03) r=Math.max(r,Math.hypot(p.getX(i),p.getZ(i)));
   return r+0.002;
 }
-export function dressBodies(){ return loadModels("players",function(name){ if (name!=="fparms") dress(name); else dressHands(); }); }
+export function dressBodies(){ return loadModels("players",function(name){ if (name.indexOf("fp")!==0) dress(name); else dressHands(); }); }
 
 function fill(av,plan){
   av.pieces.forEach(function(o){ o.parent.remove(o); });

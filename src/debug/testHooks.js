@@ -1,5 +1,5 @@
 import { gunModels, muzzleFlash } from "../render/guns.js";
-import { armsAreTan } from "../render/reloadRig.js";
+import { armsAreSoldier } from "../render/reloadRig.js";
 import { removeZombie } from "../entities/zombies.js";
 import { PLACE } from "../world/place.js";
 import { warming } from "../render/warmUp.js";
@@ -134,7 +134,7 @@ window.__deadGround.test={
     gm.group.localToWorld(end); gm.group.localToWorld(far).project(camera);
     var last=tracers.filter(function(t){ return t.mesh.visible&&t.fly; }).sort(function(a,b){ return a.t-b.t; })[0];
     return {end:end.toArray(),at:[far.x,far.y],flash:muzzleFlash.getWorldPosition(new THREE.Vector3()).toArray(),tracer:last?last.from.toArray():null}; },
-  bombOnMap:function(){ return bombOnMap(); }, tanArms:function(){ return armsAreTan(); },
+  bombOnMap:function(){ return bombOnMap(); }, soldierArms:function(){ return armsAreSoldier(); },
   /* look at a match map without starting a match */
   arena:function(mode,id){ S.mapId=id; setArena(mode); },
   floor:function(x,z){ return groundHeightAt(x,z,99); },
