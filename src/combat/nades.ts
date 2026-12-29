@@ -25,6 +25,8 @@ export function nextNade(bag: NadeBag, from: NadeKind): NadeKind {
   return from;
 }
 
+/** Scales how long every flash lasts. 1 is a full flash of about 6 seconds. */
+const FLASH_TIME = 0.7;
 /** Metres a flashbang still reaches your eyes. */
 export const FLASH_REACH = 60;
 /**
@@ -36,5 +38,5 @@ export function flashBlind(distance: number, facing: number): { white: number; h
   const near = Math.min(1, 1.25 - distance / 75);
   const seen = facing > 0.45 ? 1 : facing > -0.2 ? 0.5 : 0.18;
   const power = near * seen;
-  return { white: Math.min(1, 0.25 + power * 1.1), hold: 2.6 * power * power, fade: 0.7 + 2.9 * power };
+  return { white: Math.min(1, 0.25 + power * 1.1), hold: FLASH_TIME * 2.6 * power * power, fade: FLASH_TIME * (0.7 + 2.9 * power) };
 }

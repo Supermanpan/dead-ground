@@ -40,8 +40,8 @@ describe('Counter-Strike 2 damage to somebody without armour', () => {
 describe('flashbang', () => {
   it('blinds from far away and for a long time, less from the side and hardly with your back to it', () => {
     const near = flashBlind(8, 1), far = flashBlind(40, 1);
-    expect(near.hold + near.fade).toBeGreaterThan(5.5);
-    expect(far.hold + far.fade).toBeGreaterThan(3);
+    expect(near.hold + near.fade).toBeCloseTo(4.34, 1);
+    expect(far.hold + far.fade).toBeGreaterThan(2.1);
     expect(flashBlind(8, 0).hold).toBeLessThan(near.hold / 2);
     expect(flashBlind(8, -1).hold).toBeLessThan(0.2);
     expect(flashBlind(70, 1).fade).toBe(0);
