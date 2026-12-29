@@ -3,7 +3,6 @@ import { difficulty } from "../game/difficulty";
 import { mapId, mapName } from "../modes/layouts";
 import { loadModels } from "../render/models.js";
 import { chooseTeam } from "../modes/defuse.js";
-import { OUTLINE_COLORS, outlineSetting, setOutline } from "../render/outline.js";
 import { S } from "../core/state.js";
 import { $ } from "../core/utils";
 import { buildMetaUI, meta, saveMeta } from "../game/meta.js";
@@ -155,24 +154,4 @@ export function initUiMenu() {
   });
   buildMetaUI();
 })();
-}
-
-export function initOutlinePicker(){
-  var box=$("outlinecolors"), custom=$("outlinecustom"), on=$("outlineon");
-  function sync(){
-    custom.value=outlineSetting.color; on.checked=outlineSetting.on;
-    Array.prototype.forEach.call(box.children,function(b){
-      b.setAttribute("aria-pressed",String(b.dataset.color===outlineSetting.color));
-    });
-  }
-  OUTLINE_COLORS.forEach(function(c){
-    var b=document.createElement("button");
-    b.type="button"; b.className="swatch"; b.dataset.color=c; b.style.background=c;
-    b.setAttribute("aria-label","Outline colour "+c);
-    b.addEventListener("click",function(){ setOutline(c,true); sync(); });
-    box.appendChild(b);
-  });
-  custom.addEventListener("input",function(){ setOutline(custom.value,true); sync(); });
-  on.addEventListener("change",function(){ setOutline(null,on.checked); sync(); });
-  sync();
 }

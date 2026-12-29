@@ -8,6 +8,8 @@ import { obstacles } from "../render/renderer.js";
 import { viewmodel } from "../render/guns.js";
 import { isPvp } from "../core/state.js";
 import { restGun } from "../combat/restGun.js";
+import { assistsFor } from "./scoreRules";
+import { drawBombIcon } from "./bombIcon.js";
 import { mayFire } from "../net/fireBudget";
 import { hitBody } from "../combat/bodyHit.js";
 import { rayBox } from "../game/collision.js";
@@ -40,7 +42,8 @@ export function ids(){
 }
 export function stat(id){
   return S.ffa.stats[id]||(S.ffa.stats[id]={hp:MAX_HP,kills:0,deaths:0,dead:false,respawnT:0,
-    shield:0,lastHurt:-99,lastShot:{},lastBlast:0});
+    shield:0,lastHurt:-99,lastShot:{},lastBlast:0,
+    assists:0,dmg:0,heads:0,mvps:0,ping:0,by:{},roundKills:0,roundDmg:0});
 }
 export function nameOf(id){
   if (id===me()) return NET.myName||"You";
@@ -92,7 +95,7 @@ export function ffaSpawn(id){
   var enemies=ids().filter(function(o){ return o!==id&&!stat(o).dead; }).map(position).filter(Boolean);
   var sp=pickSpawn(ffaSpawns(S.mapId),enemies,Math.random());
   var s=stat(id);
-  s.hp=MAX_HP; s.dead=false; s.shield=SPAWN_SHIELD; s.respawnT=0;
+  s.hp=MAX_HP; s.dead=false; s.shield=SPAWN_SHIELD; s.respawnT=0; s.by={};
   var msg={t:"ffaSpawn",x:sp.x,z:sp.z,yaw:Math.atan2(sp.x,sp.z)};
   if (id===me()){ applySpawn(msg); return; }
   var pl=NET.players[id];
@@ -197,6 +200,10 @@ function applyHit(attacker,m){
 export function applyDamage(attacker,target,dmg,from,weapon,head){
   var t=stat(target);
   if (!(dmg>0)||t.dead) return;
+  if (attacker!==target&&!(isDefuse()&&sameTeam(attacker,target))){       /* for the scoreboard */
+    var done=Math.min(dmg,t.hp), a=stat(attacker);
+    a.dmg+=done; a.roundDmg+=done; t.by[attacker]=(t.by[attacker]||0)+done;
+  }
   t.hp-=dmg; t.lastHurt=S.perfNow;
   var hurt={t:"ffaHurt",x:from.x,z:from.z};
   if (target===me()) applyHurt(hurt); else netSendTo(target,hurt);
@@ -206,7 +213,11 @@ export function applyDamage(attacker,target,dmg,from,weapon,head){
 function kill(killer,victim,weapon,head){
   var v=stat(victim);
   v.hp=0; v.dead=true; v.deaths++; v.respawnT=RESPAWN_SECONDS;
-  if (killer!==victim) stat(killer).kills++;
+  if (killer!==victim){
+    var k=stat(killer); k.kills++; k.roundKills++; if (head) k.heads++;
+    assistsFor(v.by,killer,victim).forEach(function(id){ stat(id).assists++; });
+  }
+  v.by={};
   if (isDefuse()) dfOnKill(killer,victim);
   var gun=weapon==="he"?"Frag":weapon==="bomb"?"Bomb":(WEAPONS.filter(function(x){ return x.id===weapon; })[0]||{}).name;
   feedItem(killer===victim?nameOf(victim)+" blew themselves up"
@@ -246,6 +257,7 @@ export function ffaGuestMessage(m){
     Object.keys(m.stats||{}).forEach(function(id){
       var v=m.stats[id], s=stat(id);
       s.hp=v[0]; s.kills=v[1]; s.deaths=v[2]; s.dead=!!v[3]; s.shield=v[4]?1:0;
+      s.assists=v[5]||0; s.dmg=v[6]||0; s.heads=v[7]||0; s.mvps=v[8]||0; s.ping=v[9]||0;
     });
     mirror();
   }
@@ -326,6 +338,7 @@ export function ffaTick(dt){
         if (s.respawnT<=0) ffaSpawn(id);
       } else if (S.perfNow-s.lastHurt>REGEN_DELAY&&s.hp<MAX_HP){
         s.hp=Math.min(MAX_HP,s.hp+REGEN_PER_SECOND*dt);
+        if (s.hp>=MAX_HP) s.by={};
       }
     });
     mirror();
@@ -333,7 +346,8 @@ export function ffaTick(dt){
     if (sendT<=0&&NET.mode==="host"){
       sendT=0.1;
       var stats={};
-      ids().forEach(function(id){ var s=stat(id); stats[id]=[Math.ceil(s.hp),s.kills,s.deaths,s.dead?1:0,s.shield>0?1:0]; });
+      ids().forEach(function(id){ var s=stat(id); stats[id]=[Math.ceil(s.hp),s.kills,s.deaths,s.dead?1:0,s.shield>0?1:0,
+        s.assists,Math.round(s.dmg),s.heads,s.mvps,Math.round((NET.players[id]||{}).lag||0)]; });
       netBroadcast({t:"ffaState",time:Math.ceil(S.ffa.time),stats:stats,df:S.ffa.df});
     }
     if (!isDefuse()&&S.ffa.time<=0) endMatch();
@@ -392,10 +406,18 @@ function drawMap(){
     else if (pl.seenT>0) dot(pl.x,pl.z,"#ff3b30",3.5);
   });
   var d=isDefuse()&&S.ffa.df;
-  if (d&&(d.bomb.planted||(teamOf(me())==="t"&&!d.bomb.carrier))) dot(d.bomb.x,d.bomb.z,"#ff1f10",4.5);
   var eye=S.spec||{x:S.player.pos.x,z:S.player.pos.z,yaw:S.player.yaw};
   g.save(); g.translate(at(eye.x),at(eye.z)); g.rotate(-eye.yaw);
   g.fillStyle="#ffffff"; g.strokeStyle="#000";
   g.beginPath(); g.moveTo(0,-6); g.lineTo(4,5); g.lineTo(-4,5); g.closePath(); g.stroke(); g.fill();
   g.restore();
+  var b=bombOnMap(), at2=b&&b.id&&b.id!==me()?NET.players[b.id]:null;
+  if (b) drawBombIcon(g,at(b.id===me()?S.player.pos.x:at2?at2.x:b.x),at(b.id===me()?S.player.pos.z:at2?at2.z:b.z),W,b.how,S.perfNow);
+}
+/* What the minimap shows you of the bomb: terrorists always know where it is, the other side once it is planted. */
+export function bombOnMap(){
+  var d=isDefuse()&&S.ffa&&S.ffa.df;
+  if (!d||(!d.bomb.planted&&(teamOf(me())!=="t"||d.phase==="over"||!d.had.t))) return null;
+  var b=d.bomb;
+  return {x:b.x,z:b.z,id:b.carrier,how:b.planted?"planted":b.carrier?"carried":"dropped"};
 }

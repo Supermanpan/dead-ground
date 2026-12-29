@@ -1,6 +1,5 @@
 import { showSpread } from "../ui/crosshairMenu.js";
 import { placeDot, showRedDot } from "./redDot.js";
-import { updateOutlines } from "./outline.js";
 import * as THREE from "three";
 import { S } from "../core/state.js";
 import { $, REDUCED, clamp, lerp, rand } from "../core/utils";
@@ -21,7 +20,6 @@ function pumpStroke(p){       /* back, hold, forward */
 
 var cocked=0;
 export function updateCameraAndGun(dt){
-  updateOutlines();
   var feel=REDUCED?SPRINT_CALM:SPRINT_FEEL, run=shape(S.G.sprintK||0)*(1-S.G.ads);
   var bobY=0,bobX=0;
   var spd=Math.hypot(S.player.vel.x,S.player.vel.z);

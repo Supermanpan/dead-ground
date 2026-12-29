@@ -1,4 +1,4 @@
-/* Held Tab: how the run is going, what you carry and the skills you have picked. */
+/* Held Tab: the scoreboard in a match; in a zombie run also what you carry and the skills you have picked. */
 import { S, isPvp } from "../core/state.js";
 import { $, fmtTime } from "../core/utils";
 import { WEAPONS } from "../game/state.js";
@@ -6,6 +6,8 @@ import { UPGRADES, magSize } from "../game/upgrades.js";
 import { LEGENDARY } from "../game/meta.js";
 import { ATTACHMENTS, has } from "../game/attachments";
 import { difficulty } from "../game/difficulty";
+import { drawScoreboard, drawSquad } from "./scoreboard.js";
+import { mapName } from "../modes/layouts";
 
 var COLORS={fire:"#ff9a52",storm:"#ffe97a",frost:"#8fe6ff",acid:"#b7f35a",void:"#cf9aff",
   weapon:"#ffb04e",survival:"#ff8a80",tech:"#7df0dd"};
@@ -25,30 +27,27 @@ function tile(parent,label,value){
 export function tabOpen(){ return open; }
 export function showTabScreen(on){
   open=!!(on&&S.G&&!S.inMenu&&!S.leveling&&!S.shopOpen&&!S.paused);
-  $("tabscreen").classList.toggle("hidden",!open);
+  $("tabscreen").classList.toggle("hidden",!open); document.body.classList.toggle("tabbed",open);
   if (open) renderTabScreen();
 }
 export function renderTabScreen(){
   if (!open||!S.G) return;
   var G=S.G, pvp=isPvp();
-  $("tab-title").textContent=pvp?"Match stats":"Wave "+G.wave+" · "+difficulty(S.difficulty).label;
+  $("tab-run").classList.toggle("hidden",pvp);
+  if (pvp){ if (S.ffa) drawScoreboard(); return; }
+  $("tab-title").textContent=mapName(S.gameMode,S.mapId);
+  $("tab-sub").textContent="Zombie Survival · Wave "+G.wave+" · "+difficulty(S.difficulty).label;
+  $("tab-clock").textContent=fmtTime(G.t); $("tab-clock").className="";
+  drawSquad();
   var stats=$("tab-stats"); stats.textContent="";
   var acc=G.shots?Math.min(100,Math.round(100*G.shotsHit/G.shots)):0;
-  if (!pvp){
-    tile(stats,"Kills",G.kills);
-    tile(stats,"Headshot hits",G.headHits);
-    tile(stats,"Accuracy",acc+"%");
-    tile(stats,"Damage",Math.round(G.damageDone));
-    tile(stats,"Time",fmtTime(G.t));
-    tile(stats,"Coins",G.coins);
-    tile(stats,"Level",G.level);
-    tile(stats,"Next level",Math.max(0,Math.ceil(G.xpNext-G.xp))+" XP");
-  } else {
-    var board=$("ffa-board");
-    tile(stats,"Accuracy",acc+"%");
-    tile(stats,"Time",fmtTime(G.t));
-    el("div","tboard",board?board.innerText:"",stats);
-  }
+  tile(stats,"Kills",G.kills);
+  tile(stats,"Headshot hits",G.headHits);
+  tile(stats,"Accuracy",acc+"%");
+  tile(stats,"Damage",Math.round(G.damageDone));
+  tile(stats,"Coins",G.coins);
+  tile(stats,"Level",G.level);
+  tile(stats,"Next level",Math.max(0,Math.ceil(G.xpNext-G.xp))+" XP");
   var guns=$("tab-guns"); guns.textContent="";
   WEAPONS.forEach(function(w,i){
     if (!G.unlocked[i]) return;
@@ -71,7 +70,7 @@ export function renderTabScreen(){
     el("b","",u.name+(u.max>1?"  ·  Lv "+lv:""),body);
     el("small","",u.desc,body);
   });
-  if (!skills.children.length) el("p","tempty",pvp?"No skills in a match.":"No skills yet. Level up to pick one.",skills);
+  if (!skills.children.length) el("p","tempty","No skills yet. Level up to pick one.",skills);
 }
 export function initTabScreen(){
   window.addEventListener("blur",function(){ showTabScreen(false); });

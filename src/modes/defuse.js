@@ -27,6 +27,7 @@ import { clearNades } from "../combat/grenades.js";
 import { ZEUS } from "../game/arsenal";
 import { buyClock, buyMenuNewMatch, buyMenuRound, closeBuyMenu, noteBought, registerShop, renderBuyMenu } from "./buyMenu.js";
 import { chargeZeus } from "./ffaBuy.js";
+import { mostValuable } from "./scoreRules";
 import { drawDrops } from "./drops.js";
 import { groundHeightAt } from "../world/zones.js";
 
@@ -72,7 +73,7 @@ export function dfReset(){
 export function dfSetup(){
   buyMenuNewMatch();
   dfReset();
-  S.ffa.df={round:0,phase:"freeze",t:FREEZE_SECONDS,score:{ct:0,t:0},teams:{},money:{},kit:{},dot:{},use:{},guns:{},drops:[],
+  S.ffa.df={hist:[],round:0,phase:"freeze",t:FREEZE_SECONDS,score:{ct:0,t:0},teams:{},money:{},kit:{},dot:{},use:{},guns:{},drops:[],
     had:{ct:0,t:0},bomb:{carrier:null,x:0,y:0,z:0,planted:false,site:null},prog:0,who:null,need:1};
 }
 export function dfStartMatch(){
@@ -97,7 +98,7 @@ function startRound(wipe){
     var map=defuseLayout(S.mapId);
     var cell=map.SPAWNS[side][count[side]++%map.SPAWNS[side].length];
     var x=map.cellX(cell[0]), z=map.cellZ(cell[1]);
-    s.hp=100; s.dead=false; s.shield=0; s.spawned=true;
+    s.hp=100; s.dead=false; s.shield=0; s.spawned=true; s.by={}; s.roundKills=0; s.roundDmg=0;
     var msg={t:"ffaSpawn",x:x,z:z,yaw:map.YAW[side],fresh:fresh};
     if (id===me()) dfSpawn(msg);
     else {
@@ -175,8 +176,13 @@ function dropBomb(at){
   b.carrier=null;
   if (at){ b.x=at.x; b.z=at.z; b.y=groundHeightAt(at.x,at.z,at.y||0); }
 }
-function endRound(side,why){
+/* how: elim, bomb, defuse or time. hero planted or defused the bomb that won it. */
+function endRound(side,why,how,hero){
   var d=df();
+  d.hist.push(side+":"+how);
+  var mvp=mostValuable(ids().filter(function(id){ return teamOf(id)===side; }).map(function(id){
+    var s=stat(id); return {id:id,kills:s.roundKills,damage:s.roundDmg}; }),hero);
+  if (mvp) stat(mvp).mvps++;
   d.phase="over"; d.t=OVER_SECONDS; d.use={}; d.prog=0; d.who=null;
   d.score[side]++;
   ids().forEach(function(id){
@@ -248,7 +254,7 @@ function hostTick(dt){
       if (d.who!==c){ d.who=c; d.prog=0; }
       d.need=PLANT_SECONDS; d.prog+=dt;
       if (d.prog>=PLANT_SECONDS){
-        b.planted=true; b.site=site; b.x=p.x; b.y=p.y||0; b.z=p.z; b.carrier=null;
+        b.planted=true; b.by=c; b.site=site; b.x=p.x; b.y=p.y||0; b.z=p.z; b.carrier=null;
         d.phase="planted"; d.t=BOMB_SECONDS; d.prog=0; d.who=null;
         d.money[c]=pay(d.money[c]||0,PLANT_MONEY);
         announce("Bomb planted","Site "+site+" — "+BOMB_SECONDS+" seconds");
@@ -261,7 +267,7 @@ function hostTick(dt){
     if (who){
       if (d.who!==who){ d.who=who; d.prog=0; }
       d.need=d.kit[who]?KIT_DEFUSE_SECONDS:DEFUSE_SECONDS; d.prog+=dt;
-      if (d.prog>=d.need&&d.t>0){ b.planted=false; endRound("ct","Bomb defused by "+nameOf(who)); return; }
+      if (d.prog>=d.need&&d.t>0){ b.planted=false; endRound("ct","Bomb defused by "+nameOf(who),"defuse",who); return; }
     } else { d.who=null; d.prog=0; }
   }
   var win=roundWinner({phase:d.phase,t:d.t,aliveT:alive("t").length,aliveCt:alive("ct").length,
@@ -269,8 +275,9 @@ function hostTick(dt){
   if (!win) return;
   var why=win==="ct"?(d.t<=0?"Time ran out":"Terrorists eliminated")
     :(d.phase==="planted"&&d.t<=0?"The bomb exploded":"Counter-Terrorists eliminated");
-  if (d.phase==="planted"&&d.t<=0){ b.planted=false; explode(); }
-  endRound(win,why);
+  var blown=d.phase==="planted"&&d.t<=0;
+  if (blown){ b.planted=false; explode(); }
+  endRound(win,why,blown?"bomb":win==="ct"&&d.t<=0?"time":"elim",blown?b.by:null);
 }
 
 /* ---- messages ---- */

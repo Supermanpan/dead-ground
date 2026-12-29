@@ -272,20 +272,16 @@ test('a run starts with only the pistol, and the dealer points to the guns', asy
   expect((await hooks(page)).unlocked[0]).toBe(true);
 });
 
-test('sensitivity can be typed and the outline colour is remembered', async ({ page }) => {
+test('sensitivity can be typed and is remembered', async ({ page }) => {
   await open(page);
   const tab = () => page.locator('.tabs [data-tab="settings"], [data-tab="settings"]').first().click();
   await tab();
   const box = page.locator('#start .sensnum');
   await box.fill('0.35');
   await expect(page.locator('#start .sensslider')).toHaveValue('0.35');
-  await expect(page.locator('#outlineon')).not.toBeChecked(); // off until you ask for it
-  await page.locator('.swatch[data-color="#00f0ff"]').click();
-  await expect(page.locator('#outlineon')).toBeChecked();
   await page.reload();
   await tab();
   await expect(box).toHaveValue('0.35');
-  await expect(page.locator('#outlinecustom')).toHaveValue('#00f0ff');
 });
 
 test('bomb defusal: buy, plant at a site and the bomb wins the round', async ({ page }) => {

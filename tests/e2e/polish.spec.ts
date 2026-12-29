@@ -186,7 +186,7 @@ test('sprint can be set to toggle, and every setting is in the Esc menu', async 
   await deploy(page);
   await page.keyboard.press('p');
   await expect(page.locator('#paused')).toBeVisible();
-  for (const id of ['#outlineon', '#fovmenu', '#sens3', '#mixbtn1', '#soundbtn1']) await expect(page.locator(`#paused ${id}`)).toBeVisible();
+  for (const id of ['#fovmenu', '#sens3', '#mixbtn1', '#soundbtn1']) await expect(page.locator(`#paused ${id}`)).toBeVisible();
   await page.locator('#paused [data-sprint="toggle"]').click();
   await page.locator('#resumebtn').click();
   await expect.poll(async () => (await hooks(page)).locked, slow).toBe(true);
@@ -1185,4 +1185,31 @@ test('a friend hits the zombie they saw, though it has run on since', async ({ p
   expect(got.claimed).toBeGreaterThan(0);
   expect(got.missed).toBe(0);
   expect(got.far).toBe(0);
+});
+
+test('the scoreboard counts damage, assists and rounds, and the map shows the bomb to the right team', async ({ page }) => {
+  await squad(page, 'defuse');
+  const call = (fn: string, ...args: any[]) => page.evaluate(([f, a]) => (window as any).__deadGround.test[f as string](...(a as any[])), [fn, args]);
+  const teams = async () => (await hooks(page)).ffa.df;
+  await expect.poll(async () => (await teams())?.phase, slow).toBe('freeze');
+  const d = await teams();
+  const [mine, ann] = ['Host', 'Ann'].map((n) => Object.keys(d.teams).find((id) => (id === 'p0') === (n === 'Host'))!) as [string, string];
+  // whoever is not on the terrorists' side is told nothing until the bomb is down
+  expect(((await call('bombOnMap')) !== null)).toBe(d.teams[mine] === 't');
+  await page.evaluate(([id]) => (window as any).__deadGround.test.match((f: any) => { f.df.phase = 'live'; f.df.t = 90; f.df.bomb.carrier = id; }), [d.teams[mine] === 't' ? mine : ann]);
+  await page.evaluate((id) => { (window as any).say({}); (window as any).guest.send({ t: 'ffaHit', target: id, weapon: 'rifle', hit: { leg: 1 } }); }, mine);
+  await expect.poll(async () => (await hooks(page)).ffa.stats[ann].dmg, slow).toBeGreaterThan(10);
+  await expect.poll(() => page.evaluate(() => (window as any).sent('ffaState').pop()?.stats && Object.values((window as any).sent('ffaState').pop().stats).some((v: any) => v[6] > 10)), slow).toBe(true);
+  await page.keyboard.down('Tab');
+  await expect(page.locator('.sbteam.ct')).toBeVisible();
+  await expect(page.locator('.sbteam.t')).toBeVisible();
+  await expect(page.locator('.sbround')).toHaveCount(15);
+  await expect(page.locator('#tab-run')).toBeHidden();
+  await expect(page.locator('.sbteam tr', { hasText: 'Ann' })).not.toContainText('$'); // their money is theirs to know
+  await expect(page.locator('.sbteam tr', { hasText: 'Host' })).toContainText('$');
+  await page.evaluate(() => (window as any).__deadGround.test.match((f: any) => { f.df.phase = 'planted'; f.df.t = 30; f.df.bomb.planted = true; f.df.bomb.carrier = null; }));
+  expect((await call('bombOnMap')).how).toBe('planted');
+  await page.evaluate(() => (window as any).__deadGround.test.match((f: any) => { f.df.t = 0.01; }));
+  await expect(page.locator('.sbround svg.w-t')).toHaveCount(1, slow); // the round the bomb won
+  await page.keyboard.up('Tab');
 });

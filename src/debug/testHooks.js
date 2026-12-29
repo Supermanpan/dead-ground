@@ -22,7 +22,7 @@ import { solidRay, wallBetween } from "../world/shotWorld.js";
 import { shielded } from "../combat/shield.js";
 import { mapId } from "../modes/layouts";
 import { MOVE } from "../game/movement";
-import { ffaClaim, ffaSpawnAll } from "../modes/ffa.js";
+import { bombOnMap, ffaClaim, ffaSpawnAll } from "../modes/ffa.js";
 import { S, isPvp } from "../core/state.js";
 import { $ } from "../core/utils";
 import { AC, fxMix, gunMix, masterGain, mixer, resetMixer, setMixer, uiMix, zombieMix } from "../audio/engine.js";
@@ -126,6 +126,8 @@ window.__deadGround.state=function(){
     upgrades:UPGRADES.map(function(u){return u.id;})};
 };
 window.__deadGround.test={
+  /* change the match in play, and what the minimap says about the bomb */
+  match:function(fn){ fn(S.ffa); }, bombOnMap:function(){ return bombOnMap(); },
   /* look at a match map without starting a match */
   arena:function(mode,id){ S.mapId=id; setArena(mode); },
   floor:function(x,z){ return groundHeightAt(x,z,99); },

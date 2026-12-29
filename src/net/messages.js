@@ -234,6 +234,7 @@ export function netHostHandleMessage(conn,msg){
       netCheckTeamWipe();
       break;
     case "ping":
+      pl.lag=clamp(Number(msg.p)||0,0,999);
       netSendTo(pl.id,{t:"pong",ts:msg.ts});
       break;
     case "picked": pl.leveling=false; break;
@@ -481,7 +482,7 @@ export function netTick(dt){
     }
     NET.pingT-=dt;
     if (NET.pingT<=0){ NET.pingT=2;
-      netSend({t:"ping",ts:performance.now()}); }
+      netSend({t:"ping",ts:performance.now(),p:Math.round(NET.ping)}); }
     return;
   }
   /* host */
