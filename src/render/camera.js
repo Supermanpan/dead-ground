@@ -5,6 +5,8 @@ import { S } from "../core/state.js";
 import { $, REDUCED, clamp, lerp, rand } from "../core/utils";
 import { camera } from "./renderer.js";
 import { bombWork } from "./bombHands.js";
+import { showAttachments } from "./attachView.js";
+import { sharpenGun } from "./gunDress.js";
 import { akimboModel, dualModel, flashCore, flashLight, flashSprite, gunModels, viewmodel } from "./guns.js";
 import { gunKickTick, initCases, slideBack } from "./gunKick.js";
 import { reloadMove } from "./reloadMoves.js";
@@ -115,6 +117,7 @@ export function updateCameraAndGun(dt){
     second.group.position.set(-gm.group.position.x,gm.group.position.y,gm.group.position.z);
     second.group.rotation.set(gm.group.rotation.x,-gm.group.rotation.y,-gm.group.rotation.z);
   }
+  sharpenGun(w.id,S.perfNow); showAttachments(w,S.G.weapon,second);
   settleShots(); updateLaserSight(gm); placeDot(gm,adsT);
   var slides=!!gm.anim&&!gm.anim.swing&&!STILL[w.id];          /* a belt cover, a cylinder or a cocking handle stays put */
   poseParts(gm,move,{id:w.nade?"nade":w.id,gun:S.G.weapon,t:pose.t,rp:rp,cp:cp,pump:works?cycle:slides?slideBack(false):0,pump2:slides?slideBack(!!w.dual):0,two:two,second:second,

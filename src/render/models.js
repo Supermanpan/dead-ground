@@ -24,12 +24,37 @@ function prepare(root){
 var asked={};
 export function loadModels(folder,done){
   if (asked[folder]&&!done) return asked[folder];
-  return asked[folder]=Promise.all(Object.keys(files).filter(function(p){ return p.indexOf("/"+folder+"/")>=0; }).map(function(p){
-    return loader.loadAsync(files[p]).then(function(g){
-      models[nameOf(p)]=prepare(g.scene);
+  var list=Object.keys(files).filter(function(p){ return p.indexOf("/"+folder+"/")>=0; });
+  function load(p){
+    return loader.loadAsync(files[p]).then(function(g){ return folder==="guns"?lighten(g.scene):g.scene; }).then(function(scene){
+      models[nameOf(p)]=prepare(scene);
       if (done) done(nameOf(p));
     }).catch(function(e){ asked[folder]=null; console.warn("Model not loaded:",nameOf(p),e); });
-  }));
+  }
+  if (folder!=="guns") return asked[folder]=Promise.all(list.map(load));
+  /* the guns have very large pictures: a few at a time, so that they are never all unpacked at once */
+  function next(){ var p=list.shift(); return p?load(p).then(next):null; }
+  return asked[folder]=Promise.all([next(),next(),next()]);
+}
+/* Every gun waits in memory with pictures of ordinary size; the one in your hands gets its full ones back (see gunDress.js). */
+var MAPS=["map","normalMap","roughnessMap"], WAIT=1024;
+function lighten(scene){
+  var m=null, jobs=[]; scene.traverse(function(o){ if (o.isMesh) m=o.material; });
+  if (!m||typeof createImageBitmap!=="function") return scene;
+  MAPS.forEach(function(k){
+    var t=m[k], big=t&&t.image; if (!big||big.width<=WAIT) return;
+    jobs.push(createImageBitmap(big,{resizeWidth:WAIT,resizeHeight:WAIT,resizeQuality:"high",premultiplyAlpha:"none",colorSpaceConversion:"none"})
+      .then(function(small){ t.image=small; t.userData.large=true; if (big.close) big.close(); }).catch(function(){}));
+  });
+  return Promise.all(jobs).then(function(){ return scene; });
+}
+/** The full-size pictures of a gun, read again from the file (which the browser has kept). */
+export function fullPictures(name){
+  var p=Object.keys(files).filter(function(f){ return nameOf(f)===name; })[0];
+  return loader.loadAsync(files[p]).then(function(g){
+    var m=null, out={}; g.scene.traverse(function(o){ if (o.isMesh){ m=o.material; o.geometry.dispose(); } });
+    MAPS.forEach(function(k){ out[k]=m[k]; }); return out;
+  });
 }
 /** A model as it was loaded, not a copy. */
 export function rawModel(name){ return models[name]||null; }

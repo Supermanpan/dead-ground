@@ -23,8 +23,8 @@ var SEARCH=typing([1,4,7,0,9,6,3,2,5,8],0.6,0.48);
 /* pliers: from wire to wire, a squeeze at each */
 var WIRES=[[-0.02,0.05,-0.13],[0.095,0.062,-0.1],[0.12,0.05,-0.02],[0.06,0.045,0.03],[-0.1,0.05,-0.06]], SNIP=[];
 WIRES.forEach(function(w,i){
-  [[0,0.035],[0.45,0.004],[0.62,0],[0.8,0.01]].forEach(function(k){
-    SNIP.push({t:0.3+i*0.95+k[0],p:[w[0]+0.052,w[1]+0.07+k[1],w[2]+0.125],f:[-0.32,-0.42,-0.85],n:[-0.75,-0.55,0.35],c:k[0]===0.62?0.92:0.66,th:0.72});
+  [[0,0.035],[0.45,0.004],[0.62,0],[0.8,0.012]].forEach(function(k){
+    SNIP.push({t:0.3+i*0.95+k[0],p:[w[0]+0.075,w[1]+0.092+k[1],w[2]+0.125],f:[-0.36,-0.42,-0.83],n:[-0.82,-0.45,0.35],c:k[0]===0.62?0.95:0.74,th:0.85});
   });
 });
 function build(){
@@ -32,7 +32,8 @@ function build(){
   var g=new THREE.Group(); if (!addItem("c4",g)) return false;
   bomb=g; g.scale.setScalar(0.82); g.visible=false; viewmodel.add(g);
   tool=new THREE.Group(); addItem("pliers",tool,{turn:[0,Math.PI,0]}); tool.visible=false; viewmodel.add(tool);
-  [bomb,tool].forEach(function(o){ o.traverse(function(m){ if (m.isMesh) m.castShadow=m.receiveShadow=false; }); });
+  [bomb,tool].forEach(function(o){ o.traverse(function(m){ if (!m.isMesh) return; m.castShadow=m.receiveShadow=false;
+    m.material=m.material.clone(); m.material.color.setScalar(0.5); m.material.emissive.set(0); }); });       /* the lamps by the camera are very close */
   return true;
 }
 /** Call once a frame after the gun has been posed. True while the hands are busy with the bomb. */
@@ -44,14 +45,13 @@ export function bombWork(shown,dt){
   t+=dt;
   var k=up*up*(3-2*up), sway=Math.sin(S.perfNow*1.7)*0.003;
   bomb.visible=true;
-  bomb.position.set(0.015,-0.2-(1-k)*0.35+sway,-0.4); bomb.rotation.set(0.82+Math.sin(S.perfNow*1.1)*0.01,0.06,0.02);
+  bomb.position.set(0.015,-0.165-(1-k)*0.35+sway,-0.47); bomb.rotation.set(0.86+Math.sin(S.perfNow*1.1)*0.01,0.06,0.02);
   bomb.updateMatrix();
   var right=job==="plant"?PLANT:job==="type"?SEARCH:SNIP, last=right[right.length-1].t, at=job==="plant"?Math.min(t,last):t%(last+0.4);
   var hand=workHands(bomb.matrix,LEFT,right,at);
   tool.visible=job==="cut";
   if (tool.visible){
-    tool.quaternion.copy(hand.q); tool.position.set(0.004,-0.03,-0.055).applyQuaternion(hand.q).add(hand.p);
-    tool.rotateX(-0.25);
+    tool.quaternion.copy(hand.q); tool.position.set(-0.004,-0.034,-0.095).applyQuaternion(hand.q).add(hand.p);   /* handles in the fist, jaws beyond the fingers */
   }
   if (!mine&&up<0.5){ hideHands(); }
   return true;

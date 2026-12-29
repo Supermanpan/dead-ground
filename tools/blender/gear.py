@@ -261,17 +261,6 @@ def reddot():
         box(x - 2, x + 2, 15, 18, 22, 'black', .6)
 
 
-def ringed(rows, y, mat, n=36):
-    """An open tube: (X, outer radius, inner radius) from back to front."""
-    bm = bmesh.new()
-    rings = [[bm.verts.new(mm.B(math.cos(math.tau * i / n) * r * mm.S, mm.yy(y + math.sin(math.tau * i / n) * r), mm.zz(x))) for i in range(n)] for x, r in [(a, b) for a, b, _ in rows] + [(a, c) for a, _, c in rows[::-1]]]
-    for a, b in zip(rings, rings[1:] + rings[:1]):
-        for i in range(n):
-            j = (i + 1) % n
-            bm.faces.new((a[i], a[j], b[j], b[i]))
-    return add(_object(bm, mat, .0006, 1))
-
-
 def optic():
     """The scope a survivor can buy; it stands on the gun at Y = 0 with its middle at 26."""
     frame(0, 0, .001)
@@ -279,4 +268,43 @@ def optic():
     scope(30, 62, -112, 14, 19, 25, (-24, 24), -2, 'black', 30, 40, 0, 26)
 
 
-GEAR = {'knife': knife, 'katana': katana, 'zeus': zeus, 'nade': grenades, 'reddot': reddot, 'optic': optic}
+def attachments():
+    """The six things the gun shop bolts on. Each is made round the spot where it is fixed: see tools/blender/spots.py."""
+    frame(0, 0, .001)
+    part('comp')                                                                                                     # X = 0 is the gun's muzzle, forward is negative
+    o = lathe([(16, 13), (12, 15), (-44, 15), (-48, 13)], 0, 'gsteel', n=28, bore=42, bevel=.6)
+    many(o, [[(-8 - i * 13, 2), (-8 - i * 13, 22), (-15 - i * 13, 24), (-15 - i * 13, 4)] for i in range(3)], 60)
+    around(lathe([(17, 16), (8, 16)], 0, 'black', n=28, bevel=.6), 8, [(6, 19, 3)], 14, 19)
+    part('barrel')
+    lathe([(18, 11), (14, 13.4), (2, 13.4), (0, 10), (-78, 9.4), (-80, 11), (-96, 11), (-98, 9.6)], 0, 'blued', n=26, bore=60, bevel=.5)
+    around(lathe([(-10, 11.4), (-68, 10.8)], 0, 'blued', n=26, bevel=.3), 6, [(-64, -14, 3.6)], 9.6, 14)
+    part('laser')                                                                                                    # u = 0 is the side of the gun
+    P([(-34, 11, 3), (-30, 14, 3), (34, 14, 4), (34, -12, 4), (-30, -12, 3), (-34, -9, 3)], 20, 'black', 1.8, 11, seg=3)
+    box(-20, 22, 13, 17, 10, 'gsteel', 1.4, 11)
+    lathe([(-32, 6.4), (-39, 6.4), (-40, 5.4)], 2, 'gsteel', 11, 20, bore=6)
+    lathe([(-37.4, 4), (-38.6, 4)], 2, 'red', 11, 16, bevel=0)
+    knob(18, 1, 20, 24, 5.4, 'gsteel')
+    for i in range(4):
+        box(-20 + i * 7, -17 + i * 7, -8, 9, 2, 'dark', .5, 21)
+    P([(-14, 6, 2), (20, 6, 2), (20, -6, 2), (-14, -6, 2)], 6, 'gsteel', 1.2, 0)
+    part('grip')                                                                                                     # Y = 0 is the underside of the fore-end
+    P([(-34, 5, 2), (34, 5, 2), (34, -9, 3), (-34, -9, 3)], 25, 'black', 2)
+    g = [(-6, -20, 20, 12), (-16, -18, 17, 13), (-30, -17, 15, 14), (-48, -16, 15, 14.4), (-66, -17, 16, 14), (-84, -18, 18, 14.6), (-92, -17, 17, 13.6)]
+    upright(g, 'gpoly', 30, 2.6, 0)
+    patch(g, [[(-40, -24 - i * 9), (40, -24 - i * 9), (40, -28.6 - i * 9), (-40, -28.6 - i * 9)] for i in range(6)], 'gcheck', 1, sq=2.6)
+    pin(0, -2, 5, 30, 'gsteel')
+    part('extmag')                                                                                                   # one unit wide, deep and high: stretched to the magazine
+    P([(-30, 6, 3), (30, 6, 3), (32, -38, 3), (-32, -38, 3)], 60, 'black', 3, seg=3)
+    P([(-34, -34, 3), (34, -34, 3), (35, -46, 5), (-35, -46, 5)], 66, 'black', 3, seg=3)
+    for s in (-1, 1):
+        for i in range(3):
+            box(-22, 22, -28 + i * 10, -23 + i * 10, 3, 'gsteel', 1, s * 30)
+    part('quick')                                                                                                    # a rubber thumb shelf; u = 0 is the side of the gun
+    P([(-26, 6, 5), (20, 9, 5), (30, 4, 4), (28, -9, 4), (-22, -8, 5)], 6, 'sand', 1.6, 2, seg=3)
+    flat([(-22, 2), (-18, 15), (22, 15), (28, 2)], -8, -3, 'sand', 1.4)
+    for i in range(4):
+        box(-14 + i * 9, -9 + i * 9, -3, 4, 1.4, 'dark', .4, 5)
+
+
+ATTACH = ['comp', 'barrel', 'laser', 'grip', 'extmag', 'quick']
+GEAR = {'knife': knife, 'katana': katana, 'zeus': zeus, 'nade': grenades, 'reddot': reddot, 'optic': optic, 'attach': attachments}

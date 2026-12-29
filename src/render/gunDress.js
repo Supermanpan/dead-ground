@@ -3,9 +3,10 @@
    so aiming, recoil and reloads do not notice. A gun whose file is missing keeps its old look. */
 import * as THREE from "three";
 import { MATCH_GUNS } from "../game/arsenal";
+import { forgetAttachments } from "./attachView.js";
 import { forgetGun } from "./bodies.js";
 import { akimboModel, dualModel, gunModels, gunShine, opticAt } from "./guns.js";
-import { loadModels, partsOf } from "./models.js";
+import { fullPictures, loadModels, partsOf } from "./models.js";
 import { forgetMagazine } from "./reloadRig.js";
 import { renderer } from "./renderer.js";
 import ANCHORS from "./gunAnchors.json";
@@ -31,6 +32,7 @@ function dress(name){
     var m=parts[k].material; m.envMap=gunShine; m.envMapIntensity=1.15; m.emissive.set(0); m.emissiveMap=null; m.onBeforeCompile=dull; m.customProgramCacheKey=function(){ return "gun"; }; m.needsUpdate=true;
     ["map","normalMap","roughnessMap"].forEach(function(t){ if (m[t]){ m[t].anisotropy=8; if (early) renderer.initTexture(m[t]); } });
   });
+  if (id==="attach"||id==="reddot") return;
   if (id==="optic"){
     optic=parts; gunModels.forEach(function(g,n){ seatOptic(n); });
     return;
@@ -46,7 +48,7 @@ function dress(name){
   }
   redo(i);
 }
-function redo(i){ forgetGun(i); forgetMagazine(i); forgetPictures(); }
+function redo(i){ forgetAttachments(); forgetGun(i); forgetMagazine(i); forgetPictures(); }
 /* The models were built from real measurements, so each brings its own muzzle, line of sight and hinge points.
    Written by tools/blender/bake.py into gunAnchors.json. */
 var optic=null;
@@ -66,4 +68,29 @@ function wear(group,anim,parts,id){
   fill(group,parts.body);
   if (anim){ fill(anim.mag,parts.mag); if (anim.action!==anim.mag) fill(anim.action,parts.action); }
 }
+/* The gun in your hands wears its full-size pictures; the last few keep them, the others go back to smaller ones. */
+var KEEP=3, sharp=[], wanted="", since=0;
+export function sharpenGun(id,now){
+  if (id!==wanted){ wanted=id; since=now; }
+  if (since===null||now-since<0.4) return;                    /* not while you flick through them */
+  since=null;
+  var have=sharp.filter(function(s){ return s.id===id; })[0];
+  if (have){ sharp.splice(sharp.indexOf(have),1); sharp.push(have); return; }
+  var parts=partsOf("g"+id), mesh=parts[Object.keys(parts)[0]], m=mesh&&mesh.material;
+  if (!m||!m.map||!m.map.userData.large||lowMemory()) return;
+  var mine={id:id,mat:m,small:{map:m.map,normalMap:m.normalMap,roughnessMap:m.roughnessMap}}; sharp.push(mine);
+  fullPictures("g"+id).then(function(full){
+    if (sharp.indexOf(mine)<0) return;
+    Object.keys(full).forEach(function(k){ if (full[k]){ full[k].anisotropy=8; renderer.initTexture(full[k]); if (full[k].image.close) full[k].image.close(); } });
+    mine.full=full; paint(m,full);
+  }).catch(function(){ sharp.splice(sharp.indexOf(mine),1); });
+  while (sharp.length>KEEP){
+    var old=sharp.shift(); paint(old.mat,old.small);
+    if (old.full) Object.keys(old.full).forEach(function(k){ if (old.full[k]) old.full[k].dispose(); });
+  }
+}
+function paint(m,set){ ["map","normalMap","roughnessMap"].forEach(function(k){ if (set[k]) m[k]=set[k]; }); if (set.roughnessMap) m.metalnessMap=set.roughnessMap; }
+function lowMemory(){ return (navigator.deviceMemory||8)<4||/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent); }
+export function sharpGuns(){ return sharp.filter(function(s){ return s.full; }).map(function(s){ return s.id; }); }
+
 export function dressGuns(){ return loadModels("guns",dress); }

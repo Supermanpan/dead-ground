@@ -10,6 +10,7 @@ import * as temple from "../modes/templeLayout";
 import { setArena } from "../modes/arena.js";
 import { groundHeightAt } from "../world/zones.js";
 import * as THREE from "three";
+import { sharpGuns } from "../render/gunDress.js";
 import { aimPose, holdGun } from "../render/bodies.js";
 import { portrait } from "../render/snapshots.js";
 import { netBuildAvatar } from "../net/players.js";
@@ -147,7 +148,7 @@ window.__deadGround.test={
     av.plate.sprite.visible=av.flash.visible=av.ring.visible=false; av.group.rotation.y=yaw; av.hips.rotation.x=0.05; holdGun(av,gun); aimPose(av,0);
     av.legL.hip.rotation.set(-0.3,0,-0.03); av.legR.hip.rotation.set(0.15,0,0.03); av.legL.knee.rotation.x=0.2; av.legR.knee.rotation.x=0.15; return av;
   },
-  models:modelNames,
+  models:modelNames, sharp:sharpGuns,
   give:function(id){ var u=UPGRADES.filter(function(x){return x.id===id;})[0];
     if(u&&S.G){ S.G.buffLv[id]=(S.G.buffLv[id]||0)+1; u.apply(S.G.stats); syncCompanions(); updateBuffBar(); } },
   spawn:function(type,x,z){ return spawnZombie(type,[x===undefined?S.player.pos.x+8:x,

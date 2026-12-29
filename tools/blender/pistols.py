@@ -3,6 +3,7 @@ import kit
 import mm
 from kit import _object, _prism
 from mm import *  # noqa: F403
+from rifles import _tubecut
 
 
 def cartridge_mag(front_top, back_top, front_low, back_low, w, mat='maga', plate='black', lip=(2, 3, 5), bul=(27, 4.7)):
@@ -218,8 +219,10 @@ def deagle():
     sec = lambda k: [(w - k, -9 + k * .3), (w - k, 1), (13.4 - k, 13), (9.4, top), (-9.4, top), (-13.4 + k, 13), (-w + k, 1), (-w + k, -9 + k * .3), (-12, -15), (12, -15)]
     o = skin([(0, [(u * .9, y * .94) for u, y in sec(0)]), (4, sec(0)), (150, sec(0))], 'chrome', .8)
     notch(o, [(-6, 34), (-6, 9), (8, 26, 9), (8, 34)], 60)
+    kit.cut(o, _tubecut(0, 1, 8))
     press(o, [[(36, 6.6, 1.4), (36, 9, 1.4), (132, 9, 1.4), (138, 6.6, 1.4)]], 1, 16.4)
-    lathe([(2, 8.4), (-.6, 8.4)], 1, 'chrome', n=26, bore=26, bevel=.5)
+    ringed([(24, 8.2, 6.2), (1.4, 8.4, 6.2), (-.6, 7.8, 6.6)], 1, 'chrome')
+    lathe([(38, 7), (22, 7)], 1, 'dark', n=20, bevel=0)
     rail(40, 156, top - .6, 12.4, 'chrome', pitch=9)
     P([(8, -14), (164, -14), (164, -20, 1), (16, -20, 3)], 21, 'chrome', 1)
     rail(20, 116, -19.4, 20, 'chrome', True, pitch=12)

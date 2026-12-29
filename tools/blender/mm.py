@@ -47,6 +47,9 @@ def box(x0, x1, y0, y1, w, mat, bevel=.8, x=0, r=0):
 
 def lathe(steps, y, mat, x=0, n=24, bore=0, bevel=.4, sx=1):
     """Round parts along the barrel, from back to front: (X, radius)."""
+    if bore > 4:                                                                                                     # nothing to see down there
+        f, r = steps[-1]
+        kit.lathe([(zz(f + bore * .8), r * .61 * S), (zz(f + bore * .8 - .6), r * .61 * S)], yy(y), 'dark', x * S, 16, 0, 0, sx)
     return kit.lathe([(zz(a), r * S) for a, r in steps], yy(y), mat, x * S, n, bore * S, bevel * S, sx)
 
 
@@ -408,3 +411,14 @@ def a2grip(x, y, mat='gpoly', check='gcheck', lean=26, long=92, w=14):
     m = lambda d, o: (x + d * t + o, y - d)
     patch(g, [[(*m(24, -14), 4), (*m(24, 13), 6), (*m(long - 8, 19), 6), (*m(long - 8, -13), 5)]], check, .7, sq=2.8, lean=12)
     return g
+
+
+def ringed(rows, y, mat, n=36):
+    """An open tube: (X, outer radius, inner radius) from back to front."""
+    bm = bmesh.new()
+    rings = [[bm.verts.new(B(math.cos(math.tau * i / n) * r * S, yy(y + math.sin(math.tau * i / n) * r), zz(x))) for i in range(n)] for x, r in [(a, b) for a, b, _ in rows] + [(a, c) for a, _, c in rows[::-1]]]
+    for a, b in zip(rings, rings[1:] + rings[:1]):
+        for i in range(n):
+            j = (i + 1) % n
+            bm.faces.new((a[i], a[j], b[j], b[i]))
+    return add(_object(bm, mat, .0006, 1))

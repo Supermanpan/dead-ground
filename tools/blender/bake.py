@@ -30,7 +30,7 @@ M = {
     'maga': ((.082, .077, .061), (.44, .38, .27), .72, .35, .85, 1.1, .0012), 'bare': ((.42, .42, .42), (.62, .62, .61), 1, .26, .3, .15, .0008),
     'dark': ((.006, .006, .006), (.006, .006, .006), 0, .9, 0, 0, .0004), 'tip': ((.95, .95, .9), (.8, .8, .78), 0, .6, .2, 0, .0002), 'copper': ((.42, .17, .08), (.6, .3, .17), .6, .34, .2, .1, .0008), 'plum': ((.105, .034, .027), (.27, .13, .1), 0, .33, .5, .8, .0018), 'carrier': ((.085, .083, .08), (.42, .41, .39), .9, .3, .6, .3, .0009), 'mark': ((.55, .54, .5), (.3, .3, .3), 0, .6, .4, 0, .0002),
     'akwood': ((.245, .105, .034), (.6, .43, .26), 0, .34, 1., 1, .0030), 'akgrip': ((.22, .068, .018), (.38, .19, .08), 0, .38, .8, 1, .002),
-    'gpoly': ((.083, .08, .067), (.26, .24, .19), 0, .52, .55, 1.3, .0014), 'gcheck': ((.076, .073, .06), (.24, .22, .17), 0, .6, .6, 1.2, .0016),
+    'gpoly': ((.064, .062, .053), (.24, .225, .18), 0, .52, .55, 1.3, .0014), 'gcheck': ((.056, .054, .045), (.24, .22, .17), 0, .6, .6, 1.2, .0016),
     'black': ((.036, .036, .035), (.16, .155, .14), 0, .55, .6, 1.2, .0014), 'gsteel': ((.13, .125, .108), (.46, .43, .36), .78, .34, .7, .8, .0010),
     'chrome': ((.31, .31, .3), (.55, .55, .53), .95, .27, .45, .3, .0010), 'nickel': ((.19, .19, .18), (.5, .49, .46), .9, .28, .6, .4, .0010),
     'olive': ((.135, .15, .075), (.32, .33, .22), 0, .5, .6, 1.2, .0016), 'sand': ((.4, .285, .16), (.62, .52, .38), 0, .52, .6, 1.2, .0016),
@@ -59,7 +59,7 @@ M = {
 
 FRESH = {'blued', 'cover', 'maga', 'akwood', 'plum', 'carrier', 'gpoly', 'gcheck', 'black', 'gsteel', 'chrome', 'nickel', 'olive', 'sand', 'alu', 'waffle', 'walnut', 'white', 'red', 'yellow', 'teal', 'cloth', 'cord', 'blue', 'edge', 'pbox', 'camo', 'khaki', 'gold', 'skin', 'zeus', 'cast', 'olivemetal', 'gunblue', 'tanpaint', 'label', 'rag', 'army', 'clay', 'tape', 'key', 'canvas', 'strap', 'golddark', 'plank', 'chute', 'redbox'}
 FAR = {'rifle', *NEW} - {'nade'}       # these also bring a light copy for other players' hands
-SIZE = {**dict.fromkeys(['rifle', *NEW], 2048), 'knife': 1024, 'katana': 1024, 'reddot': 512, 'optic': 512}        # the new guns get twice the detail
+SIZE = {**dict.fromkeys(['rifle', *NEW], 2048), 'knife': 1024, 'katana': 1024, 'reddot': 512, 'optic': 512, 'attach': 1024}        # the new guns get twice the detail
 
 
 def material(name, pictures):
@@ -160,7 +160,7 @@ def material(name, pictures):
     grime = ramp(ao, .35, .95, .45 if fresh else .3, 1.)
     dirt = math_('MULTIPLY', ramp(ao, .85, .4), ramp(mid, .4, .65, .1, .55))
     if fresh:                                         # smudges and dust, so no surface is one flat colour
-        haze = math_('MULTIPLY', ramp(noise(14, 6), .42, .7), .3)
+        haze = math_('MULTIPLY', ramp(noise(14, 6), .42, .7), .1 if name in ('gpoly', 'gcheck', 'black', 'zeus', 'olive', 'sand', 'white', 'army') else .3 if not name in ('chrome', 'nickel') else .17)
         dirt = math_('MAXIMUM', dirt, haze if name != 'akwood' else math_('MULTIPLY', haze, 1.4))
     color = blend(dirt, color, (.05, .038, .026))
     dark = node('Mix', {0: 1.}, data_type='RGBA', blend_type='MULTIPLY')
