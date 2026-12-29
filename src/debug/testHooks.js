@@ -1,3 +1,4 @@
+import { armsAreTan } from "../render/reloadRig.js";
 import { removeZombie } from "../entities/zombies.js";
 import { PLACE } from "../world/place.js";
 import { warming } from "../render/warmUp.js";
@@ -127,7 +128,7 @@ window.__deadGround.state=function(){
 };
 window.__deadGround.test={
   /* change the match in play, and what the minimap says about the bomb */
-  match:function(fn){ fn(S.ffa); }, bombOnMap:function(){ return bombOnMap(); },
+  match:function(fn){ fn(S.ffa); }, bombOnMap:function(){ return bombOnMap(); }, tanArms:function(){ return armsAreTan(); },
   /* look at a match map without starting a match */
   arena:function(mode,id){ S.mapId=id; setArena(mode); },
   floor:function(x,z){ return groundHeightAt(x,z,99); },

@@ -28,6 +28,7 @@ import { ZEUS } from "../game/arsenal";
 import { buyClock, buyMenuNewMatch, buyMenuRound, closeBuyMenu, noteBought, registerShop, renderBuyMenu } from "./buyMenu.js";
 import { chargeZeus } from "./ffaBuy.js";
 import { mostValuable } from "./scoreRules";
+import { tanArms } from "../render/reloadRig.js";
 import { drawDrops } from "./drops.js";
 import { groundHeightAt } from "../world/zones.js";
 
@@ -65,7 +66,7 @@ export function chooseTeam(side){
 
 /* ---- match and rounds (host) ---- */
 export function dfReset(){
-  sentUse=false; lastPhase=""; lastRound=0; closeBuyMenu(false);
+  sentUse=false; lastPhase=""; lastRound=0; closeBuyMenu(false); tanArms(false);
   S.holdStill=false; equipNext=null; useHeld=false; drawDrops([]);
   if (bombMesh) bombMesh.visible=false;
   ["df-prompt","df-bar","df-money"].forEach(function(i){ $(i).classList.add("hidden"); });
@@ -446,6 +447,7 @@ export function dfTick(dt){
   else if (!authority()) d.t=Math.max(0,d.t-dt);
   var id=me(), b=d.bomb, p=S.player.pos;
   if (d.round!==lastRound){ lastRound=d.round; clearNades(); }
+  tanArms(teamOf(id)==="ct");                                  /* your arms match the soldier everyone else sees */
   if (d.phase!==lastPhase){
     lastPhase=d.phase;
     if (d.phase==="freeze") showKillPop("Buy time — press "+keyName("b"));

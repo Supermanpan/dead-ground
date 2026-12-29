@@ -44,6 +44,28 @@ function buildHand(mirror){
 }
 /* Finger sizes as [thickness, first bone, second bone], for stretching the modelled segments. */
 var FINGERS=[[0.84,0.026,0.019],[0.98,0.031,0.022],[1,0.032,0.023],[0.95,0.029,0.021]];
+/* The same gloves and sleeves in the soldier's plain tan: the camouflage is flattened to light and shade and dyed. */
+var worn=[], tan=null, wantTan=false, TAN=[66,53,38];
+function dyed(m){
+  var img=m.map.image, n=1024, cv=document.createElement("canvas"); cv.width=cv.height=n;
+  var g=cv.getContext("2d",{willReadFrequently:true}); g.drawImage(img,0,0,n,n);
+  var px=g.getImageData(0,0,n,n), d=px.data;
+  for (var i=0;i<d.length;i+=4){
+    var k=0.7+(d[i]*0.3+d[i+1]*0.59+d[i+2]*0.11)/62*0.3;        /* 62 is the average light of the cloth */
+    d[i]=TAN[0]*k; d[i+1]=TAN[1]*k; d[i+2]=TAN[2]*k;
+  }
+  g.putImageData(px,0,0);
+  var c=m.clone(), t=m.map.clone(); t.source=new THREE.Source(cv); t.needsUpdate=true; c.map=t;
+  return c;
+}
+/** Dresses your own arms like the Counter-Terrorist soldier, or back again. Cheap to call every frame. */
+export function tanArms(on){
+  wantTan=!!on;
+  if (!worn.length) return;
+  if (on&&!tan) tan=dyed(worn[0].userData.camo);
+  worn.forEach(function(o){ o.material=wantTan?tan:o.userData.camo; });
+}
+export function armsAreTan(){ return worn.length>0&&worn.every(function(o){ return o.material===tan; }); }
 /* Swaps the ball-and-capsule hands for the modelled gloves and sleeves. The joints, and so every pose, stay the same. */
 export function dressHands(){
   var P=partsOf("fparms");
@@ -51,8 +73,9 @@ export function dressHands(){
   Object.keys(P).forEach(function(n){ var m=P[n].material; m.emissive.set(0); m.emissiveMap=null; m.envMap=gunShine; m.envMapIntensity=0.35; });
   function wear(joint,name,x,y,z){
     joint.children.filter(function(c){ return c.isMesh; }).forEach(function(c){ joint.remove(c); });
-    var o=new THREE.Mesh(P[name].geometry,P[name].material); o.scale.set(x||1,y||1,z||1); joint.add(o); return o;
+    var o=new THREE.Mesh(P[name].geometry,P[name].material); o.scale.set(x||1,y||1,z||1); joint.add(o); o.userData.camo=o.material; worn.push(o); return o;
   }
+  worn=[]; tan=null;
   [hands.left,hands.right].forEach(function(h){
     wear(h.g,"palm");
     h.fingers.forEach(function(f,i){
@@ -62,6 +85,7 @@ export function dressHands(){
     wear(h.thumb[0],"thA"); wear(h.thumb[1],"thB");
     h.sleeve=wear(h.arm,"sleeve"); h.length=0.7;
   });
+  tanArms(wantTan);
 }
 export function buildHands(){ hands={left:buildHand(false),right:buildHand(true)}; }
 
