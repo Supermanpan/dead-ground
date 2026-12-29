@@ -1090,3 +1090,64 @@ test('Ashgrove: a run in the town, its bell and shops, and back to the city', as
   expect(await page.evaluate(() => (window as any).__deadGround.test.solids().interact.length)).toBe(cityStops);
   expect(await page.evaluate(() => (window as any).__deadGround.test.place().zoneOf(0, -60))).toBe('Warehouse');
 });
+
+test('the crosshair can be changed in both menus, shows in the game and is remembered', async ({ page }) => {
+  await open(page);
+  await page.locator('[role="tab"]', { hasText: 'Settings' }).click();
+  await page.locator('#crossbtn').click();
+  await page.locator('#xhpresets button', { hasText: 'T-shape' }).click();
+  await page.locator('#xhcolors [data-color="#00ffff"]').click();
+  await page.locator('#xh-length').fill('14');
+  await page.keyboard.press('Escape'); // one press, though the slider has the focus
+  await expect(page.locator('#crosshairs')).toBeHidden();
+  await page.reload();
+  await page.locator('#startbtn:enabled').waitFor({ timeout: 60_000 });
+  await page.locator('#startbtn').click();
+  await expect.poll(async () => (await hooks(page)).locked, slow).toBe(true);
+  await expect(page.locator('#cross .xh-b')).toBeVisible();
+  await expect(page.locator('#cross .xh-b')).toHaveCSS('height', '14px');
+  await expect(page.locator('#cross .xh-b')).toHaveCSS('background-color', 'rgb(0, 255, 255)');
+  await expect(page.locator('#cross .xh-t')).toBeHidden();
+  await page.keyboard.press('p');
+  await expect(page.locator('#paused')).toBeVisible();
+  await page.locator('#paused #crossbtn').click();
+  await page.locator('#xhcode').fill('DG-ff3b30-0-2-5-6-0-1-100-1-0');
+  await expect(page.locator('#cross .xh-dot')).toHaveCSS('width', '6px');
+  await expect(page.locator('#cross .xh-b')).toBeHidden();
+  await page.locator('#xhreset').click();
+  await expect(page.locator('#cross .xh-t')).toHaveCSS('height', '9px');
+  await page.locator('#xhclose').click();
+  await expect(page.locator('#paused')).toBeVisible();
+});
+
+test('you can jump while sprinting, with Space and with the wheel', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('dg_keys', '{"jump2":"wheelup"}'));
+  await open(page);
+  await page.locator('.mode[data-mode="ffa"]').click();
+  await page.locator('#startbtn').click();
+  await expect.poll(async () => (await hooks(page)).locked, slow).toBe(true);
+  // watch every frame from inside the page: did we leave the ground while sprinting?
+  await page.evaluate(() => {
+    const w = window as any;
+    w.leaps = 0;
+    const look = () => { const s = w.__deadGround.state(); if (s.sprinting && s.player.y > 0.25) w.leaps++; requestAnimationFrame(look); };
+    look();
+  });
+  await page.keyboard.down('Shift');
+  await page.keyboard.down('w');
+  const leaps = (jump: () => Promise<unknown>) =>
+    expect.poll(async () => {
+      await page.evaluate(() => (window as any).__deadGround.test.teleport(0, 0, 0));
+      await jump();
+      await page.waitForTimeout(500);
+      return page.evaluate(() => (window as any).leaps);
+    }, slow).toBeGreaterThan(0);
+  await expect.poll(async () => (await hooks(page)).sprinting, slow).toBe(true);
+  await leaps(() => page.keyboard.press(' ', { delay: 150 }));
+  await expect.poll(async () => (await hooks(page)).player.grounded, slow).toBe(true);
+  await page.evaluate(() => { (window as any).leaps = 0; });
+  // what a browser sends for a wheel turn with Shift held
+  await leaps(() => page.evaluate(() => window.dispatchEvent(new WheelEvent('wheel', { deltaX: -100, deltaY: 0, shiftKey: true }))));
+  await page.keyboard.up('w');
+  await page.keyboard.up('Shift');
+});

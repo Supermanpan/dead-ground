@@ -1,3 +1,4 @@
+import { showSpread } from "../ui/crosshairMenu.js";
 import { placeDot, showRedDot } from "./redDot.js";
 import { updateOutlines } from "./outline.js";
 import * as THREE from "three";
@@ -116,11 +117,7 @@ export function updateCameraAndGun(dt){
   flashCore.material.opacity=Math.max(0,flashCore.material.opacity-dt*26);
   flashLight.intensity=Math.max(0,flashLight.intensity-dt*340);
   /* crosshair spread */
-  var px=clamp(5+currentSpread()*1050,5,64);
-  $("tick-t").style.transform="translateY("+(-px-9)+"px)";
-  $("tick-b").style.transform="translateY("+px+"px)";
-  $("tick-l").style.transform="translateX("+(-px-9)+"px)";
-  $("tick-r").style.transform="translateX("+px+"px)";
+  showSpread(currentSpread());
   /* hurt vignette */
   var lowHp=S.player.hp/S.player.maxhp<0.3&&!S.G.over;
   $("hurtvig").style.opacity=clamp(S.player.hurtT*1.1+(lowHp?0.4+Math.sin(S.perfNow*5)*0.16:0),0,0.95);

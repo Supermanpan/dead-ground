@@ -1,5 +1,6 @@
+import { crosshairOpen } from "../ui/crosshairMenu.js";
 import { closeKeybinds, keybindsOpen } from "../ui/keybinds.js";
-import { actionFor, isBound, physicalKey } from "./keybinds";
+import { actionFor, isBound, physicalKey, wheelTurn } from "./keybinds";
 import { showTabScreen } from "../ui/tabScreen.js";
 import { isDefuse } from "../modes/defuse.js";
 import { isPvp } from "../core/state.js";
@@ -239,8 +240,8 @@ function trigger(second){
 window.addEventListener("contextmenu", function(e){ e.preventDefault(); });
 window.addEventListener("wheel", function(e){
   if (!S.G||S.paused||S.leveling||S.inMenu||S.G.over) return;
-  var dir=e.deltaY>0?1:-1, turn=dir>0?"wheeldown":"wheelup";
-  if (!e.deltaY) return;
+  var by=wheelTurn(e), dir=by>0?1:-1, turn=dir>0?"wheeldown":"wheelup";
+  if (!by) return;
   if (isBound(turn)){                            /* a turn has no end of its own, so let go a moment later */
     var c=actionFor(turn);
     if (aimActive()&&!keys[c]){ press(c,turn,e); setTimeout(function(){ release(c); },90); }
@@ -274,6 +275,7 @@ function press(k,raw,e){
     if (k==="k") netCallout("ammo");
     if (k==="l") netCallout("boss");
   }
+  if (crosshairOpen()) return;
   if (keybindsOpen()){
     if (k==="escape") closeKeybinds();
     return;

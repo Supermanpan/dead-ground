@@ -1,7 +1,7 @@
 /* The key bindings window, opened from Settings and from the controls list, in the main menu and the Esc menu. */
 import { $ } from "../core/utils";
 import { S } from "../core/state.js";
-import { ACTION_GROUPS, actionName, initKeys, keyName, physicalKey, rebind, refusal, resetKeys, unbind } from "../input/keybinds";
+import { ACTION_GROUPS, actionName, initKeys, keyName, physicalKey, rebind, refusal, resetKeys, unbind, wheelTurn } from "../input/keybinds";
 import { clearKeys } from "../input/input.js";
 import { updateWeaponUI } from "./hud.js";
 
@@ -68,8 +68,8 @@ export function initKeybinds(){
     },true);
   });
   window.addEventListener("wheel",function(e){
-    if (!waiting||!e.deltaY) return;
-    stop(e); take(e.deltaY<0?"wheelup":"wheeldown");
+    if (!waiting||!wheelTurn(e)) return;
+    stop(e); take(wheelTurn(e)<0?"wheelup":"wheeldown");
   },{capture:true,passive:false});
   document.querySelectorAll(".keysbtn").forEach(function(b){ b.addEventListener("click",openKeybinds); });
   $("keysclose").addEventListener("click",closeKeybinds);

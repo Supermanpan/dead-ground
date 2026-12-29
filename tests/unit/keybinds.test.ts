@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { actionFor, keyName, loadKeys, physicalKey, rebind, refusal, resetKeys, savedKeys, unbind } from '../../src/input/keybinds';
+import { actionFor, keyName, loadKeys, physicalKey, rebind, refusal, resetKeys, savedKeys, unbind, wheelTurn } from '../../src/input/keybinds';
 
 describe('key bindings', () => {
   beforeEach(resetKeys);
@@ -47,6 +47,11 @@ describe('key bindings', () => {
     expect(physicalKey({ key: '!', code: 'Digit1' })).toBe('1');
     expect(physicalKey({ key: 'W', code: 'KeyW' })).toBe('w');
     expect(physicalKey({ key: '?', code: 'Slash' })).toBe('/');
+  });
+  it('reads the wheel while Shift is held', () => {
+    expect(wheelTurn({ deltaX: 0, deltaY: -100 })).toBeLessThan(0);
+    expect(wheelTurn({ deltaX: 100, deltaY: 0, shiftKey: true })).toBeGreaterThan(0);
+    expect(wheelTurn({ deltaX: 100, deltaY: 0 })).toBe(0);
   });
   it('refuses keys the browser needs', () => {
     for (const key of ['control', 'escape', 'f5']) expect(refusal(key)).not.toBeNull();

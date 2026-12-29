@@ -51,11 +51,7 @@
   </div>
 
   <div id="hurtvig"></div>
-  <div id="cross" class="hidden">
-    <div class="tick" id="tick-t"></div><div class="tick" id="tick-b"></div>
-    <div class="tick" id="tick-l"></div><div class="tick" id="tick-r"></div>
-    <div id="dot"></div>
-  </div>
+  <div id="cross" class="hidden"></div>
   <div id="hitmark"></div>
   <div id="armormark" aria-hidden="true"><svg viewBox="0 0 24 28"><path d="M12 1 22 5v8c0 7-4 11.500-10 14C6 24.500 2 20 2 13V5Z"/><path class="crack" d="M13 5 9 13h5l-3 9"/></svg></div>
   <div id="scope"><i></i></div>
@@ -334,6 +330,7 @@
           <input type="range" id="fovmenu" min="60" max="100" step="1" value="74">
           <span class="sensval" id="fovmenuval">74°</span></p>
         <p class="setbtns"><button class="ghost lockbtn keysbtn" id="keysbtn" type="button">Key Bindings</button>
+          <button class="ghost lockbtn" id="crossbtn" type="button">Crosshair</button>
           <button class="ghost lockbtn" id="soundbtn1" type="button">🔊 Gun Sounds — pick yours</button>
           <button class="ghost lockbtn" id="mixbtn1" type="button">Volume Mixer</button></p>
        </div>
@@ -465,6 +462,27 @@
       <div id="keyrows"></div>
       <p class="setbtns"><button class="big" id="keysclose" type="button">Done</button>
         <button class="ghost" id="keysreset" type="button">Reset all to default</button></p>
+    </div>
+  </div>
+
+  <div class="overlay hidden" id="crosshairs" role="dialog" aria-label="Crosshair">
+    <div class="panel">
+      <div class="kicker">Settings</div>
+      <h2>Crosshair</h2>
+      <div id="xhtop"><div id="xhpreview" aria-hidden="true"><i></i><i></i><i></i></div>
+        <p class="sub" id="xhhint"></p></div>
+      <div id="xhpresets" class="xhline" role="group" aria-label="Ready-made crosshairs"></div>
+      <div class="xhline"><span>Color</span><span id="xhcolors" role="group" aria-label="Crosshair color"></span>
+        <input type="color" id="xh-color" aria-label="Custom crosshair color"></div>
+      <div id="xhsliders"></div>
+      <div class="xhline"><label><input type="checkbox" id="xh-moves"> Opens up when you move or shoot</label>
+        <label><input type="checkbox" id="xh-top"> Show the top line</label></div>
+      <div class="xhline"><label for="xhcode">Share code</label>
+        <input type="text" id="xhcode" spellcheck="false" autocomplete="off" maxlength="60">
+        <button class="opt" id="xhcopy" type="button">Copy</button></div>
+      <p class="sub" id="xhnote" role="status"></p>
+      <p class="setbtns"><button class="big" id="xhclose" type="button">Done</button>
+        <button class="ghost" id="xhreset" type="button">Reset to default</button></p>
     </div>
   </div>
 

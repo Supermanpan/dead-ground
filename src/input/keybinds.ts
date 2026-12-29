@@ -46,6 +46,11 @@ export function physicalKey(e: { key: string; code?: string }): string {
   return BY_CODE[code] ?? key;
 }
 
+/** Which way the wheel went. With Shift down, as in a sprint, browsers report the turn as sideways. */
+export function wheelTurn(e: { deltaX: number; deltaY: number; shiftKey?: boolean }): number {
+  return e.deltaY || (e.shiftKey ? e.deltaX : 0);
+}
+
 /** Why a key cannot be used, or null. */
 export function refusal(key: string): string | null {
   if (key === 'control' || key === 'meta' || key === 'os') return 'That key makes browser shortcuts: with W it would close the tab.';

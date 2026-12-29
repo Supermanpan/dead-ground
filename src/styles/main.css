@@ -42,12 +42,8 @@
 
   /* crosshair */
   #cross{position:absolute;left:50%;top:50%;width:0;height:0;z-index:6;pointer-events:none}
-  .tick{position:absolute;background:#7dff5e;box-shadow:0 0 3px #000,0 0 2px #7dff5e}
-  #tick-t{width:2px;height:9px;left:-1px}
-  #tick-b{width:2px;height:9px;left:-1px}
-  #tick-l{width:9px;height:2px;top:-1px}
-  #tick-r{width:9px;height:2px;top:-1px}
-  #dot{position:absolute;width:2px;height:2px;left:-1px;top:-1px;background:#7dff5e;box-shadow:0 0 3px #000}
+  .xh div{position:absolute;box-sizing:content-box}
+  .xh-ring{border-radius:50%}
   #hitmark{position:absolute;left:50%;top:50%;width:26px;height:26px;transform:translate(-50%,-50%) rotate(45deg);
     opacity:0;z-index:6;pointer-events:none}
   #hitmark:before,#hitmark:after{content:"";position:absolute;background:#fff;box-shadow:0 0 4px #000}
@@ -168,15 +164,15 @@
   .ghost.lockbtn:hover{border-color:#ffb04e;color:#ffc478}
   .ghost:disabled{cursor:wait;opacity:.65}
   /* ---------- gun sound lab + settings ---------- */
-  #soundlab,#mixer,#keybinds{background:rgba(4,6,8,.88);backdrop-filter:blur(4px)}
+  #soundlab,#mixer,#keybinds,#crosshairs{background:rgba(4,6,8,.88);backdrop-filter:blur(4px)}
   #soundlab{z-index:20}
-  #mixer,#keybinds{z-index:22}
-  #soundlab .panel,#mixer .panel,#keybinds .panel{max-width:820px;text-align:left;background:rgba(9,13,10,.94);
+  #mixer,#keybinds,#crosshairs{z-index:22}
+  #soundlab .panel,#mixer .panel,#keybinds .panel,#crosshairs .panel{max-width:820px;text-align:left;background:rgba(9,13,10,.94);
     border:1px solid rgba(255,176,78,.45);padding:20px 22px;max-height:94dvh}
   #mixer .panel{max-width:700px}
-  #soundlab h2,#mixer h2,#keybinds h2{margin:2px 0 4px;font-size:clamp(26px,5vw,38px);font-weight:900;
+  #soundlab h2,#mixer h2,#keybinds h2,#crosshairs h2{margin:2px 0 4px;font-size:clamp(26px,5vw,38px);font-weight:900;
     letter-spacing:.04em;text-transform:uppercase;color:#f2f4ea}
-  #soundlab .sub,#mixer .sub,#keybinds .sub{color:#c9d2ba;font-size:14px;line-height:1.5;margin:0 0 14px}
+  #soundlab .sub,#mixer .sub,#keybinds .sub,#crosshairs .sub{color:#c9d2ba;font-size:14px;line-height:1.5;margin:0 0 14px}
   .labtabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
   .labtab{background:rgba(255,255,255,.06);color:#cfd6c2;border:1px solid rgba(255,255,255,.25);
     padding:10px 18px;font-weight:900;letter-spacing:.1em;text-transform:uppercase;font-size:13px}
@@ -664,3 +660,22 @@ input,textarea{-webkit-user-select:text;user-select:text}
 #scope.optic.low{background:radial-gradient(circle at center,transparent 0 42vmin,rgba(8,9,10,.98) 42.6vmin,rgba(8,9,10,.94) 45vmin,rgba(8,9,10,.8) 100%)}
 #scope.low i{width:7vmin;height:7vmin;margin:-3.5vmin;background:none;border:2px solid rgba(10,10,10,.92);box-shadow:none}
 #scope.low i:after{content:"";position:absolute;left:50%;top:50%;width:4px;height:4px;margin:-2px;border-radius:50%;background:#111}
+
+#crosshairs .panel{max-width:640px}
+#xhtop{position:sticky;top:-20px;z-index:1;background:#090d0a;padding:6px 0 2px}
+#xhpreview{position:relative;height:116px;border:1px solid #6a5a3c;cursor:crosshair;touch-action:none;
+  background:linear-gradient(90deg,#1b2126 0 33.300%,#7d8a78 33.300% 66.600%,#d9c08c 66.600%)}
+#xhpreview i{position:absolute;left:50%;top:50%;width:0;height:0;pointer-events:none}
+#xhpreview i:first-child{left:16.600%}
+#xhpreview i:last-child{left:83.300%}
+#crosshairs #xhhint{margin:6px 0 8px;font-size:13px}
+#crosshairs #xhnote{min-height:1.5em;margin:0}
+#crosshairs .setbtns{margin:4px 0 0}
+.xhline{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin:0 0 12px;font-size:14px;color:#e8ecdf}
+#xhcolors{display:flex;gap:8px}
+.xhline label{display:flex;align-items:center;gap:8px;min-height:32px}
+#xhcode{flex:1 1 220px;min-width:0;background:#14120f;border:1px solid #6a5a3c;color:#e8ecdf;padding:8px 10px;font:inherit}
+.xhrow{display:grid;grid-template-columns:minmax(0,150px) minmax(0,1fr) 44px;align-items:center;gap:12px;font-size:14px;color:#e8ecdf}
+.xhrow input{width:100%;height:28px;accent-color:#ffb04e;margin:0}
+.xhrow span{text-align:right;font-variant-numeric:tabular-nums}
+#xhsliders{margin:0 0 4px}
