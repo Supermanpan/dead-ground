@@ -139,8 +139,8 @@ export function buildRifle(){
   var act=part(g,actFrom,null);
   /* until its file arrives it is drawn at the size of the real one, a fifth over life size like the M4s */
   g.traverse(function(o){ if (o.isMesh){ o.position.set(o.position.x,o.position.y*0.9,o.position.z*0.77+(o.parent===g?0.045:0)); o.scale.z*=0.77; } });
-  mag.position.set(0,-0.096,-0.1056); mag.userData.seat.copy(mag.position);
-  return model(g,[0,0.012,-0.64],[0.185,-0.185,-0.42],[0,-0.072,-0.33],{mag:mag,action:act,drop:[-0.03,-0.2,0.04],travel:[0,0,0.085],grab:[0,-0.04,0]});
+  mag.position.set(0,-0.0984,-0.108); mag.userData.seat.copy(mag.position);
+  return model(g,[0,0.012,-0.65],[0.185,-0.185,-0.42],[0,-0.0704,-0.33],{mag:mag,action:act,drop:[-0.03,-0.2,0.04],travel:[0,0,0.085],grab:[0,-0.04,0]});
 }
 /* Nova-style pump shotgun */
 export function buildShotgun(){

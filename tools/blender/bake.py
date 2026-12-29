@@ -25,10 +25,10 @@ M = {
     'tan': ((.3, .215, .12), (.5, .42, .3), 0, .56, .65, .7, .0018), 'wood': ((.2, .066, .018), (.4, .2, .08), 0, .4, .5, 1, .002),
     'woodgrip': ((.13, .04, .012), (.3, .13, .05), 0, .45, .5, 1, .002), 'rubber': ((.016, .016, .017), (.05, .05, .05), 0, .88, .3, .6, .0018),
     'smoke': ((.04, .036, .03), (.13, .12, .1), 0, .2, .3, .2, .0014), 'amber': ((.13, .072, .026), (.3, .2, .1), 0, .24, .4, .2, .0014),
-    'brass': ((.5, .31, .08), (.7, .5, .22), .3, .32, .2, .1, .0008), 'lens': ((.015, .035, .09), (.02, .04, .1), 0, .06, 0, 0, .0002), 'blued': ((.062, .059, .051), (.34, .31, .25), .72, .42, .6, 1.3, .0010), 'cover': ((.068, .064, .055), (.38, .34, .27), .72, .38, .7, 1.2, .0012),
-    'maga': ((.056, .053, .045), (.36, .32, .25), .72, .4, .7, 1.2, .0012), 'bare': ((.42, .42, .42), (.62, .62, .61), 1, .26, .3, .15, .0008),
-    'dark': ((.006, .006, .006), (.006, .006, .006), 0, .9, 0, 0, .0004), 'tip': ((.95, .95, .9), (.8, .8, .78), 0, .6, .2, 0, .0002), 'copper': ((.42, .17, .08), (.6, .3, .17), .6, .34, .2, .1, .0008), 'plum': ((.088, .031, .029), (.24, .12, .1), 0, .36, .5, .8, .0018), 'carrier': ((.085, .083, .08), (.42, .41, .39), .9, .3, .6, .3, .0009), 'mark': ((.55, .54, .5), (.3, .3, .3), 0, .6, .4, 0, .0002),
-    'akwood': ((.19, .082, .032), (.52, .37, .23), 0, .42, .9, 1, .0030), 'akgrip': ((.22, .068, .018), (.38, .19, .08), 0, .38, .8, 1, .002),
+    'brass': ((.5, .31, .08), (.7, .5, .22), .3, .32, .2, .1, .0008), 'lens': ((.015, .035, .09), (.02, .04, .1), 0, .06, 0, 0, .0002), 'blued': ((.092, .086, .068), (.42, .37, .27), .72, .37, .75, 1.2, .0010), 'cover': ((.1, .093, .073), (.46, .4, .29), .72, .33, .85, 1.1, .0012),
+    'maga': ((.082, .077, .061), (.44, .38, .27), .72, .35, .85, 1.1, .0012), 'bare': ((.42, .42, .42), (.62, .62, .61), 1, .26, .3, .15, .0008),
+    'dark': ((.006, .006, .006), (.006, .006, .006), 0, .9, 0, 0, .0004), 'tip': ((.95, .95, .9), (.8, .8, .78), 0, .6, .2, 0, .0002), 'copper': ((.42, .17, .08), (.6, .3, .17), .6, .34, .2, .1, .0008), 'plum': ((.105, .034, .027), (.27, .13, .1), 0, .33, .5, .8, .0018), 'carrier': ((.085, .083, .08), (.42, .41, .39), .9, .3, .6, .3, .0009), 'mark': ((.55, .54, .5), (.3, .3, .3), 0, .6, .4, 0, .0002),
+    'akwood': ((.245, .105, .034), (.6, .43, .26), 0, .34, 1., 1, .0030), 'akgrip': ((.22, .068, .018), (.38, .19, .08), 0, .38, .8, 1, .002),
     'x': ((.03, .03, .03), (.1, .1, .1), 1, .5, 0, 0, .001),
 }
 
@@ -89,7 +89,7 @@ def material(name, pictures):
         worn_edge = math_('MULTIPLY', ramp(edge, .05, .22), patchy)
         if name == 'akwood':                          # chips and rubbed varnish along the corners and in a few spots
             chips = math_('MULTIPLY', ramp(noise(70, 6, (1.6, .4, 1.6)), .6, .66), ramp(noise(17, 2), .5, .58))
-            worn_edge = math_('MINIMUM', math_('ADD', worn_edge, math_('MULTIPLY', chips, .5)), 1.)
+            worn_edge = math_('MINIMUM', math_('ADD', worn_edge, math_('MULTIPLY', chips, .62)), 1.)
     scuff = math_('MULTIPLY', ramp(noise(60, 6, (1, .25, 1.6)), .66, .74), ramp(big, .5, .62))
     w = math_('MULTIPLY', math_('MINIMUM', math_('ADD', worn_edge, math_('MULTIPLY', scuff, .35)), 1.), wear)
     # thin scratches in three directions, in patches
@@ -177,7 +177,7 @@ def collect(keep_apart=('body', 'mag', 'action')):
     return out
 
 
-def spread(image, size, steps=8):
+def spread(image, size, steps=8, rest=None):
     """Lets the paint run a little past the edge of every piece, without running into its neighbours."""
     a = np.empty(size * size * 4, np.float32)
     image.pixels.foreach_get(a)
@@ -192,6 +192,8 @@ def spread(image, size, steps=8):
         new = ~full & (n > 0)
         a[new, :3] = total[new] / n[new][:, None]
         full |= new
+    if rest:                                          # nothing dark left between the pieces to bleed in from far away
+        a[~full, :3] = rest if rest != 'mean' else a[full, :3].mean(0)
     a[..., 3] = 1
     image.pixels.foreach_set(a.ravel())
 
@@ -291,7 +293,7 @@ def bake(name, parts, size, folder, pivots, prefix='g'):
     bpy.context.view_layer.objects.active = next(iter(parts.values()))
     bpy.ops.object.mode_set(mode='EDIT')
     bpy.ops.mesh.select_all(action='SELECT')
-    bpy.ops.uv.smart_project(angle_limit=math.radians(62), island_margin=.0022, area_weight=.2, correct_aspect=True, scale_to_bounds=False)
+    bpy.ops.uv.smart_project(angle_limit=math.radians(62), island_margin=.0034 if name in SIZE else .0022, area_weight=.2, correct_aspect=True, scale_to_bounds=False)
     bpy.ops.object.mode_set(mode='OBJECT')
     for key, kind, samples in (('c', 'EMIT', 10), ('r', 'EMIT', 4), ('n', 'NORMAL', 10)):
         for m in mats.values():
@@ -313,7 +315,7 @@ def bake(name, parts, size, folder, pivots, prefix='g'):
             o.select_set(True)
             bpy.context.view_layer.objects.active = o
             bpy.ops.object.bake(type=kind, use_clear=False)
-        spread(pics[key], size)
+        spread(pics[key], size, *((40, (.5, .5, 1) if key == 'n' else 'mean') if name in SIZE else ()))
         if key == 'r' and size > 1024:                 # shine needs less detail than colour
             pics[key].scale(1024, 1024)
         pics[key].filepath_raw = f'/tmp/gv/{name}_{key}.png'
