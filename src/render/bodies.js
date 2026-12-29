@@ -170,7 +170,8 @@ export function gunParts(i){
   var model=gunModels[i], src=(model.kinds?model.kinds.he:model.group).clone(true), list=[];
   src.visible=true; src.position.set(0,0,0); src.rotation.set(0,Math.PI,0); src.updateMatrixWorld(true);
   src.traverse(function(o){ if (o.userData.mag) o.visible=true; if (o.userData.extra) o.visible=false; });
-  src.traverseVisible(function(o){ if (o.isMesh) list.push(o); });
+  if (model.far) list=[new THREE.Mesh(model.far.geometry,model.far.material)], list[0].rotation.y=Math.PI, list[0].updateMatrixWorld(true);
+  else src.traverseVisible(function(o){ if (o.isMesh) list.push(o); });
   var box=new THREE.Box3(); list.forEach(function(o){ box.expandByObject(o); });
   return guns[i]={meshes:weld(list,new THREE.Matrix4(),function(m){ return m; }),tip:box.max.z};
 }

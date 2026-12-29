@@ -9,6 +9,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import bpy
+import mathutils
 import numpy as np
 import kit
 import look
@@ -24,8 +25,15 @@ M = {
     'tan': ((.3, .215, .12), (.5, .42, .3), 0, .56, .65, .7, .0018), 'wood': ((.2, .066, .018), (.4, .2, .08), 0, .4, .5, 1, .002),
     'woodgrip': ((.13, .04, .012), (.3, .13, .05), 0, .45, .5, 1, .002), 'rubber': ((.016, .016, .017), (.05, .05, .05), 0, .88, .3, .6, .0018),
     'smoke': ((.04, .036, .03), (.13, .12, .1), 0, .2, .3, .2, .0014), 'amber': ((.13, .072, .026), (.3, .2, .1), 0, .24, .4, .2, .0014),
-    'brass': ((.5, .31, .08), (.7, .5, .22), .3, .32, .2, .1, .0008), 'lens': ((.015, .035, .09), (.02, .04, .1), 0, .06, 0, 0, .0002), 'x': ((.03, .03, .03), (.1, .1, .1), 1, .5, 0, 0, .001),
+    'brass': ((.5, .31, .08), (.7, .5, .22), .3, .32, .2, .1, .0008), 'lens': ((.015, .035, .09), (.02, .04, .1), 0, .06, 0, 0, .0002), 'blued': ((.082, .086, .098), (.43, .43, .43), .9, .36, .85, .3, .0011), 'cover': ((.09, .093, .102), (.46, .46, .45), .9, .37, 1, .3, .0011),
+    'maga': ((.1, .104, .112), (.4, .4, .4), .85, .42, .9, .4, .0011), 'bare': ((.42, .42, .42), (.62, .62, .61), 1, .26, .3, .15, .0008),
+    'dark': ((.006, .006, .006), (.006, .006, .006), 0, .9, 0, 0, .0004), 'tip': ((.95, .95, .9), (.8, .8, .78), 0, .6, .2, 0, .0002), 'copper': ((.42, .17, .08), (.6, .3, .17), .6, .34, .2, .1, .0008), 'mark': ((.55, .54, .5), (.3, .3, .3), 0, .6, .4, 0, .0002),
+    'akwood': ((.31, .1, .026), (.46, .25, .11), 0, .36, .75, 1, .0022), 'akgrip': ((.22, .068, .018), (.38, .19, .08), 0, .38, .8, 1, .002),
+    'x': ((.03, .03, .03), (.1, .1, .1), 1, .5, 0, 0, .001),
 }
+
+
+SIZE = {'rifle': 2048}        # the new guns get twice the detail
 
 
 def material(name, pictures):
@@ -77,9 +85,26 @@ def material(name, pictures):
     worn_edge = math_('MULTIPLY', ramp(edge, .03, .16), ramp(mid, .38, .56))
     scuff = math_('MULTIPLY', ramp(noise(60, 6, (1, .25, 1.6)), .66, .74), ramp(big, .5, .62))
     w = math_('MULTIPLY', math_('MINIMUM', math_('ADD', worn_edge, math_('MULTIPLY', scuff, .35)), 1.), wear)
+    # thin scratches in three directions, in patches
+    scratch = None
+    for turn, thin, off in ((.35, 420, 0.), (-.6, 520, 3.), (1.25, 460, 7.)):
+        at = node('Mapping', {'Vector': co, 'Rotation': (turn, 0, 0), 'Location': (off, off, off), 'Scale': (1, 24, 1)}, vector_type='TEXTURE').outputs[0]
+        line = math_('MULTIPLY', ramp(node('TexNoise', {'Vector': at, 'Scale': thin, 'Detail': 1}).outputs[0], .7, .75), ramp(noise(31 + off, 3), .5, .62))
+        scratch = line if scratch is None else math_('MAXIMUM', scratch, line)
+    scratch = math_('MULTIPLY', scratch, .55 * wear)
+    w = math_('MAXIMUM', w, scratch)
     tint = blend(ramp(big, .3, .7), tuple(c * .78 for c in col), tuple(c * 1.2 for c in col))
     r = math_('ADD', ramp(mid, .3, .7, rough - .07, rough + .08), 0.)
     height = math_('MULTIPLY', fine, .35 * grain)
+    if name.startswith('akwood') or name == 'akgrip':           # layered wood under old varnish: long grain, thin glue lines, dark dents
+        run = (lambda a, b: (a, a, b)) if name == 'akgrip' else (lambda a, b: (a, b, a))
+        grain = noise(26, 8, run(4.5, .13))
+        pores = noise(260, 4, run(2.5, .03))
+        tint = blend(ramp(grain, .34, .66), tuple(c * .5 for c in col), tuple(c * 1.35 for c in col))
+        tint = blend(math_('MULTIPLY', ramp(pores, .52, .62), .8), tint, tuple(c * .3 for c in col))
+        dents = math_('MULTIPLY', ramp(noise(75, 2), .68, .73), ramp(big, .45, .6))
+        tint = blend(math_('MULTIPLY', dents, .7), tint, tuple(c * .22 for c in col))
+        height = math_('SUBTRACT', math_('MULTIPLY', pores, -.45), math_('MULTIPLY', dents, 1.3))
     if name.startswith('wood'):
         rings = noise(34, 6, (3.2, .22, 3.2))
         lines = noise(150, 4, (3, .06, 3))
@@ -96,15 +121,11 @@ def material(name, pictures):
     grime = ramp(ao, .35, .95, .3, 1.)
     dirt = math_('MULTIPLY', ramp(ao, .85, .4), ramp(mid, .4, .65, .1, .55))
     color = blend(dirt, color, (.05, .038, .026))
-    # a few flecks of old blood
-    blood = math_('MULTIPLY', ramp(noise(120, 5), .66, .69), ramp(noise(9, 2), .6, .66))
-    if name not in ('lens', 'brass', 'x'):
-        color = blend(math_('MULTIPLY', blood, .85), color, (.1, .006, .005))
     dark = node('Mix', {0: 1.}, data_type='RGBA', blend_type='MULTIPLY')
     L.new(color, dark.inputs[6])
     g = node('CombineColor', {0: grime, 1: grime, 2: grime})
     L.new(g.outputs[0], dark.inputs[7])
-    keep = math_('SUBTRACT', 1., math_('MULTIPLY', math_('MAXIMUM', dirt, blood), .8))
+    keep = math_('SUBTRACT', 1., math_('MULTIPLY', dirt, .8))
     r = math_('ADD', math_('MULTIPLY', r, math_('SUBTRACT', 1., math_('MULTIPLY', w, .3))), math_('MULTIPLY', dirt, .3))
     rm = node('CombineColor', {0: 1., 1: r, 2: math_('MULTIPLY', keep, float(metal))})
     bs = N['Principled BSDF']
@@ -165,6 +186,75 @@ def spread(image, size, steps=8):
     image.pixels.foreach_set(a.ravel())
 
 
+def far(parts, pivots, name, keep=.24):
+    """The whole gun in one light piece, for the hands of other players and the shop."""
+    made = []
+    for k, o in parts.items():
+        c = o.copy()
+        c.data = o.data.copy()
+        v = pivots.get(k, (0, 0, 0))
+        c.data.transform(mathutils.Matrix.Translation((v[0], -v[2], v[1])))
+        bpy.context.scene.collection.objects.link(c)
+        made.append(c)
+    bpy.ops.object.select_all(action='DESELECT')
+    for c in made:
+        c.select_set(True)
+    bpy.context.view_layer.objects.active = made[0]
+    bpy.ops.object.join()
+    o = bpy.context.view_layer.objects.active
+    m = o.modifiers.new('d', 'DECIMATE')
+    m.ratio, m.delimit = keep, {'UV'}
+    o.name = o.data.name = name + '_far'
+    return o
+
+
+def slim(path):
+    """Stores directions and picture positions in small numbers. three.js reads them without a decoder."""
+    b = open(path, 'rb').read()
+    n = struct.unpack('<I', b[12:16])[0]
+    g, data = json.loads(b[20:20 + n]), b[20 + n + 8:]
+    small = {}
+    for m in g['meshes']:
+        for p in m['primitives']:
+            small[p['attributes']['NORMAL']], small[p['attributes']['TEXCOORD_0']] = 'n', 'u'
+    views, out = [], b''
+
+    def put(raw, **more):
+        nonlocal out
+        out += b'\0' * (-len(out) % 4)
+        views.append({'buffer': 0, 'byteOffset': len(out), 'byteLength': len(raw), **more})
+        out += raw
+        return len(views) - 1
+    for i, a in enumerate(g['accessors']):
+        v = g['bufferViews'][a['bufferView']]
+        raw = data[v.get('byteOffset', 0):v.get('byteOffset', 0) + v['byteLength']]
+        if i in small:
+            f = np.frombuffer(raw, '<f4').reshape(a['count'], -1)
+            if small[i] == 'n':
+                q = np.zeros((a['count'], 4), np.int8)
+                q[:, :3] = np.round(np.clip(f, -1, 1) * 127)
+                a['componentType'], a['normalized'] = 5120, True
+            else:
+                q = np.round(np.clip(f, 0, 1) * 65535).astype('<u2')
+                a['componentType'], a['normalized'] = 5123, True
+            a.pop('min', None)
+            a.pop('max', None)
+            a['bufferView'] = put(q.tobytes(), byteStride=4, target=34962)
+        else:
+            a['bufferView'] = put(raw, **({'target': v['target']} if 'target' in v else {}))
+    for im in g['images']:
+        v = g['bufferViews'][im['bufferView']]
+        im['bufferView'] = put(data[v.get('byteOffset', 0):v.get('byteOffset', 0) + v['byteLength']])
+    out += b'\0' * (-len(out) % 4)
+    g['bufferViews'], g['buffers'] = views, [{'byteLength': len(out)}]
+    for k in ('extensionsUsed', 'extensionsRequired'):
+        g[k] = sorted({*g.get(k, []), 'KHR_mesh_quantization'})
+    j = json.dumps(g, separators=(',', ':')).encode()
+    j += b' ' * (-len(j) % 4)
+    with open(path, 'wb') as f:
+        f.write(struct.pack('<4sII', b'glTF', 2, 28 + len(j) + len(out)) + struct.pack('<I4s', len(j), b'JSON') + j + struct.pack('<I4s', len(out), b'BIN\0') + out)
+
+
 def bake(name, parts, size, folder, pivots, prefix='g'):
     sc = bpy.context.scene
     sc.render.engine = 'CYCLES'
@@ -214,6 +304,8 @@ def bake(name, parts, size, folder, pivots, prefix='g'):
             bpy.context.view_layer.objects.active = o
             bpy.ops.object.bake(type=kind, use_clear=False)
         spread(pics[key], size)
+        if key == 'r' and size > 1024:                 # shine needs less detail than colour
+            pics[key].scale(1024, 1024)
         pics[key].filepath_raw = f'/tmp/gv/{name}_{key}.png'
         pics[key].file_format = 'PNG'
         pics[key].save()
@@ -232,7 +324,6 @@ def bake(name, parts, size, folder, pivots, prefix='g'):
     nm = t.nodes.new('ShaderNodeNormalMap')
     t.links.new(im['n'].outputs[0], nm.inputs['Color'])
     t.links.new(nm.outputs[0], bs.inputs['Normal'])
-    import mathutils
     for k, o in parts.items():
         o.hide_render = False
         o.data.materials.clear()
@@ -242,12 +333,16 @@ def bake(name, parts, size, folder, pivots, prefix='g'):
         v = pivots.get(k, (0, 0, 0))
         o.data.transform(mathutils.Matrix.Translation((-v[0], v[2], -v[1])))
         o.name = o.data.name = f'{prefix}{name}_{k}'
+    if name in SIZE:
+        parts['far'] = far(parts, pivots, prefix + name)
     bpy.ops.object.select_all(action='DESELECT')
     for o in parts.values():
         o.select_set(True)
     path = os.path.join(folder, f'{prefix}{name}.glb')
-    bpy.ops.export_scene.gltf(filepath=path, use_selection=True, export_format='GLB', export_image_format='WEBP', export_image_quality=82, export_yup=True,
+    bpy.ops.export_scene.gltf(filepath=path, use_selection=True, export_format='GLB', export_image_format='WEBP', export_image_quality=78, export_yup=True,
                               export_apply=True, export_animations=False, export_extras=False, export_tangents=False)
+    if name in SIZE:
+        slim(path)
     print('BUILT', name, os.path.getsize(path) // 1024, 'KB', sum(len(o.data.loop_triangles) or len(o.data.polygons) for o in parts.values()))
 
 
@@ -262,4 +357,4 @@ if __name__ == '__main__':
         if name == 'mags':
             bake(name, collect(MAGAZINES), 512, folder, {k: v[1] for k, v in MAGAZINES.items()})
         else:
-            bake(name, collect(), 1024 if name in GUNS else 256, folder, {'mag': seat})
+            bake(name, collect(), SIZE.get(name, 1024) if name in GUNS else 256, folder, {'mag': seat})

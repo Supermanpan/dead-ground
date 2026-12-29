@@ -40,7 +40,7 @@ function dress(name){
   var gm=gunModels[i];
   if (gm.kinds) Object.keys(gm.kinds).forEach(function(k){ fill(gm.kinds[k],parts[k]); });
   else {
-    wear(gm.group,gm.anim,parts,id);
+    wear(gm.group,gm.anim,parts,id); gm.far=parts.far;            /* a light copy for other players' hands */
     if (id==="pistol") wear(akimboModel.group,akimboModel,parts,id);
     if (id==="dualies") wear(dualModel.group,dualModel,parts,id);
   }

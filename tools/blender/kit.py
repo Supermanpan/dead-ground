@@ -10,9 +10,12 @@ from shapely.geometry import Point, Polygon
 SEAT = {}
 _items = []          # (object, part)
 _part = 'body'
+ROUND = 5            # steps in a small rounded corner
 
 
 def reset():
+    global ROUND
+    ROUND = 5
     bpy.ops.wm.read_factory_settings(use_empty=True)
     _items.clear()
     part('body')
@@ -31,8 +34,9 @@ def B(x, y, z):
     return (x, -z, y)
 
 
-def fillet(pts, n=5, least=0):
+def fillet(pts, n=0, least=0):
     """Rounds the corners. A radius of 9 means as round as the sides next to it allow."""
+    n = n or ROUND
     out = []
     k = len(pts)
     for i, p in enumerate(pts):
