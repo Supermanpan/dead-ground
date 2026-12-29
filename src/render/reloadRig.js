@@ -58,8 +58,9 @@ function dyed(m){
   var c=m.clone(), t=m.map.clone(); t.source=new THREE.Source(cv); t.needsUpdate=true; c.map=t;
   return c;
 }
-/** Dresses your own arms like the Counter-Terrorist soldier, or back again. Cheap to call every frame. */
+/** Dresses your own arms like the soldier, or back again. Cheap to call every frame. */
 export function tanArms(on){
+  if (worn.length&&wantTan===!!on&&worn[0].material===(on?tan:worn[0].userData.camo)) return;
   wantTan=!!on;
   if (!worn.length) return;
   if (on&&!tan) tan=dyed(worn[0].userData.camo);

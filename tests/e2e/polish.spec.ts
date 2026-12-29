@@ -1246,3 +1246,14 @@ test('defusal pays each side for the round, for kills by weapon, and more after 
   await start();
   await expect.poll(async () => (await df()).money[ann], slow).toBe(1900);
 });
+
+test('against zombies everyone is the soldier, and he is one of the looks in free for all', async ({ page }) => {
+  const seen = () => page.evaluate(() => (window as any).__deadGround.net.state().characters);
+  const tan = () => page.evaluate(() => (window as any).__deadGround.test.tanArms());
+  await squad(page, 'zombies');
+  await expect.poll(seen, slow).toEqual(['soldier']);
+  await expect.poll(tan, slow).toBe(true);
+  await squad(page, 'ffa'); // the host takes the first look, Ann the next
+  await expect.poll(tan, slow).toBe(true);
+  await expect.poll(seen, slow).toEqual(['operator']);
+});
