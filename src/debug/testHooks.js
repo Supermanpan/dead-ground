@@ -262,6 +262,23 @@ window.__deadGround.net={
     d.set(-Math.sin(S.player.yaw)*cp,Math.sin(S.player.pitch),-Math.cos(S.player.yaw)*cp);
     var on=Object.keys(NET.avatars).some(function(id){ var av=NET.avatars[id]; return hitBody("man:"+av.character,av,o,d,{exact:true,skip:[av.gunG]}); });
     return [on,currentSpread()]; },
+  /* a fighter drawn alone, n by n, seen from `from`, and a bullet through every pixel of that picture */
+  shootPicture:function(av,from,n){
+    var g=av.group, was=g.parent, s=new THREE.Scene(), rt=new THREE.WebGLRenderTarget(n,n), c=new THREE.PerspectiveCamera(28,1,0.1,50), px=new Uint8Array(n*n*4), shown=[];
+    c.position.set(from[0],from[1],from[2]); c.lookAt(g.position.x,g.position.y+0.95,g.position.z); c.updateMatrixWorld(true);
+    s.add(g); s.overrideMaterial=new THREE.MeshBasicMaterial({color:0xffffff,side:THREE.DoubleSide}); g.updateMatrixWorld(true); av.posedAt=0;
+    g.traverse(function(o){ if (o!==av.skin&&(o.isMesh||o.isSprite)&&o.visible&&!o.layers.isEnabled(30)){ shown.push(o); o.visible=false; } });
+    renderer.setRenderTarget(rt); renderer.setClearColor(0x000000,1); renderer.clear(); renderer.render(s,c); renderer.readRenderTargetPixels(rt,0,0,n,n,px); renderer.setRenderTarget(null); rt.dispose();
+    shown.forEach(function(o){ o.visible=true; });
+    var out={both:0,missed:0,phantom:0,edge:0,parts:"",drawn:"",ms:0}, d=new THREE.Vector3(), t0=performance.now();
+    for (var y=n-1;y>=0;y--) for (var x=0;x<n;x++){
+      d.set((x+0.5)/n*2-1,(y+0.5)/n*2-1,0.5).unproject(c).sub(c.position).normalize();
+      var hit=hitBody("man:"+av.character,av,c.position,d,{exact:true,skip:[av.gunG]}), i=(y*n+x)*4, real=px[i]>127;
+      out.parts+=hit?hit.part[0]:"."; out.drawn+=real?"#":".";
+      if (real&&hit) out.both++; else if (real) out.missed++; else if (hit) out.phantom++;
+    }
+    out.ms=(performance.now()-t0)/n/n; if (was) was.add(g); return out;
+  },
   /* rays over a player from `from`, tried against the hit test and against the meshes as drawn */
   scan:function(from,step,who){
     var av=who||NET.avatars[Object.keys(NET.avatars)[0]], g=av.group, rc=Object.assign(new THREE.Raycaster(),{camera:camera}), o=new THREE.Vector3(from[0],from[1],from[2]), rows=[], both=0, only=0, extra=0;

@@ -1278,7 +1278,7 @@ test('fighters move smoothly: planted feet stay put, nothing flips, and bullets 
     for (const who of ['soldier', 'terrorist']) for (const [name, io] of [['stand', {}], ['crouch', { crouch: true }], ['slide', { slide: true }], ['jump', { air: true }], ['look up', { pitch: 0.9 }], ['reload', { reload: 0.45 }]] as const) {
       const av = t.stand(who, 0, 30, 0.6, 0);
       for (let i = 0; i < 60; i++) t.act(av, 1 / 60, { weapon: 0, pitch: 0, ...io });
-      const s = g.net.scan([2, 1.4, 34], 0.05, av);
+      const s = g.net.shootPicture(av, [2, 1.4, 34], 64);
       out[`${who} ${name}`] = [s.both, s.missed, s.phantom];
       av.group.removeFromParent();
     }
@@ -1286,8 +1286,8 @@ test('fighters move smoothly: planted feet stay put, nothing flips, and bullets 
   });
   for (const [name, [both, missed, phantom]] of Object.entries(hits)) {
     expect(both, name).toBeGreaterThan(100);
-    expect(missed! / both!, `${name}: drawn but not hit`).toBeLessThan(0.03);
-    expect(phantom! / both!, `${name}: hit but not drawn`).toBeLessThan(0.06);
+    expect(missed! / both!, `${name}: drawn but not hit`).toBeLessThan(0.01);
+    expect(phantom! / both!, `${name}: hit but not drawn`).toBeLessThan(0.01);
   }
   const r = await page.evaluate(() => {
     const t = (window as any).__deadGround.test, out: Record<string, number[]> = {};
