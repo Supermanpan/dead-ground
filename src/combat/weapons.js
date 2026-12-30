@@ -25,7 +25,7 @@ import { barrels } from "../world/props.js";
 import { addDecal, aimTracer, bloodPS, fireArc, fireTracer, sparkPS, spawnParticles } from "../render/particles.js";
 import { flashCore, flashLight, flashSprite, dualModel, gunModels, muzzleFlash } from "../render/guns.js";
 import { WEAPONS } from "../game/state.js";
-import { magSize } from "../game/upgrades.js";
+import { gunRack, magSize } from "../game/upgrades.js";
 import { coinValue, gunDamageMul, gunReloadMul } from "../game/economy";
 import { dropCoins } from "../game/coins.js";
 import { fullSpeed } from "../entities/player.js";
@@ -111,7 +111,10 @@ export function tryFire(dt){
     if (S.G.ammo[S.G.weapon]<=0){
       sfx.dry(); S.G.fireT=0.3; S.mouseClicked=false;
       if (S.G.reserve[S.G.weapon]>0) startReload();
-      else if (S.G.weapon!==2) switchWeapon(2);
+      else {                       /* the starting pistol, or whatever else still has rounds */
+        var next=[2].concat(gunRack()).filter(function(i){ return S.G.unlocked[i]&&i!==S.G.weapon&&S.G.ammo[i]+S.G.reserve[i]>0; })[0];
+        if (next!==undefined) switchWeapon(next);
+      }
       return;
     }
     S.G.fireT+=1/rate;

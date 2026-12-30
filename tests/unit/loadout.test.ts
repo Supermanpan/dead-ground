@@ -16,10 +16,13 @@ describe('defusal loadout', () => {
     expect(takeGun(g, AWP)).toEqual({ guns: { ...noGuns(), primary: AWP }, dropped: AK });
     expect([hasRoom(g, MP5), hasRoom(noGuns(), NOVA)]).toEqual([false, true]);
   });
-  it('is back to the starting pistol after dropping everything', () => {
+  it('can drop everything, the starting pistol too', () => {
     let g = takeGun(takeGun(takeGun(noGuns(), AK).guns, gunIndex('deagle')).guns, ZEUS).guns;
     for (const gun of [AK, gunIndex('deagle'), ZEUS]) g = withoutGun(g, gun);
-    expect(g).toEqual(noGuns());
+    expect(g).toEqual({ ...noGuns(), pistol: null });
+    g = withoutGun(noGuns(), PISTOL);
+    expect([bestGun(g), slotWeapon(g, '2', 0), nextSlot(g, KNIFE, 1, 0)]).toEqual([KNIFE, null, KNIFE]);
+    expect(takeGun(g, PISTOL)).toEqual({ guns: noGuns(), dropped: null });
   });
   it('puts everything on its number key', () => {
     const g = { ...noGuns(), primary: AK };

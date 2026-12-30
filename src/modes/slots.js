@@ -2,6 +2,7 @@ import { keyName } from "../input/keybinds";
 /* Weapon slots for the match modes: 1 main gun, 2 pistol, 3 knife and Zeus, 4 grenades. */
 import { S, isPvp } from "../core/state.js";
 import { WEAPONS } from "../game/state.js";
+import { gunRack } from "../game/upgrades.js";
 import { NADE_KINDS, NADE_NAMES, nadeCount } from "../combat/nades";
 import { cycleNade } from "../combat/grenades.js";
 import { switchWeapon } from "../combat/weapons.js";
@@ -13,7 +14,7 @@ import { KNIFE, NADE, bestGun, nextSlot, noGuns, slotWeapon } from "./loadout";
 export function myGuns(){
   var f=S.ffa;
   if (f&&f.df) return f.df.guns[NET.myId||"p0"]||noGuns();
-  return f&&f.guns||noGuns();
+  return f&&f.kit?f.kit.guns:noGuns();
 }
 /* Returns true when the key was a weapon slot. */
 export function slotKey(k){
@@ -39,7 +40,7 @@ export function nadeKey(){
 export function afterThrow(){
   var G=S.G;
   if (nadeCount(G.nades)) return;
-  if (G.weapon===NADE) G.weapon=G.unlocked[G.prevWeapon]&&G.prevWeapon!==NADE?G.prevWeapon:isPvp()?bestGun(myGuns()):2;
+  if (G.weapon===NADE) G.weapon=G.unlocked[G.prevWeapon]&&G.prevWeapon!==NADE?G.prevWeapon:isPvp()?bestGun(myGuns()):gunRack()[0];
   G.unlocked[NADE]=false; updateWeaponUI();
 }
 /* The weapon list on the right of the screen: [key, text, in hand]. */
@@ -48,6 +49,6 @@ export function slotList(){
   var nades=NADE_KINDS.filter(function(k){ return G.nades[k]>0; }).map(function(k){
     var t=NADE_NAMES[k]+(G.nades[k]>1?" ×"+G.nades[k]:"");
     return k===G.nadeSel?"<u>"+t+"</u>":t; }).join(" ");
-  return [[keyName("1"),name(g.primary),g.primary!==null&&G.weapon===g.primary],[keyName("2"),name(g.pistol),G.weapon===g.pistol],
+  return [[keyName("1"),name(g.primary),g.primary!==null&&G.weapon===g.primary],[keyName("2"),name(g.pistol),g.pistol!==null&&G.weapon===g.pistol],
     [keyName("3"),g.zeus?(G.weapon===ZEUS?"Knife <u>Zeus</u>":"Knife Zeus"):"Knife",G.weapon===KNIFE||G.weapon===ZEUS],[keyName("4"),nades||"—",G.weapon===NADE]];
 }

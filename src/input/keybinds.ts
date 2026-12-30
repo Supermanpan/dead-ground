@@ -13,7 +13,7 @@ export const ACTION_GROUPS: ReadonlyArray<{ title: string; actions: readonly Act
   ] },
   { title: 'Combat', actions: [
     { id: 'mouse0', name: 'Shoot' }, { id: 'mouse2', name: 'Aim' }, { id: 'r', name: 'Reload' },
-    { id: 'q', name: 'Last weapon' }, { id: 'g', name: 'Drop gun' }, { id: 'z', name: 'Next grenade kind' }, { id: 'e', name: 'Use, revive, plant, defuse' },
+    { id: 'q', name: 'Last weapon' }, { id: 'g', name: 'Drop gun · defusal, zombies' }, { id: 'z', name: 'Next grenade kind' }, { id: 'e', name: 'Use, revive, plant, defuse' },
   ] },
   { title: 'Weapon slots', actions: [
     { id: '1', name: 'Slot 1 · main gun' }, { id: '2', name: 'Slot 2 · pistol' }, { id: '3', name: 'Slot 3 · knife' },

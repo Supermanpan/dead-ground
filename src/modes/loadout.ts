@@ -6,9 +6,9 @@ export const PISTOL = 2;
 export const KNIFE = 8;
 export const NADE = 9;
 
-/** Guns by weapon index: one main gun, and always a pistol. */
+/** Guns by weapon index: one main gun and one pistol, which every life starts with. */
 export interface Guns {
-  pistol: number;
+  pistol: number | null;
   primary: number | null;
   zeus: boolean;
 }
@@ -17,7 +17,7 @@ export const owns = (g: Guns, gun: number): boolean =>
   gun === ZEUS ? g.zeus : g.pistol === gun || g.primary === gun;
 /** Whether a gun can be taken without giving one up. The starting pistol does not count. */
 export const hasRoom = (g: Guns, gun: number): boolean =>
-  gun === ZEUS ? !g.zeus : isPistol(gun) ? g.pistol === PISTOL : g.primary === null;
+  gun === ZEUS ? !g.zeus : isPistol(gun) ? g.pistol === null || g.pistol === PISTOL : g.primary === null;
 
 /** Weapon under a number key, or null when that slot is empty. */
 export function slotWeapon(g: Guns, key: string, nades: number, held = -1): number | null {
@@ -35,9 +35,9 @@ export function gunToReplace(g: Guns, gun: number): number | null {
   if (hasRoom(g, gun)) return null;
   return isPistol(gun) ? g.pistol : g.primary;
 }
-/** What is left after dropping a gun. Without a bought pistol you are back to the starting one. */
+/** What is left after dropping a gun. */
 export const withoutGun = (g: Guns, gun: number): Guns => ({
-  pistol: g.pistol === gun ? PISTOL : g.pistol, primary: g.primary === gun ? null : g.primary, zeus: g.zeus && gun !== ZEUS,
+  pistol: g.pistol === gun ? null : g.pistol, primary: g.primary === gun ? null : g.primary, zeus: g.zeus && gun !== ZEUS,
 });
 
 /** Puts a gun in its slot, or in place of the one `gunToReplace` names. */
@@ -53,8 +53,8 @@ export function takeGun(g: Guns, gun: number): { guns: Guns; dropped: number | n
 export function nextSlot(g: Guns, held: number, dir: number, nades: number): number {
   const list = [g.primary, g.pistol, KNIFE, g.zeus ? ZEUS : null, nades > 0 ? NADE : null].filter((w): w is number => w !== null);
   const at = list.indexOf(held);
-  return at < 0 ? g.pistol : list[(at + dir + list.length) % list.length]!;
+  return at < 0 ? bestGun(g) : list[(at + dir + list.length) % list.length]!;
 }
 
 /** What to hold when the thing in hand is gone. */
-export const bestGun = (g: Guns): number => g.primary ?? g.pistol;
+export const bestGun = (g: Guns): number => g.primary ?? g.pistol ?? KNIFE;

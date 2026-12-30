@@ -112,6 +112,7 @@ function startRound(wipe){
     var s=stat(id), side=d.teams[id]||(d.teams[id]="t");
     var fresh=wipe||s.dead||!s.spawned;
     if (fresh){ d.kit[id]=false; d.dot[id]=false; d.guns[id]=noGuns(); d.mags[id]={}; }
+    if (gunsOf(id).pistol===null) giveGun(id,PISTOL);          /* everyone starts a round with a pistol */
     if (d.money[id]===undefined) d.money[id]=START_MONEY;
     var map=defuseLayout(S.mapId);
     var cell=map.SPAWNS[side][count[side]++%map.SPAWNS[side].length];
@@ -176,7 +177,7 @@ function giveGun(id,gun,mag,oldMag){
 /* Let go of on purpose: it lands a few steps ahead, for you or anyone else to take. */
 function tossGun(id,m){
   var d=df(), g=gunsOf(id), gun=m.gun|0, at=position(id);
-  if (!at||stat(id).dead||gun===PISTOL||!owns(g,gun)) return;
+  if (!at||stat(id).dead||!owns(g,gun)) return;
   var spot=fairSpot(at,m.x,m.z);
   d.guns[id]=withoutGun(g,gun);
   dropGun(gun,{x:spot.x,y:at.y,z:spot.z},0,id,m.mag);
@@ -442,7 +443,7 @@ function syncGuns(){
     if (i===NADE) return;
     var left=(d.mags[me()]||{})[i];                 /* a gun off the ground has what was left in it */
     G.ammo[i]=typeof left==="number"?Math.min(left,magSize(i)):magSize(i); G.reserve[i]=Infinity;
-    if (equipNext===i||(equipNext===null&&(g.primary===i||(g.pistol===i&&G.weapon===PISTOL)))){
+    if (equipNext===i||(equipNext===null&&(g.primary===i||(g.pistol===i&&(G.weapon===PISTOL||G.weapon===KNIFE&&g.primary===null))))){
       G.prevWeapon=G.weapon; G.weapon=i; G.switchT=0.34; G.reloadT=0;
     } else showKillPop(WEAPONS[i].name+" — press "+(g.primary===i?keyName("1"):g.pistol===i?keyName("2"):keyName("3")+" twice"));
     if (equipNext===null) sfx.pickup();

@@ -10,7 +10,6 @@ import { isPvp } from "../core/state.js";
 import { restGun } from "../combat/restGun.js";
 import { assistsFor } from "./scoreRules";
 import { drawBombIcon } from "./bombIcon.js";
-import { dropOfTheDead } from "./groundGuns.js";
 import { mayFire } from "../net/fireBudget";
 import { hitBody } from "../combat/bodyHit.js";
 import { rayBox } from "../game/collision.js";
@@ -219,7 +218,7 @@ function kill(killer,victim,weapon,head){
     assistsFor(v.by,killer,victim).forEach(function(id){ stat(id).assists++; });
   }
   v.by={};
-  if (isDefuse()) dfOnKill(killer,victim,weapon); else dropOfTheDead(victim);
+  if (isDefuse()) dfOnKill(killer,victim,weapon);
   var gun=weapon==="he"?"Frag":weapon==="bomb"?"Bomb":(WEAPONS.filter(function(x){ return x.id===weapon; })[0]||{}).name;
   feedItem(killer===victim?nameOf(victim)+" blew themselves up"
     :nameOf(killer)+" ["+gun+(head?" · headshot":"")+"] "+nameOf(victim),"obj");
