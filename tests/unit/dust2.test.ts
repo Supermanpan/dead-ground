@@ -2,9 +2,7 @@ import fs from 'node:fs';
 import * as THREE from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
 import { beforeAll, describe, expect, it } from 'vitest';
-// @ts-expect-error plain JavaScript
 import { meshBottom, meshCeiling, meshCollide, meshGround, useWalkMesh } from '../../src/world/walkMesh.js';
-// @ts-expect-error plain JavaScript
 import { readTriangles } from '../../tools/dust2/read.mjs';
 import { CELL, FFA_SPAWNS, MAP_PAINT, SITES, SIZE, SPAWNS, cellX, floorAt, siteAt, useFloors, within } from '../../src/modes/dust2Layout';
 import { defuseLayout, ffaSpawns, mapId, mapName, spawnHeight } from '../../src/modes/layouts';
