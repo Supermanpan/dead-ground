@@ -974,6 +974,7 @@ export function netBroadcastStart(){
 }
 export function netOnRunStart(){
   document.body.classList.toggle("coop",NET.mode!=="solo");
+  if (NET.mode==="solo") NET.looks=drawLooks();
   if (NET.mode==="solo"){
     $("squad").style.display="none";
     $("callouts").style.display="none";

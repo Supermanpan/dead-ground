@@ -1,15 +1,12 @@
 /* Turns the detailed characters and guns into something cheap enough for ten players at once:
    every part of a joint is welded into a few meshes, built once and shared by all who use it.
-   Also poses them, with both hands reaching for the gun. */
+   The soldier and the terrorist have bodies of their own kind: see fighters.js and motion.js. */
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { WEAPONS } from "../game/state.js";
-import { matchGun } from "../game/arsenal";
 import { buildCharacter } from "./characters.js";
 import { gunModels } from "./guns.js";
 import { loadModels, partsOf } from "./models.js";
 import { dressHands } from "./reloadRig.js";
-import { holdOf } from "./reloadMoves.js";
 import { dressFighter, FIGHTERS, makeFighter } from "./fighters.js";
 import { forgetHit, warmHit } from "../combat/bodyHit.js";
 
@@ -78,7 +75,6 @@ export function bake(id){
   c.group.traverse(function(o){ if (o.isMesh&&!seen.has(o.geometry)){ seen.add(o.geometry); o.geometry.dispose(); } });
   return baked[id]=out;
 }
-export function warmBodies(ids){ ids.forEach(bake); }
 
 /* ---- the Blender bodies ---- */
 /* Which joint each piece of a model hangs on, and where those joints stood when it was made. */
@@ -147,7 +143,7 @@ export function makeBody(id,accent){
   });
   var gunG=new THREE.Group(); g.hips.add(gunG);
   var av={character:id,group:root,hips:g.hips,headG:g.headG,armL:{sh:g.armLsh,el:g.armLel},armR:{sh:g.armRsh,el:g.armRel},
-    legL:{hip:g.legLhip,knee:g.legLknee},legR:{hip:g.legRhip,knee:g.legRknee},gunG:gunG,held:null,hold:HOLDS.long,joints:g,pieces:[],bands:bands};
+    legL:{hip:g.legLhip,knee:g.legLknee},legR:{hip:g.legRhip,knee:g.legRknee},gunG:gunG,held:null,joints:g,pieces:[],bands:bands};
   fill(av,plan); live.push(new WeakRef(av));
   return av;
 }
@@ -155,12 +151,6 @@ var band=null;
 function bandGeo(){ return band||(band=new THREE.CylinderGeometry(0.0665,0.0635,0.036,18)); }
 
 /* ---- the gun in their hands ---- */
-/* Where the grip sits from the hips, and where the other hand goes on the gun. */
-var HOLDS={
-  long:{at:[0.09,0.42,0.3],fore:[0,-0.05,0.3]},
-  pistol:{at:[0.05,0.47,0.42],fore:[-0.03,-0.08,-0.02]},
-  blade:{at:[0.2,0.36,0.36],free:[-0.14,0.36,0.3]}
-};
 /* A gun as a few merged meshes, muzzle towards +z. */
 export function gunParts(i){
   if (guns[i]) return guns[i];
@@ -177,13 +167,11 @@ export function forgetGun(i){ delete guns[i]; }
 export function holdGun(av,i){
   if (!gunModels[i]) return;
   if (av.held) av.gunG.remove(av.held);
-  var p=gunParts(i), w=WEAPONS[i], own=matchGun(w.id), one=w.gear||w.melee;
+  var p=gunParts(i);
   av.held=new THREE.Group();
   p.meshes.forEach(function(m){ av.held.add(new THREE.Mesh(m.geo,m.mat)); });
   av.gunG.add(av.held);
   av.parts=p;
-  if (!av.fighter) av.hold=one?HOLDS.blade:w.id==="pistol"||(own&&(own.kind==="pistol"||own.kind==="zeus"))?HOLDS.pistol:HOLDS.long;
-  if (!av.fighter&&av.hold!==HOLDS.blade) av.hold=measuredHold(i,w.id,av.hold);
   if (av.mag){ av.gunG.remove(av.mag); av.mag=null; }
   var mag=gunModels[i].anim&&gunModels[i].anim.mag, own1=mag&&mag.children.filter(function(c){ return c.isMesh; })[0];
   if (own1&&own1.geometry.userData.shared){                 /* the fresh magazine they put in */
@@ -193,21 +181,10 @@ export function holdGun(av,i){
   var m=gunModels[i].muzzle; av.muzzle=[-m.x,m.y,-m.z];      /* turned about, like the gun */
 }
 
-/* Each gun is held where your own hands hold it: the grip by the right, the fore-end or front grip by the left. */
-var measured={};
-function measuredHold(i,id,base){
-  if (measured[i]) return measured[i];
-  var h=holdOf(id,false), L=h[0], R=h[1];
-  if (!L||!R||matchGun(id)&&matchGun(id).kind==="zeus") return base;
-  var back=R.p[2]-0.075, long=base===HOLDS.long;
-  return measured[i]={at:[base.at[0],base.at[1],base.at[2]+(long?Math.max(-0.02,back*0.8):0)],
-    grip:[0,R.p[1]+0.015,-R.p[2]+0.035],fore:[long?-L.p[0]*0.5:-0.03,L.p[1]+(long?0.004:0),-L.p[2]-(long?0.02:0)]};
-}
-
 /* ---- posing ---- */
-var GRIP=new V(0,-0.06,-0.04), FORWARD=new V(0,0,1), OUT_R=new V(0.6,-1,-0.4), OUT_L=new V(-0.7,-1,0), PALM_R=new V(-0.6,0.2,0.6), PALM_L=new V(0.3,1,0);
+var FORWARD=new V(0,0,1);
 var basis=new THREE.Matrix4(), ax=new V(), ay=new V(), az=new V(), q=new THREE.Quaternion(), q2=new THREE.Quaternion();
-var u=new V(), side=new V(), elbow=new V(), hand=new V(), t=new V();
+var u=new V(), side=new V(), elbow=new V(), hand=new V();
 function aim(out,dir,ref){
   ay.copy(dir).negate().normalize(); ax.crossVectors(ay,ref).normalize(); az.crossVectors(ax,ay);
   return out.setFromRotationMatrix(basis.makeBasis(ax,ay,az));
@@ -222,37 +199,4 @@ export function reach(arm,to,hint,palm){
   hand.copy(u).multiplyScalar(l).sub(elbow);
   arm.sh.quaternion.copy(aim(q,elbow,FORWARD));
   arm.el.quaternion.copy(q.invert().multiply(aim(q2,hand,palm)));
-}
-/* The left hand of someone reloading: off the gun, to the magazine, down to the pouch, back with a full one, home. */
-var POUCH=new V(-0.2,0.02,0.16), MAGZ=new V(), DOWN=new V(0,-0.075,0);
-function ease(v){ v=Math.min(1,Math.max(0,v)); return v*v*(3-2*v); }
-function loadingHand(av,h,k){
-  var seat=av.mag?av.mag.userData.seat:u.set(0,-0.08,0.1);
-  MAGZ.copy(seat).add(DOWN).applyMatrix4(av.gunG.matrix);
-  if (k<0.18) t.lerp(MAGZ,ease(k/0.18));
-  else if (k<0.42) t.copy(MAGZ).lerp(POUCH,ease((k-0.18)/0.24));
-  else if (k<0.7) t.copy(POUCH).lerp(MAGZ,ease((k-0.42)/0.28));
-  else if (k<0.8) t.copy(MAGZ);
-  else { side.copy(t); t.copy(MAGZ).lerp(side,ease((k-0.8)/0.2)); }
-  if (av.mag&&k>0.42&&k<0.72){                              /* carried in the hand until it is home */
-    av.mag.visible=true; basis.copy(av.gunG.matrix).invert();
-    av.mag.position.copy(t).applyMatrix4(basis).sub(DOWN);
-  }
-}
-function hands(av,k){
-  var h=av.hold;
-  av.gunG.updateMatrix();
-  reach(av.armR,(h.grip?t.fromArray(h.grip):t.copy(GRIP)).applyMatrix4(av.gunG.matrix),OUT_R,PALM_R);
-  if (h.free) t.fromArray(h.free); else t.fromArray(h.fore).applyMatrix4(av.gunG.matrix);
-  if (av.mag) av.mag.visible=false;
-  if (k>=0&&!h.free) loadingHand(av,h,k);
-  reach(av.armL,t,OUT_L,PALM_L);
-}
-/* Shouldered and pointing where they look. */
-export function aimPose(av,pitch,k){
-  var h=av.hold.at, r=k>=0?Math.sin(Math.min(1,k*1.05)*Math.PI):0; r=Math.min(1,r*1.8);
-  av.gunG.position.set(h[0],h[1]+Math.sin(pitch)*0.2,h[2]-Math.abs(Math.sin(pitch))*0.08);
-  if (r&&!av.hold.free){ av.gunG.position.y-=0.06*r; av.gunG.rotation.set(-pitch*(1-r*0.6)-0.22*r,0.12*r,0.42*r); }   /* tipped over to get at the magazine */
-  else av.gunG.rotation.set(-pitch,0,0);
-  hands(av,k===undefined?-1:k);
 }

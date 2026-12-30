@@ -46,11 +46,12 @@ function buildHand(mirror){
 var FINGERS=[[0.84,0.026,0.019],[0.98,0.031,0.022],[1,0.032,0.023],[0.95,0.029,0.021]];
 var PIECES=["palm","segA","segB","segC","thA","thB","sleeve"];
 /* Sets of arms with the same joints: camouflage (fparms.glb) until your character's own have loaded. */
-var OWN={soldier:"fpsoldier",terrorist:"fpterrorist"}, worn=[], asWho="";
+var OWN={soldier:"fpsoldier",terrorist:"fpterrorist"}, worn=[], asWho="", kept="";
 function complete(P){ return P&&PIECES.every(function(n){ return P[n]; })?P:null; }
-/** Gives you the arms of your character. Cheap to call every frame. */
-export function wearArms(who){
-  asWho=who;
+/** Gives you the arms of your character. Cheap to call every frame. `keep` is for tests: these, whoever you are. */
+export function wearArms(who,keep){
+  if (keep) kept=who;
+  asWho=kept||who;
   worn.forEach(function(o){ var set=o.userData[asWho]||o.userData.camo; if (o.material!==set.material){ o.geometry=set.geometry; o.material=set.material; } });
 }
 export function armsWorn(){ return Object.keys(OWN).filter(function(who){ return worn.length>0&&worn.every(function(o){ return o.material===(o.userData[who]||0).material; }); })[0]||""; }

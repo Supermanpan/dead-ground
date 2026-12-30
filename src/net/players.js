@@ -4,7 +4,7 @@ import { closeShop } from "../ui/shop.js";
 import * as THREE from "three";
 import { S } from "../core/state.js";
 import { Track } from "./motion";
-import { $, clamp, lerp, rand } from "../core/utils";
+import { $, clamp } from "../core/utils";
 import { warmHit } from "../combat/bodyHit.js";
 import { sfx } from "../audio/gunSounds.js";
 import { placedStep } from "../audio/placed.js";

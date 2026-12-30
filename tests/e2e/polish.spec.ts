@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- the game exposes its test hooks on window */
+import { lookOf } from '../../src/net/looks';
 import { expect, test, type Page } from '@playwright/test';
 import { open } from './open';
 
@@ -514,15 +515,13 @@ test('players are the CT and T characters, by team, holding the gun they carry',
   const teams = (await hooks(page)).ffa.df.teams;
   const expected = Object.keys(teams).filter((id) => id !== mine && teams[id] === 'ct').length;
   await expect.poll(async () => (await net()).characters.filter((c: string) => c === 'soldier').length, slow).toBe(expected);
-  const { characters } = await net();
+  expect((await net()).characters.every((c: string) => c === 'soldier' || c === 'terrorist')).toBe(true);
   const arms = (side: string) => page.evaluate(([id, s]) => (window as any).__deadGround.test.match((f: any) => { f.df.teams[id!] = s; }), [mine, side]);
-  const tan = () => page.evaluate(() => (window as any).__deadGround.test.soldierArms());
+  const worn = () => page.evaluate(() => (window as any).__deadGround.test.armsWorn());
   await arms('ct');
-  await expect.poll(tan, slow).toBe(true); // your own arms match the soldier
+  await expect.poll(worn, slow).toBe('soldier'); // your own arms match what the others see
   await arms('t');
-  await expect.poll(tan, slow).toBe(false);
-  const ts = characters.filter((c: string) => c !== 'soldier');
-  expect(new Set(ts).size).toBe(ts.length); // the terrorists still each look different
+  await expect.poll(worn, slow).toBe('terrorist');
   expect(errors).toEqual([]);
 });
 
@@ -1257,15 +1256,65 @@ test('defusal pays each side for the round, for kills by weapon, and more after 
   await expect.poll(async () => (await df()).money[ann], slow).toBe(1900);
 });
 
-test('against zombies everyone is the soldier, and he is one of the looks in free for all', async ({ page }) => {
+test('against zombies everyone is the soldier; in free for all a draw decides, the same for everybody', async ({ page }) => {
   const seen = () => page.evaluate(() => (window as any).__deadGround.net.state().characters);
-  const tan = () => page.evaluate(() => (window as any).__deadGround.test.soldierArms());
+  const worn = () => page.evaluate(() => (window as any).__deadGround.test.armsWorn());
   await squad(page, 'zombies');
   await expect.poll(seen, slow).toEqual(['soldier']);
-  await expect.poll(tan, slow).toBe(true);
-  await squad(page, 'ffa'); // the host takes the first look, Ann the next
-  await expect.poll(tan, slow).toBe(true);
-  await expect.poll(seen, slow).toEqual(['operator']);
+  await expect.poll(worn, slow).toBe('soldier');
+  await squad(page, 'ffa');
+  const told = await page.evaluate(() => (window as any).sent('start').pop().looks);
+  expect(told).toBeGreaterThan(0); // the guest is told the draw
+  const [me, ann] = await page.evaluate(() => { const n = (window as any).__deadGround.net.state(); return [n.myId, n.players.find((p: any) => p.id !== n.myId).id]; });
+  await expect.poll(seen, slow).toEqual([lookOf(ann, told)]);
+  await expect.poll(worn, slow).toBe(lookOf(me, told));
+});
+
+test('fighters move smoothly: planted feet stay put, nothing flips, and bullets hit what is drawn', async ({ page }) => {
+  await open(page);
+  await expect.poll(() => page.evaluate(() => { const m = (window as any).__deadGround.test.models(); return m.includes('soldier') && m.includes('terrorist') && m.includes('grifle'); }), slow).toBe(true);
+  const hits = await page.evaluate(() => {
+    const g = (window as any).__deadGround, t = g.test, out: Record<string, number[]> = {};
+    for (const who of ['soldier', 'terrorist']) for (const [name, io] of [['stand', {}], ['crouch', { crouch: true }], ['slide', { slide: true }], ['jump', { air: true }], ['look up', { pitch: 0.9 }], ['reload', { reload: 0.45 }]] as const) {
+      const av = t.stand(who, 0, 30, 0.6, 0);
+      for (let i = 0; i < 60; i++) t.act(av, 1 / 60, { weapon: 0, pitch: 0, ...io });
+      const s = g.net.scan([2, 1.4, 34], 0.05, av);
+      out[`${who} ${name}`] = [s.both, s.missed, s.phantom];
+      av.group.removeFromParent();
+    }
+    return out;
+  });
+  for (const [name, [both, missed, phantom]] of Object.entries(hits)) {
+    expect(both, name).toBeGreaterThan(100);
+    expect(missed! / both!, `${name}: drawn but not hit`).toBeLessThan(0.03);
+    expect(phantom! / both!, `${name}: hit but not drawn`).toBeLessThan(0.06);
+  }
+  const r = await page.evaluate(() => {
+    const t = (window as any).__deadGround.test, out: Record<string, number[]> = {};
+    for (const who of ['soldier', 'terrorist']) for (const [name, v, dir, io] of [['walk', 1.8, 0, {}], ['run', 5.4, 0, {}], ['strafe', 5, 1.57, {}], ['back', 5, 3.14, {}], ['sprint', 7.8, 0, { run: true }], ['crouch', 1.9, 0, { crouch: true }]] as const) {
+      const av = t.stand(who, 0, 30, 0, 0), J = av.joints, V = J.head.position.constructor;
+      const last: Record<string, any> = {}, at: Record<string, any> = {};
+      let drift = 0, turn = 0, planted = 0;
+      for (let i = 0; i < 200; i++) {
+        av.group.position.x += (Math.sin(dir) * v) / 60; av.group.position.z += (Math.cos(dir) * v) / 60;
+        t.act(av, 1 / 60, { weapon: 0, pitch: 0, ...io }); av.group.updateMatrixWorld(true);
+        if (i < 40) continue;
+        for (const n in J) { const q = J[n].quaternion; if (last[n]) turn = Math.max(turn, 2 * Math.acos(Math.min(1, Math.abs(q.dot(last[n]))))); last[n] = q.clone(); }
+        for (const f of ['L', 'R']) {
+          const m = av.motion[f], w = J['toe' + f].getWorldPosition(new V()), was = at[f];
+          if (m.down && was && was.x === m.x && was.z === m.z) { if (++was.n > 6) { drift += w.distanceTo(was.w); planted++; } was.w = w; } else at[f] = m.down ? { x: m.x, z: m.z, w, n: 0 } : null;
+        }
+      }
+      out[`${who} ${name}`] = [drift / Math.max(1, planted), turn, planted];
+      av.group.removeFromParent();
+    }
+    return out;
+  });
+  for (const [name, [drift, turn, planted]] of Object.entries(r)) {
+    expect(planted, name).toBeGreaterThan(10);
+    expect(drift!, `${name}: metres a planted foot moves in a frame`).toBeLessThan(0.006);
+    expect(turn!, `${name}: most a joint turns in a frame`).toBeLessThan(1.3);
+  }
 });
 
 test('the barrel points at the crosshair, and flash and tracer leave its end', async ({ page }) => {

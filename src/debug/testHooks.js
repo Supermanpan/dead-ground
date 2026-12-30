@@ -1,5 +1,5 @@
 import { gunModels, muzzleFlash } from "../render/guns.js";
-import { armsWorn } from "../render/reloadRig.js";
+import { armsWorn, wearArms } from "../render/reloadRig.js";
 import { removeZombie } from "../entities/zombies.js";
 import { PLACE } from "../world/place.js";
 import { warming } from "../render/warmUp.js";
@@ -138,7 +138,7 @@ window.__deadGround.test={
     gm.group.localToWorld(end); gm.group.localToWorld(far).project(camera);
     var last=tracers.filter(function(t){ return t.mesh.visible&&t.fly; }).sort(function(a,b){ return a.t-b.t; })[0];
     return {end:end.toArray(),at:[far.x,far.y],flash:muzzleFlash.getWorldPosition(new THREE.Vector3()).toArray(),tracer:last?last.from.toArray():null}; },
-  bombOnMap:function(){ return bombOnMap(); }, armsWorn:function(){ return armsWorn(); }, looks:function(n){ NET.looks=n; },
+  bombOnMap:function(){ return bombOnMap(); }, armsWorn:function(){ return armsWorn(); }, arms:function(who){ wearArms(who,true); }, looks:function(n){ NET.looks=n; },
   /* look at a match map without starting a match */
   arena:function(mode,id){ S.mapId=id; setArena(mode); },
   floor:function(x,z){ return groundHeightAt(x,z,99); },
@@ -263,15 +263,15 @@ window.__deadGround.net={
     var on=Object.keys(NET.avatars).some(function(id){ var av=NET.avatars[id]; return hitBody("man:"+av.character,av,o,d,{exact:true,skip:[av.gunG]}); });
     return [on,currentSpread()]; },
   /* rays over a player from `from`, tried against the hit test and against the meshes as drawn */
-  scan:function(from,step){
-    var id=Object.keys(NET.avatars)[0], av=NET.avatars[id], g=av.group, rc=Object.assign(new THREE.Raycaster(),{camera:camera}), o=new THREE.Vector3(from[0],from[1],from[2]), rows=[], both=0, only=0, extra=0;
+  scan:function(from,step,who){
+    var av=who||NET.avatars[Object.keys(NET.avatars)[0]], g=av.group, rc=Object.assign(new THREE.Raycaster(),{camera:camera}), o=new THREE.Vector3(from[0],from[1],from[2]), rows=[], both=0, only=0, extra=0;
     g.updateWorldMatrix(true,true); av.posedAt=0;
     var side=new THREE.Vector3(g.position.z-o.z,0,-(g.position.x-o.x)).normalize();
     for (var h=1.95;h>0;h-=step){ var row="";
-      for (var x=-0.5;x<=0.5;x+=step){
+      for (var x=-0.8;x<=0.8;x+=step){
         var d=new THREE.Vector3(g.position.x,g.position.y+h,g.position.z).addScaledVector(side,x).sub(o).normalize();
         rc.set(o,d);
-        var real=rc.intersectObject(av.hips,true).filter(function(q){ var m=q.object, up=m; while (up){ if (up===av.gunG||!up.visible) return false; up=up.parent; } return m.isMesh&&m.material.depthWrite; }).length>0;
+        var real=rc.intersectObject(av.skin||av.hips,!av.skin).filter(function(q){ var m=q.object, up=m; while (up){ if (up===av.gunG||!up.visible) return false; up=up.parent; } return m.isMesh&&m.material.depthWrite; }).length>0;
         var hit=hitBody("man:"+av.character,av,o,d,{exact:true,skip:[av.gunG]});
         row+=real?(hit?"#":"X"):(hit?"+":"."); if (real&&hit) both++; else if (real) only++; else if (hit) extra++;
       }

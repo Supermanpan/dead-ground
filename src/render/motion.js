@@ -12,7 +12,7 @@ import { matchGun } from "../game/arsenal";
 import { holdOf } from "./reloadMoves.js";
 import { arc, cadence, duty, flow, footPhase, hipTurn, lift, pushOff, smooth, spring, swing } from "./gait";
 
-var V=THREE.Vector3, Q=THREE.Quaternion, PI=Math.PI, X=new V(1,0,0), Y=new V(0,1,0), Z=new V(0,0,1);
+var V=THREE.Vector3, Q=THREE.Quaternion, PI=Math.PI, X=new V(1,0,0), Z=new V(0,0,1);
 function v3(){ return new V(); }
 function clamp(v,a,b){ return v<a?a:v>b?b:v; }
 function mix(a,b,k){ return a+(b-a)*k; }
@@ -22,7 +22,7 @@ function near(rate,dt){ return 1-Math.exp(-rate*dt); }
 /* ---- working space, so that nothing is made anew every frame ---- */
 var m=new THREE.Matrix4(), ax=v3(), ay=v3(), az=v3(), t1=v3(), t2=v3(), t3=v3(), q1=new Q(), q2=new Q(), eul=new THREE.Euler();
 var pelvisQ=new Q(), spineQ=new Q(), chestQ=new Q(), neckQ=new Q(), headQ=new Q(), clavQ=new Q(), upQ=new Q(), lowQ=new Q(), aimQ=new Q(), gunQ=new Q(), handQ=new Q();
-var pelvisP=v3(), spineP=v3(), chestP=v3(), at=v3(), mid=v3(), goal=v3(), pole=v3(), side=v3(), way=v3(), gunP=v3(), centre=v3(), palm=v3();
+var pelvisP=v3(), spineP=v3(), chestP=v3(), at=v3(), mid=v3(), goal=v3(), pole=v3(), side=v3(), way=v3(), gunP=v3(), centre=v3(), palm=v3(), hinge=v3();
 
 function euler(out,x,y,z,order){ return out.setFromEuler(eul.set(x,y,z,order||"YXZ")); }
 /* A limb along `dir` whose front faces `front`. */
@@ -32,12 +32,17 @@ function limb(out,dir,front){
   ax.normalize(); az.crossVectors(ax,ay);
   return out.setFromRotationMatrix(m.makeBasis(ax,ay,az));
 }
+/* The same, turned about a known hinge: for knees and elbows, which must never flip over. */
+function hinged(out,dir,s){
+  ay.copy(dir).negate().normalize(); ax.copy(hinge).multiplyScalar(s).addScaledVector(ay,-s*hinge.dot(ay)).normalize(); az.crossVectors(ax,ay);
+  return out.setFromRotationMatrix(m.makeBasis(ax,ay,az));
+}
 /* Two bones from `from` to `to`, the joint between them pushed towards `out`. Leaves the joint in `mid`, the end in `at`. */
 function twoBones(from,to,a,b,out){
   way.copy(to).sub(from); var l=clamp(way.length(),Math.abs(a-b)+0.03,(a+b)*0.9985); way.normalize();
   var c=clamp((a*a+l*l-b*b)/(2*a*l),-1,1);
   side.copy(out).addScaledVector(way,-out.dot(way));
-  if (side.lengthSq()<1e-6) side.copy(Z); side.normalize();
+  if (side.lengthSq()<1e-6) side.copy(Z); side.normalize(); hinge.crossVectors(side,way);
   mid.copy(from).addScaledVector(way,a*c).addScaledVector(side,a*Math.sqrt(1-c*c));
   at.copy(from).addScaledVector(way,l);
 }
@@ -81,7 +86,7 @@ var FRONT=[
   [0.95,0.14,0.62,1.55,0,0,-0.12,     0.04,0.18,0.02,0.32,  -2.3,0.75,-0.75]];
 
 /* ---------------------------------------------------------------- one body's memory */
-function foot(sign){ return {sign:sign,down:true,x:0,y:0,z:0,yaw:0,fx:0,fy:0,fz:0,fyaw:0,s:1,own:false,pitch:0,ex:v3(),out:v3(),qyaw:0,toe:0}; }
+function foot(sign){ return {sign:sign,down:true,x:0,y:0,z:0,yaw:0,fx:0,fy:0,fz:0,fyaw:0,s:1,own:false,pitch:0,sp:0,st:0,was:"",vel:v3(),ex:v3(),out:v3(),qyaw:0,toe:0}; }
 function begin(av){
   var g=av.group;
   var st=av.motion={t:Math.random()*20,px:g.position.x,py:g.position.y,pz:g.position.z,root:g.rotation.y,vx:0,vy:0,vz:0,ax:0,az:0,moving:false,backing:false,
@@ -104,7 +109,7 @@ function floorAt(io,x,z,y){ if (!io.floor) return y; var h=io.floor(x,z,y+0.45);
 /* ---------------------------------------------------------------- legs */
 function liftFoot(f){ f.down=false; f.s=0; f.fx=f.x; f.fz=f.z; f.fy=f.y; f.fyaw=f.yaw; }
 function legsOnGround(av,st,io,dt,speed){
-  var pos=av.group.position, f=cadence(speed)*(1+st.low*0.25)*(st.backing?1.14:1), d=mix(duty(speed),0.6,st.low), was=st.moving, feet=[st.L,st.R];
+  var pos=av.group.position, f=cadence(speed)*(1+st.low*0.25)*(st.backing?1.14:1), d=mix(duty(speed)*Math.min(1,(av.kit.thigh+av.kit.shin)/0.888),0.6,st.low), was=st.moving, feet=[st.L,st.R];
   st.moving=speed>(was?0.35:0.6);
   if (st.moving){
     if (!was){                                                /* set off with the foot that is further behind */
@@ -136,7 +141,7 @@ function legsOnGround(av,st,io,dt,speed){
       }
     });
   }
-  feet.forEach(function(o){ footPlace(av,st,o,speed); });
+  feet.forEach(function(o){ footPlace(av,st,o,speed,dt); });
 }
 /* Where a foot in the air will come down: under the hip as it will be then, and a bit ahead. */
 function aimFoot(av,st,io,o,left,stay){
@@ -146,7 +151,7 @@ function aimFoot(av,st,io,o,left,stay){
 }
 var ball=v3();
 /* The ankle and the tilt of a foot from its cycle, in the body's space. */
-function footPlace(av,st,o,speed){
+function footPlace(av,st,o,speed,dt){
   var k=av.kit, pos=av.group.position, x,y,z,yaw,pitch=0,toe=0, slow=st.low, back=st.backing?0.35:1;
   if (o.down){
     x=o.x; y=o.y; z=o.z; yaw=o.yaw;
@@ -161,13 +166,17 @@ function footPlace(av,st,o,speed){
   }
   if (o.sign<0&&slow>0){ var kneel=slow*(1-clamp(speed/1.2,0,1))*0.95; if (kneel>pitch){ pitch=kneel; toe=kneel; } }      /* the back foot of a crouch is up on its toes */
   var c=Math.cos(av.group.rotation.y), s=Math.sin(av.group.rotation.y), dx=x-pos.x, dz=z-pos.z, ry=yaw-av.group.rotation.y;
+  o.sp=pitch=mix(o.sp,pitch,near(36,dt)); o.st=toe=mix(o.st,toe,near(36,dt));
   /* the heel comes up around the ball of the foot, not around the ankle */
   euler(q2,Math.max(0,pitch),ry,0); ball.copy(k.at.toeL); ball.x=0; ball.y=-k.ankle; t2.copy(ball).applyQuaternion(euler(q1,0,ry,0)); t3.copy(ball).applyQuaternion(q2);
-  o.out.set(dx*c-dz*s+t2.x-t3.x,y-pos.y+k.ankle+t2.y-t3.y,dx*s+dz*c+t2.z-t3.z);
+  t2.set(dx*c-dz*s+t2.x-t3.x,y-pos.y+k.ankle+t2.y-t3.y,dx*s+dz*c+t2.z-t3.z);
+  var now=(o.down?"d":"u")+(o.own?"o":""); t3.copy(o.out).addScaledVector(o.vel,dt);        /* where it was heading: a change of mind is eased in */
+  if (o.was&&o.was!==now) o.ex.add(t3.sub(t2)); else o.vel.copy(t2).sub(o.out).divideScalar(dt);
+  o.was=now; o.out.copy(t2);
   o.pitch=pitch; o.qyaw=ry; o.toe=toe;
 }
 /* Feet that are not standing on anything: `x,y,z` from the body, straight from a pose. */
-function loose(o,x,y,z,pitch,yaw){ o.out.set(x,y,z); o.pitch=pitch; o.qyaw=yaw; o.toe=0; o.down=false; o.own=true; o.s=0; }
+function loose(o,x,y,z,pitch,yaw){ o.out.set(x,y,z); o.was=""; o.vel.set(0,0,0); o.sp=pitch; o.st=0; o.pitch=pitch; o.qyaw=yaw; o.toe=0; o.down=false; o.own=true; o.s=0; }
 function toWorld(av,o,io){                                   /* back on the ground, right where it is */
   var c=Math.cos(av.group.rotation.y), s=Math.sin(av.group.rotation.y), p=av.group.position;
   o.x=p.x+o.out.x*c+o.out.z*s; o.z=p.z-o.out.x*s+o.out.z*c; o.y=floorAt(io,o.x,o.z,p.y); o.yaw=av.group.rotation.y+o.qyaw; o.down=true; o.own=false; o.s=1; o.stance=0;
@@ -176,9 +185,16 @@ function bendLeg(av,leg,o,sign){
   var k=av.kit;
   way.copy(k.at[sign>0?"thighL":"thighR"]).applyQuaternion(pelvisQ).add(pelvisP); t3.copy(way);                 /* the hip */
   goal.copy(o.out).add(o.ex);
+  /* neither the heel nor the toes go into the ground */
+  if (av.motion.mode!=="air"){ t1.copy(k.at.toeL); t1.x=0; t1.y=-k.ankle; t1.applyQuaternion(euler(q2,o.pitch,0,0)); goal.y=Math.max(goal.y,Math.max(-t1.y,k.ankle*Math.cos(o.pitch)*0.94)+Math.min(0,(o.down?o.y:o.ty||0)-av.group.position.y)); }
+  /* out of reach behind him: further up on the toes, rather than dragging them along */
+  if (o.down&&av.motion.mode==="ground"){
+    t2.copy(k.at.toeL); t2.x=0; t2.y=-k.ankle; ball.copy(t2).applyQuaternion(euler(q2,o.pitch,o.qyaw,0)).add(goal);
+    for (var up=0;up<6&&o.pitch<1.35&&goal.distanceTo(t3)>(k.thigh+k.shin)*0.996;up++){ o.pitch+=0.1; o.toe=Math.min(1.1,o.toe+0.1); goal.copy(ball).sub(t1.copy(t2).applyQuaternion(euler(q2,o.pitch,o.qyaw,0))); }
+  }
   pole.set(Math.sin(o.qyaw)+sign*0.1,0.12,Math.cos(o.qyaw)); t1.set(sign*0.12,0,1).applyQuaternion(pelvisQ); pole.multiplyScalar(0.55).add(t1);
   twoBones(t3,goal,k.thigh,k.shin,pole);
-  limb(upQ,t1.copy(mid).sub(t3),pole); limb(lowQ,t1.copy(at).sub(mid),pole);
+  hinged(upQ,t1.copy(mid).sub(t3),1); hinged(lowQ,t1.copy(at).sub(mid),1);
   local(leg.hip,pelvisQ,upQ); local(leg.knee,upQ,lowQ);
   euler(q2,o.pitch,o.qyaw,0); local(leg.foot,lowQ,q2); leg.toe.quaternion.setFromAxisAngle(X,-clamp(o.toe,0,1.1));
 }
@@ -193,7 +209,7 @@ function bendArm(av,s,wrist,q,out,shrug){
   t2.copy(k.at["clav"+L]).applyQuaternion(chestQ).add(chestP); t3.copy(k.at["arm"+L]).applyQuaternion(clavQ).add(t2);      /* the shoulder */
   twoBones(t3,wrist,k.arm,k.fore,out);
   t1.copy(mid).sub(t3); t2.copy(at).sub(mid);
-  limb(upQ,t1,t2);
+  hinged(upQ,t1,-1);
   palm.copy(Z).applyQuaternion(q); az.copy(Z).applyQuaternion(upQ); palm.multiplyScalar(0.62).addScaledVector(az,0.38);         /* the forearm shares the twist of the hand */
   limb(lowQ,t2,palm);
   local(a.sh,clavQ,upQ); local(a.el,upQ,lowQ); local(a.hand,lowQ,q);
@@ -325,7 +341,7 @@ export function moveFighter(av,dt,io){
   st.mode=mode; st.wasAir=air;
 
   /* the hips ride on the steps */
-  var share=mix(duty(speed),0.6,st.low), w=st.moving?st.go:0, beat=2*PI*(st.ph-share/2), fast=smooth((speed-2.2)/2), amt=clamp(speed/6,0,1);
+  var share=mix(duty(speed)*Math.min(1,(k.thigh+k.shin)/0.888),0.6,st.low), w=st.moving?st.go:0, beat=2*PI*(st.ph-share/2), fast=smooth((speed-2.2)/2), amt=clamp(speed/6,0,1);
   var stand=(k.thigh+k.shin)*mix(0.982,0.93,amt)+k.ankle-k.at.thighL.y;
   var tall=mix(mix(mix(stand,0.52,st.low),0.31,st.slide),0.17,st.sit);
   tall=mix(tall,k.at.pelvis.y,st.air*(1-st.slide)); [st.h,st.hv]=spring(st.h,st.hv,tall,17,dt);
@@ -341,12 +357,12 @@ export function moveFighter(av,dt,io){
 
   /* a foot on the ground must be able to reach it */
   var need=0; if (mode==="ground") feet.forEach(function(o,n){
-    if (!o.down&&!o.own) return;
+    var part=o.down?1:o.own?0.6:smooth((o.s-0.6)/0.4); if (!part) return;      /* the one about to land counts already */
     t1.copy(k.at[n?"thighR":"thighL"]).applyQuaternion(pelvisQ).add(pelvisP); goal.copy(o.out).add(o.ex);
     var flat=(goal.x-t1.x)*(goal.x-t1.x)+(goal.z-t1.z)*(goal.z-t1.z), most=(k.thigh+k.shin)*0.992, h=Math.sqrt(Math.max(0.02,most*most-flat));
-    need=Math.max(need,t1.y-goal.y-h);
+    need=Math.max(need,(t1.y-goal.y-h)*part);
   });
-  st.drop=mix(st.drop,clamp(need,0,0.22),near(need>st.drop?34:10,dt)); pelvisP.y-=st.drop;
+  st.drop=mix(st.drop,clamp(need,0,0.22),near(need>st.drop?22:9,dt)); pelvisP.y-=st.drop;
 
   /* chest: square to the aim, right shoulder a little back behind a long gun */
   for (i=0;i<2;i++) [st.flinch[i],st.flinchV[i]]=spring(st.flinch[i],st.flinchV[i],0,15,dt);

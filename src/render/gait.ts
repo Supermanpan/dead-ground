@@ -15,7 +15,7 @@ export const smooth = (t: number): number => {
 };
 
 /** Full cycles (two steps) a second. */
-export const cadence = table([[0.3, 0.75], [1.2, 0.85], [2.2, 1.12], [4, 1.46], [6.4, 1.74], [9.2, 2.02], [12, 2.25]]);
+export const cadence = table([[0.3, 0.75], [1.2, 0.98], [2.2, 1.24], [4, 1.46], [6.4, 1.74], [9.2, 2.02], [12, 2.25]]);
 /** The part of a cycle that each foot spends on the ground. Under a half there is a moment with both feet in the air. */
 export const duty = table([[0.3, 0.66], [1.4, 0.6], [2.4, 0.5], [4, 0.36], [6.4, 0.27], [9.2, 0.22], [12, 0.19]]);
 /** How high the ankle comes up on its way forward. */
