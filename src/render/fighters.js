@@ -8,7 +8,7 @@ import { forgetHit, warmHit } from "../combat/bodyHit.js";
 
 export var SOLDIER="soldier", TERRORIST="terrorist";
 /* light: how much to lift a dark picture. chest: how far the front of the vest is from the shoulders. until: who stands in while the file loads. */
-var KINDS={soldier:{light:[2.15,1.9,1.55],chest:0.15,until:"soldier"},terrorist:{light:[1.35,1.3,1.25],chest:0.11,until:"enforcer"}};
+var KINDS={soldier:{light:[2.15,1.9,1.55],chest:0.15,until:"soldier"},terrorist:{light:[1.65,1.58,1.52],chest:0.11,until:"enforcer"}};
 export var FIGHTERS=Object.keys(KINDS);
 var UP={pelvis:null,spine:"pelvis",chest:"spine",neck:"chest",head:"neck"};
 ["L","R"].forEach(function(s){ Object.assign(UP,{["clav"+s]:"chest",["arm"+s]:"clav"+s,["fore"+s]:"arm"+s,["hand"+s]:"fore"+s,
@@ -65,7 +65,7 @@ function fromFile(id){
   skin.skeleton.bones.forEach(function(b,i){ k.at[order[i]]=b.position.clone(); });
   if (order.join()!==NAMES.join()){ console.warn("Skeleton of",id,"does not match"); return null; }
   k.inverses=skin.skeleton.boneInverses; k.flesh=flesh(k.geo,k.inverses); k.band=around(k.flesh.armL,-0.15);
-  k.mat.color.setRGB(own.light[0],own.light[1],own.light[2]); k.mat.emissive.setHex(0x34343a);      /* friends and enemies must still read at night */
+  k.mat.color.setRGB(own.light[0],own.light[1],own.light[2]); k.mat.emissive.setHex(0x5a5a60);      /* friends and enemies must still read at night */
   k.geo.boundingSphere=new THREE.Sphere(new THREE.Vector3(0,0.9,0),1.5);
   return lengths(k);
 }

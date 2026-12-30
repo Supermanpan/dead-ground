@@ -109,7 +109,7 @@ function floorAt(io,x,z,y){ if (!io.floor) return y; var h=io.floor(x,z,y+0.45);
 /* ---------------------------------------------------------------- legs */
 function liftFoot(f){ f.down=false; f.s=0; f.fx=f.x; f.fz=f.z; f.fy=f.y; f.fyaw=f.yaw; }
 function legsOnGround(av,st,io,dt,speed){
-  var pos=av.group.position, f=cadence(speed)*(1+st.low*0.25)*(st.backing?1.14:1), d=mix(duty(speed)*Math.min(1,(av.kit.thigh+av.kit.shin)/0.888),0.6,st.low), was=st.moving, feet=[st.L,st.R];
+  var pos=av.group.position, legs=Math.min(1,(av.kit.thigh+av.kit.shin)/0.888), f=cadence(speed)/legs*(1+st.low*0.25)*(st.backing?1.14:1), d=mix(duty(speed)*legs,0.6,st.low), was=st.moving, feet=[st.L,st.R];
   st.moving=speed>(was?0.35:0.6);
   if (st.moving){
     if (!was){                                                /* set off with the foot that is further behind */
