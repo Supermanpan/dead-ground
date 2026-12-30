@@ -1,3 +1,5 @@
+import { bloodLevel, setBloodLevel } from "../render/blood.js";
+import { initFullScreen } from "./fullScreen.js";
 import { paintball, setPaintball } from "../render/bulletHoles.js";
 import { difficulty } from "../game/difficulty";
 import { mapId, mapName } from "../modes/layouts";
@@ -118,6 +120,9 @@ export function initUiMenu() {
     b.addEventListener("click",function(){ setPaintball(b.dataset.marks==="paint"); showMarks(); });
   });
   showMarks();
+  function showBlood(){ document.querySelectorAll("[data-blood]").forEach(function(b){ b.setAttribute("aria-pressed",String(b.dataset.blood===bloodLevel())); }); }
+  document.querySelectorAll("[data-blood]").forEach(function(b){ b.addEventListener("click",function(){ setBloodLevel(b.dataset.blood); showBlood(); }); });
+  showBlood(); initFullScreen();
   try{ S.toggleSprint=localStorage.getItem("dg_sprint")==="toggle"; }catch(e){ S.toggleSprint=false; }
   showSprint();
   $("menubtn").addEventListener("click",toMenu);

@@ -92,13 +92,13 @@ function begin(av){
   var st=av.motion={t:Math.random()*20,px:g.position.x,py:g.position.y,pz:g.position.z,root:g.rotation.y,vx:0,vy:0,vz:0,ax:0,az:0,moving:false,backing:false,
     hip:g.rotation.y-0.3,turning:false,ph:0,L:foot(1),R:foot(-1),
     low:0,slide:0,air:0,run:0,ads:0,sit:0,rest:0,lost:0,go:0,drop:0,h:av.kit.at.pelvis.y,hv:0,squash:0,squashV:0,fwd:0,lean:0,bank:0,
-    kick:[0,0,0],kickV:[0,0,0],flinch:[0,0],flinchV:[0,0],gun:null,weapon:-1,swap:1,next:-1,reload:-1,dead:-1,mode:"",blend:0,from:{},steps:0,hp:null,wasAir:false,free:0,fallTo:null,turnRate:0};
+    kick:[0,0,0],kickV:[0,0,0],flinch:[0,0,0,0],flinchV:[0,0,0,0],hitAt:-9,gun:null,weapon:-1,swap:1,next:-1,reload:-1,dead:-1,mode:"",blend:0,from:{},steps:0,hp:null,wasAir:false,free:0,fallTo:null,turnRate:0};
   [st.L,st.R].forEach(function(f){ plantHome(av,st,f); });
   return st;
 }
 /* The spot under the body where a foot likes to stand, in the world. */
 function home(av,st,f,out,yaw){
-  var fast=clamp(Math.hypot(st.vx,st.vz)/4,0,1), low=st.low, wide=mix(mix(0.135,0.15,low),0.065,fast*(1-low*0.6)), ahead=mix(f.sign>0?0.11:-0.13,f.sign>0?0.24:-0.27,low)*(1-fast);
+  var fast=clamp(Math.hypot(st.vx,st.vz)/4,0,1), low=st.low, wide=mix(mix(0.135,0.15,low),mix(0.088,0.06,st.run),fast*(1-low*0.6)), ahead=mix(f.sign>0?0.11:-0.13,f.sign>0?0.24:-0.27,low)*(1-fast);
   var x=f.sign*wide, z=ahead, s=Math.sin(yaw), c=Math.cos(yaw);
   return out.set(av.group.position.x+x*c+z*s,0,av.group.position.z-x*s+z*c);
 }
@@ -138,7 +138,7 @@ function legsOnGround(av,st,io,dt,speed){
         if (other.down&&(off>0.09||turn>0.4)&&off+turn*0.25>=worse){ liftFoot(o); o.own=true; }
       } else { o.own=true; }
       if (!o.down){
-        o.s=Math.min(1,o.s+dt/(0.24+st.low*0.05)); t1.y=floorAt(io,t1.x,t1.z,pos.y); o.tx=t1.x; o.ty=t1.y; o.tz=t1.z; o.tyaw=wantYaw;
+        o.s=Math.min(1,o.s+dt/(0.17+st.low*0.05)); t1.y=floorAt(io,t1.x,t1.z,pos.y); o.tx=t1.x; o.ty=t1.y; o.tz=t1.z; o.tyaw=wantYaw;
         if (o.s>=1){ o.down=true; o.own=false; o.x=t1.x; o.z=t1.z; o.y=t1.y; o.yaw=wantYaw; }
       }
     });
@@ -164,7 +164,7 @@ function footPlace(av,st,o,speed,dt){
     x=mix(o.fx,o.tx,e); z=mix(o.fz,o.tz,e); y=mix(o.fy,o.ty,smooth(o.s))+h*(o.own?Math.sin(PI*o.s):arc(o.s)); yaw=o.fyaw+wrap(o.tyaw-o.fyaw)*e;
     if (!o.own){
       var up=pushOff(speed)*back*(1-slow*0.35), reach=0.16*clamp(1.4-speed/6,0,1)*back;
-      pitch=flow([[0,up],[0.22,up+clamp(speed*0.055,0,0.45)*back],[0.62,0.12*back],[0.86,-reach*1.15],[1,-reach]],o.s)[0]; toe=up*(1-smooth(o.s/0.3));
+      pitch=flow([[0,up],[0.22,up+clamp(speed*0.045,0,0.45)*back],[0.62,0.12*back],[0.86,-reach*1.15],[1,-reach]],o.s)[0]; toe=up*(1-smooth(o.s/0.3));
     } else pitch=0.22*Math.sin(PI*o.s);
   }
   if (o.sign<0&&slow>0){ var kneel=slow*(1-clamp(speed/1.2,0,1))*0.95; if (kneel>pitch){ pitch=kneel; toe=kneel; } }      /* the back foot of a crouch is up on its toes */
@@ -250,8 +250,16 @@ export function kickFighter(av){
   var p=st.hold.kind==="pistol", w=WEAPONS[st.weapon]||{}, big=clamp((w.dmg||30)*(w.pellets||1)/60,0.5,2.4), j=Math.sin(st.t*91);
   st.kickV[0]+=(p?1.3:1.9)*Math.sqrt(big); st.kickV[1]+=(p?6.5:2.1)*Math.sqrt(big); st.kickV[2]+=j*(p?1.4:0.9);
 }
-/** They were hit: `x`, `z` push the chest. */
-export function flinchFighter(av,x,z){ var st=av.motion; if (st){ st.flinchV[0]+=x; st.flinchV[1]+=z; } }
+/** They were hit: the bullet flew along `x`, `z` in the world. `power` is about 1 for a rifle. The chest is thrown the way it flew and
+    twists, the head snaps after it (much more for a head shot), the knees give and the gun jumps. */
+export var FLINCH=48;
+export function flinchFighter(av,x,z,power,head){
+  var st=av.motion; if (!st||st.dead>=0) return;
+  var l=Math.hypot(x,z)||1, c=Math.cos(av.group.rotation.y), s=Math.sin(av.group.rotation.y), sx=(x*c-z*s)/l, sz=(x*s+z*c)/l, p=clamp(power,0.45,1.5), soft=1/(1+Math.abs(st.flinch[1])*3);     /* a spray does not fold them in half */
+  var side=Math.sin(st.t*57+st.steps)>0?1:-1;
+  st.flinchV[0]+=side*FLINCH*0.24*p*soft; st.flinchV[1]+=sz*FLINCH*0.27*p*soft; st.flinchV[2]+=-sx*FLINCH*0.25*p*soft; st.flinchV[3]+=(sz<0?-1:1)*FLINCH*(head?0.62:0.2)*p*soft;
+  st.squashV-=0.95*p; st.hitAt=st.t;
+}
 
 /** Puts the body somewhere else without running there. */
 function arrive(av,st){
@@ -278,10 +286,10 @@ export function moveFighter(av,dt,io){
   if (Math.hypot(pos.x-st.px,pos.z-st.pz)>Math.max(2.5,30*dt)||Math.abs(pos.y-st.py)>4) arrive(av,st);
 
   /* how fast, and how much faster than a moment ago */
-  var vx=(pos.x-st.px)/dt, vz=(pos.z-st.pz)/dt, vy=(pos.y-st.py)/dt, kv=near(16,dt), ox=st.vx, oz=st.vz;
+  var vx=(pos.x-st.px)/dt, vz=(pos.z-st.pz)/dt, vy=(pos.y-st.py)/dt, kv=near(26,dt), ox=st.vx, oz=st.vz;
   st.px=pos.x; st.py=pos.y; st.pz=pos.z;
   st.vx=mix(st.vx,vx,kv); st.vz=mix(st.vz,vz,kv); st.vy=mix(st.vy,vy,near(22,dt));
-  st.ax=mix(st.ax,(st.vx-ox)/dt,near(9,dt)); st.az=mix(st.az,(st.vz-oz)/dt,near(9,dt));
+  st.ax=mix(st.ax,(st.vx-ox)/dt,near(13,dt)); st.az=mix(st.az,(st.vz-oz)/dt,near(13,dt));
   st.turnRate=mix(st.turnRate,wrap(yaw-st.root)/dt,near(10,dt)); st.root=yaw;
   var c=Math.cos(yaw), s=Math.sin(yaw), lx=st.vx*c-st.vz*s, lz=st.vx*s+st.vz*c, gx=st.ax*c-st.az*s, gz=st.ax*s+st.az*c, speed=Math.hypot(lx,lz);
 
@@ -299,13 +307,15 @@ export function moveFighter(av,dt,io){
     st.dead+=dt; fall(av,st,dt); easeOut(av,st,dt); return;
   }
   if (st.dead>=0){ st.dead=-1; st.blend=0; arrive(av,st); st.gun=null; av.gunG.visible=true; st.low=st.slide=st.air=st.run=st.sit=0; st.squash=st.squashV=0; }
-  if (io.hp!==undefined){ if (st.hp!==null&&io.hp<st.hp-4){ var hit=clamp((st.hp-io.hp)/40,0.35,1.2), r=Math.sin(st.t*57); flinchFighter(av,r*2.6*hit,-3.2*hit); } st.hp=io.hp; }
+  if (io.hp!==undefined){ if (st.hp!==null&&io.hp<st.hp-4){ 
+      if (st.t-st.hitAt>0.45) flinchFighter(av,-s+Math.sin(st.t*31)*0.5,-c,(st.hp-io.hp)/34,st.hp-io.hp>90); }          /* unless we saw the bullet land ourselves */
+     st.hp=io.hp; }
 
   /* the state of things, each easing in and out by itself */
   var slide=!!io.slide&&!io.air, air=!!io.air, low=!!io.crouch&&!air&&!slide, run=!!io.run&&!air&&!low&&!slide&&lz>2.5;
   st.low=mix(st.low,low?1:0,near(11,dt)); st.slide=mix(st.slide,slide?1:0,near(slide?15:9,dt)); st.air=mix(st.air,air?1:0,near(air?14:11,dt));
   st.run=mix(st.run,run?1:0,near(run?8:13,dt)); st.ads=mix(st.ads,io.ads?1:0,near(13,dt)); st.sit=mix(st.sit,io.sit?1:0,near(8,dt)); st.rest=mix(st.rest,io.rest?1:0,near(9,dt));
-  st.go=mix(st.go,speed>0.5?1:0,near(8,dt));
+  st.go=mix(st.go,speed>0.5?1:0,near(speed>0.5?15:11,dt));
 
   /* landing: the knees take it */
   if (st.wasAir&&!air) st.squashV-=clamp(-st.vy,1.2,9)*0.36;
@@ -314,11 +324,11 @@ export function moveFighter(av,dt,io){
 
   /* hips: turned towards the legs when moving, left behind by the aim when standing, until it is time to step round */
   var heading=Math.atan2(lx,lz); if (speed>0.8) st.backing=Math.abs(heading)>(st.backing?1.4:1.95);
-  if (speed>0.5||air||slide||io.sit){ st.hip+=wrap(yaw+(slide?hipTurn(heading,st.backing,1.1)-0.35:io.sit?0:hipTurn(heading,st.backing)*clamp(speed/2.5,0,1)-0.3*(1-clamp(speed/3,0,1)))-st.hip)*near(io.sit?12:9,dt); st.turning=false; }
+  if (speed>0.5||air||slide||io.sit){ st.hip+=wrap(yaw+(slide?hipTurn(heading,st.backing,1.1)-0.35:io.sit?0:hipTurn(heading,st.backing)*clamp(speed/2.5,0,1)-0.3*(1-clamp(speed/3,0,1)))-st.hip)*near(io.sit?12:17,dt); st.turning=false; }
   else {
-    var off=wrap(yaw-0.3-st.hip); if (Math.abs(off)>0.75) st.turning=true; if (Math.abs(off)<0.04) st.turning=false;
-    if (st.turning) st.hip+=off*near(8.5,dt);
-    off=wrap(yaw-0.3-st.hip); if (Math.abs(off)>1.15) st.hip+=off-Math.sign(off)*1.15;
+    var off=wrap(yaw-0.3-st.hip); if (Math.abs(off)>0.85) st.turning=true; if (Math.abs(off)<0.04) st.turning=false;
+    if (st.turning) st.hip+=off*near(15,dt);
+    off=wrap(yaw-0.3-st.hip); if (Math.abs(off)>1.02) st.hip+=off-Math.sign(off)*1.02;
   }
   var hipR=wrap(st.hip-yaw);
 
@@ -346,17 +356,18 @@ export function moveFighter(av,dt,io){
 
   /* the hips ride on the steps */
   var share=mix(duty(speed)*Math.pow(Math.min(1,(k.thigh+k.shin)/0.888),2),0.6,st.low), w=st.moving?st.go:0, beat=2*PI*(st.ph-share/2), fast=smooth((speed-2.2)/2), amt=clamp(speed/6,0,1);
-  var stand=(k.thigh+k.shin)*mix(0.982,0.93,amt)+k.ankle-k.at.thighL.y;
+  var stand=(k.thigh+k.shin)*mix(0.982,mix(0.895,0.93,st.run),amt)+k.ankle-k.at.thighL.y;
   var tall=mix(mix(mix(stand,0.52,st.low),0.31,st.slide),0.17,st.sit);
   tall=mix(tall,k.at.pelvis.y,st.air*(1-st.slide)); [st.h,st.hv]=spring(st.h,st.hv,tall,17,dt);
-  var bob=w*(1-st.air)*Math.cos(2*beat)*mix(0.016,-0.034,fast)*(1-st.low*0.5), sway=w*Math.cos(beat)*mix(0.022,0.012,fast);
+  var bob=w*(1-st.air)*Math.cos(2*beat)*mix(0.014,mix(-0.02,-0.034,st.run),fast)*(1-st.low*0.5), sway=w*Math.cos(beat)*mix(0.022,0.012,fast);
   pelvisP.set(sway*Math.cos(hipR),st.h+bob+st.squash,-sway*Math.sin(hipR));
 
   /* lean into where they are going, against where they came from, and into turns */
-  st.fwd=mix(st.fwd,clamp(lz*0.017+gz*0.0065,-0.2,0.24)+st.run*0.13+st.low*0.2,near(9,dt));
-  st.lean=mix(st.lean,clamp(lx*0.012+gx*0.0065+st.turnRate*speed*0.006,-0.16,0.16),near(9,dt));
+  st.fwd=mix(st.fwd,clamp(lz*0.024+gz*0.0075,-0.2,0.27)+st.run*0.1+st.low*0.2,near(14,dt));
+  st.lean=mix(st.lean,clamp(lx*0.014+gx*0.0075+st.turnRate*speed*0.006,-0.19,0.19),near(14,dt));
   var twist=-Math.cos(2*PI*st.ph)*w*mix(0.07,0.15,amt), breath=Math.sin(st.t*1.7)*(1-amt*0.5);
   euler(pelvisQ,st.fwd*0.5+st.low*0.08-st.slide*0.62-st.sit*0.42-st.air*0.02+w*0.03,hipR+twist,-st.lean*0.55+w*Math.cos(beat)*mix(0.045,0.03,fast)-st.slide*0.16);
+  pelvisP.z+=st.flinch[1]*0.2; pelvisP.x-=st.flinch[2]*0.2;
   pelvisP.z-=st.fwd*0.09+st.low*0.05*(1-amt)+st.slide*0.03;
 
   /* a foot on the ground must be able to reach it */
@@ -369,19 +380,19 @@ export function moveFighter(av,dt,io){
   st.drop=mix(st.drop,clamp(need,0,0.13),near(need>st.drop?22:9,dt)); pelvisP.y-=st.drop;
 
   /* chest: square to the aim, right shoulder a little back behind a long gun */
-  for (i=0;i<2;i++) [st.flinch[i],st.flinchV[i]]=spring(st.flinch[i],st.flinchV[i],0,15,dt);
+  for (i=0;i<4;i++) [st.flinch[i],st.flinchV[i]]=spring(st.flinch[i],st.flinchV[i],0,i===3?14:12.5,dt);
   for (i=0;i<3;i++) [st.kick[i],st.kickV[i]]=spring(st.kick[i],st.kickV[i],0,i?21:25,dt);
   var long=hd.kind==="long", R=st.reload=io.reload===undefined?-1:io.reload, busy=R>=0&&R<1?smooth(Math.min(R/0.12,(1-R)/0.14)):0;
   var blade=(long?-0.36:hd.kind==="pistol"?-0.08:-0.2)*(1-st.run*0.75), pitch=io.pitch||0;
-  euler(chestQ,st.fwd+st.low*0.12-st.slide*0.12-st.sit*0.2-pitch*0.42+0.05+breath*0.008-st.kick[0]*0.35-st.flinch[1]*0.22+st.air*0.06+busy*0.06,
-    blade+st.kick[2]*0.05+st.flinch[0]*0.22+w*Math.cos(2*PI*st.ph)*mix(0.03,0.16,st.run),-st.lean+st.slide*0.05-(long?0.03*st.ads:0));
+  euler(chestQ,st.fwd+st.low*0.12-st.slide*0.12-st.sit*0.2-pitch*0.42+0.05+breath*0.008-st.kick[0]*0.35+st.flinch[1]+st.air*0.06+busy*0.06,
+    blade+hipR*0.2*w+st.kick[2]*0.05+st.flinch[0]+w*Math.cos(2*PI*st.ph)*mix(0.03,0.16,st.run),-st.lean+st.flinch[2]+st.slide*0.05-(long?0.03*st.ads:0));
   spineQ.copy(pelvisQ).slerp(chestQ,0.5);
   spineP.copy(k.at.spine).applyQuaternion(pelvisQ).add(pelvisP); chestP.copy(k.at.chest).applyQuaternion(spineQ).add(spineP);
   centre.copy(k.at.armL).add(k.at.clavL); centre.x=0; centre.applyQuaternion(chestQ).add(chestP);
 
   /* head: eyes on the target, cheek to the stock */
   var cheek=long?st.ads*(1-busy)*(1-st.run):0;
-  euler(headQ,-pitch*0.88+0.04+cheek*0.13+busy*0.24+st.run*0.03+st.low*0.02-st.kick[0]*0.2-st.flinch[1]*0.3,-cheek*0.05+busy*0.1-st.rest*0.12,cheek*0.16+(long?0.04:0));
+  euler(headQ,-pitch*0.88+0.04+cheek*0.13+busy*0.24+st.run*0.03+st.low*0.02-st.kick[0]*0.2+st.flinch[1]*0.4+st.flinch[3],-cheek*0.05+busy*0.1-st.rest*0.12+st.flinch[0]*0.6,cheek*0.16+(long?0.04:0)+st.flinch[2]*0.8);
   neckQ.copy(chestQ).slerp(headQ,0.5);
 
   /* the gun */
@@ -399,7 +410,7 @@ export function moveFighter(av,dt,io){
   gunP.set(want[0]+pump*0.012+rk*pump*(long?0.03:0),want[1]+breath*0.003+w*Math.cos(2*beat+0.6)*0.007*(1+st.run)+rk*(long?0:Math.max(0,-pump)*0.07),want[2]-st.kick[0]*(long?1:0.7)+rk*(long?0:-pump*0.2));
   gunP.applyQuaternion(aimQ).add(centre);
   if (rk>0.01||st.rest>0.01) gunP.sub(centre).applyQuaternion(q2.identity().slerp(q1.copy(chestQ),Math.max(smooth(rk),st.rest)*0.8)).add(centre);
-  euler(gunQ,-(want[3]+st.kick[1]*0.1+breath*0.004)+rk*pump*0.06,want[4]+st.kick[2]*0.06+rk*pump*0.1,want[5]+st.kick[2]*0.05+st.lean*0.3);
+  euler(gunQ,-(want[3]+Math.abs(st.flinch[1])*0.5+st.flinch[0]*0.3+st.kick[1]*0.1+breath*0.004)+rk*pump*0.06,want[4]+st.kick[2]*0.06+rk*pump*0.1,want[5]+st.kick[2]*0.05+st.lean*0.3);
   gunQ.premultiply(aimQ);
   if (rk>0.01) gunQ.premultiply(q2.identity().slerp(chestQ,smooth(rk)*0.7));
   if (kind!=="blade"&&kind!=="gear"&&!st.sit&&long){          /* never through the chest */

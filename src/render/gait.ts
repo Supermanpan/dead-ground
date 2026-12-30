@@ -18,8 +18,9 @@ export const smooth = (t: number): number => {
 export const cadence = table([[0.3, 0.75], [1.2, 0.98], [2.2, 1.24], [4, 1.46], [6.4, 1.74], [9.2, 2.02], [12, 2.25]]);
 /** The part of a cycle that each foot spends on the ground. Under a half there is a moment with both feet in the air. */
 export const duty = table([[0.3, 0.66], [1.4, 0.6], [2.4, 0.5], [4, 0.36], [6.4, 0.27], [9.2, 0.22], [12, 0.19]]);
-/** How high the ankle comes up on its way forward. */
-export const lift = table([[0.3, 0.05], [1.4, 0.1], [2.4, 0.17], [4, 0.27], [6.4, 0.38], [9.2, 0.48]]);
+/** How high the ankle comes up on its way forward. Low up to running speed, so that the knees never march;
+ *  only a sprint picks its feet up. */
+export const lift = table([[0.3, 0.045], [1.4, 0.075], [2.4, 0.11], [4, 0.15], [5.6, 0.19], [7.2, 0.3], [9.2, 0.42]]);
 /** How far the heel has come up when the toes leave the ground, in radians. */
 export const pushOff = table([[0.3, 0.2], [1.4, 0.5], [2.4, 0.7], [6.4, 0.95], [9.2, 1.05]]);
 
@@ -61,7 +62,7 @@ export function flow(keys: ReadonlyArray<readonly number[]>, t: number): number[
 }
 /** Hips turn part of the way towards where the legs are going, so that nobody runs sideways like a crab.
  *  `heading` is the direction of travel from straight ahead; `backing` says whether they are walking backwards. */
-export function hipTurn(heading: number, backing: boolean, most = 0.8): number {
+export function hipTurn(heading: number, backing: boolean, most = 0.86): number {
   const h = backing ? Math.atan2(Math.sin(heading + Math.PI), Math.cos(heading + Math.PI)) : heading;
   return Math.max(-most, Math.min(most, h * 0.62));
 }

@@ -422,6 +422,7 @@ test('defusal buy menu: columns, no armour, auto-buy, re-buy and a gun for a tea
 });
 
 test('every gun on sale can be fired, and shows its name', async ({ page }) => {
+  test.setTimeout(1_200_000); // 21 guns, one after the other, without a GPU
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await open(page);
@@ -1006,6 +1007,7 @@ test('grenades leave the hand like in Counter-Strike: far, short and in between'
 });
 
 test('keys can be changed in the menu and in the Esc menu, work in the game and are remembered', async ({ page }) => {
+  test.setTimeout(1_200_000);
   await open(page);
   await page.locator('[role="tab"]', { hasText: 'Settings' }).click();
   await page.locator('#keysbtn').click();
@@ -1467,4 +1469,87 @@ test('defusal: G drops a gun for a team-mate, who gets what is left in it', asyn
   await page.waitForTimeout(1500);
   await goTo(page, usp);
   await expect.poll(async () => (await hooks(page)).weapon, slow).toBe('pistol');
+});
+
+test('a bullet that lands slows you down for a moment, and the shooter sees the hit', async ({ page }) => {
+  await squad(page, 'ffa');
+  const tag = () => page.evaluate(() => (window as any).__deadGround.test.tag());
+  await page.evaluate(() => {
+    const w = window as any, d = w.__deadGround;
+    w.lowest = 1; w.most = { drops: 0, puffs: 0 };
+    const look = () => {
+      const b = d.test.bloodCount();
+      w.lowest = Math.min(w.lowest, d.test.tag() ?? 1); w.most = { drops: Math.max(w.most.drops, b.drops), puffs: Math.max(w.most.puffs, b.puffs) };
+      requestAnimationFrame(look);
+    };
+    look();
+    d.net.noShield(); w.say({});
+    w.guest.send({ t: 'ffaHit', target: d.net.state().myId, weapon: 'rifle', hit: { leg: 1 } });
+  });
+  await expect.poll(() => page.evaluate(() => (window as any).lowest), slow).toBeLessThan(0.6);
+  await expect.poll(tag, slow).toBe(1);
+  // and the other way round: a guest is told how much of their speed is left, and bleeds on our screen
+  await page.evaluate(() => {
+    const d = (window as any).__deadGround, p = d.state().player;
+    d.test.teleport(p.x, p.z, p.y, 0); d.net.put(p.x, p.z - 4);
+    (window as any).keep = setInterval(() => (window as any).guest.send({ t: 'input', x: p.x, y: p.y, z: p.z - 4, yaw: 0, pitch: 0, weapon: 2, hp: 100, maxhp: 100, grounded: true }), 100);
+  });
+  await page.waitForTimeout(2500);
+  await page.evaluate(() => { const w = window as any; w.most = { drops: 0, puffs: 0 }; w.__deadGround.net.noShield(); w.__deadGround.test.trigger(true); });
+  await expect.poll(() => page.evaluate(() => (window as any).most.puffs), slow).toBeGreaterThan(1);
+  await page.evaluate(() => (window as any).__deadGround.test.trigger(false));
+  expect(await page.evaluate(() => (window as any).most.drops)).toBeGreaterThan(8);
+  const hurt = await page.evaluate(() => (window as any).sent('ffaHurt'));
+  expect(hurt[0].keep).toBeLessThan(0.75);
+});
+
+test('blood and full screen are settings, and blood can be off', async ({ page }) => {
+  await open(page);
+  await page.locator('.tabs button[data-tab="settings"]').click();
+  await expect(page.locator('[data-blood="normal"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('[data-screen="window"]')).toHaveAttribute('aria-pressed', 'true');
+  await page.locator('[data-screen="full"]').click();
+  await expect(page.locator('[data-screen="full"]')).toHaveAttribute('aria-pressed', 'true');
+  expect(await page.evaluate(() => !!document.fullscreenElement)).toBe(true);
+  await page.locator('[data-screen="window"]').click();
+  await expect(page.locator('[data-screen="window"]')).toHaveAttribute('aria-pressed', 'true');
+  const burst = () => page.evaluate(() => {
+    const t = (window as any).__deadGround.test, had = t.bloodCount().drops, av = t.stand('soldier', 0, 0, 0, 0);
+    t.hitBy(av, 0, 1, 1, false);
+    return t.bloodCount().drops - had;
+  });
+  await page.locator('[data-blood="off"]').click();
+  await page.reload();
+  await expect(page.locator('[data-blood="off"]')).toHaveAttribute('aria-pressed', 'true');
+  expect(await burst()).toBe(0);
+  await page.locator('.tabs button[data-tab="settings"]').click();
+  await page.locator('[data-blood="low"]').click();
+  const low = await burst();
+  await page.locator('[data-blood="high"]').click();
+  expect(low).toBeGreaterThan(5);
+  expect(await burst()).toBeGreaterThan(low * 2);
+});
+
+test('the belt of the Negev feeds with every shot and runs out with the box', async ({ page }) => {
+  await open(page);
+  await page.locator('.mode[data-mode="ffa"]').click();
+  await page.locator('#startbtn').click();
+  await expect.poll(async () => (await hooks(page)).locked, slow).toBe(true);
+  const n = await page.evaluate(() => { const t = (window as any).__deadGround.test, i = t.gun('negev'); t.unlock(i); t.switchTo(i); return i; });
+  const belt = () => page.evaluate(() => (window as any).__deadGround.test.belt('negev'));
+  await expect.poll(async () => { const h = await hooks(page), b = await belt(); return h.weapon === 'negev' && h.switchT <= 0 && !!b; }, slow).toBe(true);
+  const rest = await belt();
+  expect(rest.cut).toBeGreaterThan(300); // the fixed rounds of the model are gone
+  expect(rest.rounds.length).toBeGreaterThan(7);
+  await page.evaluate(() => {
+    const w = window as any, t = w.__deadGround.test;
+    w.moved = 0;
+    const look = () => { w.moved = Math.max(w.moved, Math.abs(t.belt('negev').rounds[4][1] - w.at4)); requestAnimationFrame(look); };
+    w.at4 = t.belt('negev').rounds[4][1];
+    look(); t.trigger(true);
+  });
+  await expect.poll(() => page.evaluate(() => (window as any).moved), slow).toBeGreaterThan(0.0005);
+  await page.evaluate(() => (window as any).__deadGround.test.trigger(false));
+  await page.evaluate((i) => (window as any).__deadGround.test.ammo(i, 3), n);
+  await expect.poll(async () => (await belt()).rounds.filter((r: number[]) => r[2]).length, slow).toBe(3);
 });

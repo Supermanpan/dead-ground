@@ -19,6 +19,7 @@ import { joyVec, keys, touchFire } from "../input/input.js";
 import { HEAD, ceilingAt, collideCircle } from "../game/collision.js";
 import { damageZombie, tryFire, updateRecoil } from "../combat/weapons.js";
 import { updateHUD, updateWeaponUI } from "../ui/hud.js";
+import { TAG_RECOVERY, tagged } from "../modes/ffaRules";
 import { CROUCH_FACTOR, MOVE, SLIDE_BOOST, SLIDE_TIME, SPRINT_FACTOR, airMove, clipVelocity, gravity, groundMove, jumpSpeed, runSpeed, slideBoost } from "../game/movement";
 import { NET } from "../net/common.js";
 import { netGoDown } from "../net/players.js";
@@ -51,6 +52,13 @@ export function hurtPlayer(dmg,fromX,fromZ){
     else gameOver();
   }
 }
+/* Tagged: a bullet that lands takes speed away at once, and it comes back bit by bit. */
+export function tagPlayer(keep){
+  var was=S.player.tag===undefined?1:S.player.tag, now=tagged(was,keep);
+  S.player.tag=now;
+  if (S.player.grounded&&S.G.slideT<=0){ S.player.vel.x*=now/was; S.player.vel.z*=now/was; }
+}
+export function untag(){ S.player.tag=1; }
 /* Top running speed with the held weapon, before sprint or crouch. */
 export function fullSpeed(){
   var w=WEAPONS[S.G.weapon], st=S.G.stats;
@@ -97,7 +105,8 @@ export function updatePlayer(dt){
   else if (S.G.sprinting) S.G.sprintOut=0.18;
   else S.G.sprintOut=Math.max(0,S.G.sprintOut-dt);
   var full=fullSpeed();
-  var maxSpeed=full*(crouch?CROUCH_FACTOR:(S.G.sprinting?SPRINT_FACTOR:1));
+  if (S.player.tag<1) S.player.tag=Math.min(1,S.player.tag+TAG_RECOVERY*dt);
+  var maxSpeed=full*(crouch?CROUCH_FACTOR:(S.G.sprinting?SPRINT_FACTOR:1))*(S.player.tag||1);
   /* Jump is decided before friction, so a buffered press on the landing frame keeps all
      the speed (bunny hop). */
   if (keys[" "]&&!S.G.jumpHeld) S.G.jumpBufferT=MOVE.jumpBuffer;

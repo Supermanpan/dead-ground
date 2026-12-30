@@ -4,6 +4,7 @@
 import * as THREE from "three";
 import { MATCH_GUNS } from "../game/arsenal";
 import { forgetAttachments } from "./attachView.js";
+import { fitBelt } from "./ammoBelt.js";
 import { forgetGun } from "./bodies.js";
 import { akimboModel, dualModel, gunModels, gunShine, opticAt } from "./guns.js";
 import { fullPictures, loadModels, partsOf } from "./models.js";
@@ -43,6 +44,7 @@ function dress(name){
   else {
     if (parts.body&&ANCHORS[id]) refit(i,ANCHORS[id]);
     wear(gm.group,gm.anim,parts,id); gm.far=parts.far;            /* a light copy for other players' hands */
+    fitBelt(id,gm);
     if (id==="pistol") wear(akimboModel.group,akimboModel,parts,id);
     if (id==="dualies") wear(dualModel.group,dualModel,parts,id);
   }

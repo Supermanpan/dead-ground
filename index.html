@@ -53,6 +53,7 @@
   </div>
 
   <div id="hurtvig"></div>
+  <div id="bloodvig" aria-hidden="true"></div>
   <div id="cross" class="hidden"></div>
   <div id="hitmark"></div>
   <div id="armormark" aria-hidden="true"><svg viewBox="0 0 24 28"><path d="M12 1 22 5v8c0 7-4 11.500-10 14C6 24.500 2 20 2 13V5Z"/><path class="crack" d="M13 5 9 13h5l-3 9"/></svg></div>
@@ -316,12 +317,21 @@
 
       <section class="tabpage hidden" id="tab-settings" role="tabpanel">
        <div id="settingsbody">
+        <div class="senswrap" id="screenrow"><span>Display</span>
+          <button class="opt" type="button" data-screen="window">Window</button>
+          <button class="opt" type="button" data-screen="full">Full screen</button></div>
+        <p class="tag" id="screennote"></p>
         <div class="senswrap"><span>Sprint</span>
           <button class="opt" type="button" data-sprint="hold">Hold <span data-act="shift">Shift</span></button>
           <button class="opt" type="button" data-sprint="toggle">Toggle</button></div>
         <p class="senswrap"><label for="sens3">Sensitivity</label>
           <input type="range" class="sensslider" id="sens3" min="0.1" max="8" step="0.05" value="2.5">
           <input type="number" class="sensnum" min="0.01" max="50" step="0.01" value="2.50" inputmode="decimal" aria-label="Type a sensitivity"></p>
+        <div class="senswrap"><span>Blood</span>
+          <button class="opt" type="button" data-blood="off">Off</button>
+          <button class="opt" type="button" data-blood="low">Low</button>
+          <button class="opt" type="button" data-blood="normal">Normal</button>
+          <button class="opt" type="button" data-blood="high">High</button></div>
         <div class="senswrap"><span>Bullet marks</span>
           <button class="opt" type="button" data-marks="holes">Bullet holes</button>
           <button class="opt" type="button" data-marks="paint">Paintball</button></div>

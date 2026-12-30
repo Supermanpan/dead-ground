@@ -225,6 +225,8 @@ function moveAction(a,part,move,t,pumped){
   part.position.set(seat.x+a.travel[0]*k,seat.y+a.travel[1]*k,seat.z+a.travel[2]*k);
   part.rotation.set(a.swing?a.swing*k:0,0,w);
 }
+/* The old and the new box, if this gun has been reloaded before. */
+export function sparesNow(gun){ return magazines.get(gun); }
 function sparesOf(gm,gun){
   if (!magazines.has(gun)) magazines.set(gun,[0,1].map(function(){ var m=gm.anim.mag.clone(true); m.visible=false; viewmodel.add(m); return m; }));
   return magazines.get(gun);

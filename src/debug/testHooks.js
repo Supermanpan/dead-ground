@@ -1,3 +1,7 @@
+import { beltState } from "../render/ammoBelt.js";
+import { bloodCount, bloodHit, bloodOnScreen, updateBlood } from "../render/blood.js";
+import { tagPlayer } from "../entities/player.js";
+import { flinchFighter } from "../render/motion.js";
 import { groundList } from "../modes/groundGuns.js";
 import { gunModels, muzzleFlash } from "../render/guns.js";
 import { armsWorn, wearArms } from "../render/reloadRig.js";
@@ -159,11 +163,16 @@ window.__deadGround.test={
     return {turret:at(S.turrets[0]),drone:at(S.drones[0]),med:at(S.medDrones[0]),decoy:at(decoys[0]),supply:S.G.objective?[S.G.objective.x,S.G.objective.y,S.G.objective.z]:null}; },
   models:modelNames, sharp:sharpGuns,
   pose:function(av,pitch,k){ settleFighter(av,{weapon:av.motion.weapon,take:holdGun,pitch:pitch,reload:k===undefined?-1:k},0.6); },
+  /* stops a reload this far through (0 to 1) */
+  reloadAt:function(k){ S.G.reloadDur=1e4; S.G.reloadT=1e4*(1-k); },
+  screenBlood:bloodOnScreen, belt:beltState, ammo:function(i,n){ S.G.ammo[i]=n; }, bloodCount:bloodCount, blood:updateBlood, tag:function(k){ if (k) tagPlayer(k); return S.player.tag; },
+  /* a bullet into somebody's chest or head, flying along x, z */
+  hitBy:function(av,x,z,power,head){ var p=av.group.position, d=new THREE.Vector3(x,0,z).normalize(); flinchFighter(av,x,z,power,head); bloodHit(new THREE.Vector3(p.x-d.x*0.14,p.y+(head?1.62:1.25),p.z-d.z*0.14),d,head); },
   attach:function(i,mask){ S.G.stats["att"+i]=mask; },
   /* the gun in your hands with everything on it, seen square from its right side */
-  sideOfGun:function(){
+  sideOfGun:function(left){
     var g=gunModels[S.G.weapon].group, b=new THREE.Box3().setFromObject(g), c=b.getCenter(new THREE.Vector3()), q=g.getWorldQuaternion(new THREE.Quaternion()), eye=new THREE.OrthographicCamera(-0.75,0.75,0.375,-0.375,0.01,5);
-    eye.position.copy(c).add(new THREE.Vector3(2,0,0).applyQuaternion(q)); eye.up.set(0,1,0).applyQuaternion(q); eye.lookAt(c); eye.updateMatrixWorld(true);
+    eye.position.copy(c).add(new THREE.Vector3(left?-2:2,left?1.1:0,0).applyQuaternion(q)); eye.up.set(0,1,0).applyQuaternion(q); eye.lookAt(c); eye.updateMatrixWorld(true);
     var size=renderer.getSize(new THREE.Vector2()); renderer.setSize(1200,600,false); renderer.render(scene,eye); var url=renderer.domElement.toDataURL("image/jpeg",0.9); renderer.setSize(size.x,size.y,false); return url; },
   give:function(id){ var u=UPGRADES.filter(function(x){return x.id===id;})[0];
     if(u&&S.G){ S.G.buffLv[id]=(S.G.buffLv[id]||0)+1; u.apply(S.G.stats); syncCompanions(); updateBuffBar(); } },

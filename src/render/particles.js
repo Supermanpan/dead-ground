@@ -1,7 +1,8 @@
 import * as THREE from "three";
 import { S } from "../core/state.js";
 import { lerp, rand } from "../core/utils";
-import { glowSprite } from "./textures.js";
+import { canvasTex, glowSprite } from "./textures.js";
+import { drawSplat } from "./bulletHoles.js";
 import { scene } from "./renderer.js";
 import { NET, netFx } from "../net/common.js";
 
@@ -48,7 +49,7 @@ export function updateParticles(sys,dt){
     p.vy-=p.grav*dt;
     p.x+=p.vx*dt; p.y+=p.vy*dt; p.z+=p.vz*dt;
     if (p.y<0.03){ p.y=0.03; p.vy*=-0.25; p.vx*=0.7; p.vz*=0.7; }
-    var fade=1-p.t/p.life;
+    var fade=sys.wet?(p.t<p.life?1-0.45*p.t/p.life:0):1-p.t/p.life;   /* wet drops stay red until they are gone */
     sys.pos[o]=p.x; sys.pos[o+1]=p.y; sys.pos[o+2]=p.z;
     sys.col[o]=p.r*fade; sys.col[o+1]=p.g*fade; sys.col[o+2]=p.b*fade;
   }
@@ -139,8 +140,12 @@ export function updateArcs(dt){
     if (a.t>=a.life){ a.line.visible=false; a.glow.visible=false; }
   });
 }
-export function addDecal(x,z,scale,y){
+var splats=[], smudge=null;
+/* A dark stain on the floor. `blood`: with torn edges and drops round it; otherwise a round scorch. */
+export function addDecal(x,z,scale,y,blood){
   var d=decals[decalCursor]; decalCursor=(decalCursor+1)%decals.length;
+  d.mesh.material.map=blood?splats[Math.floor(Math.random()*splats.length)]:smudge;
+  d.mesh.material.color.setHex(blood?0x5a0a06:0x3d0a07); if (blood) scale*=1.55;
   d.mesh.position.x=x; d.mesh.position.z=z; d.mesh.position.y=(y||0)+0.016;
   d.mesh.rotation.z=rand(0,6.3);
   d.mesh.scale.set(scale*rand(0.8,1.3),scale*rand(0.6,1),1);
@@ -200,9 +205,11 @@ arcCursor = 0;
 /* blood decals */
 decals = []; decalCursor = 0;
 (function(){
-  var geo=new THREE.CircleGeometry(1,18);
+  var geo=new THREE.PlaneGeometry(2,2);
+  for (var k=0;k<3;k++) splats.push(canvasTex(128,128,function(g){ g.clearRect(0,0,128,128); g.translate(64,64); drawSplat(g); }));
+  smudge=canvasTex(64,64,function(g){ var r=g.createRadialGradient(32,32,18,32,32,32); r.addColorStop(0,"rgba(255,255,255,1)"); r.addColorStop(1,"rgba(255,255,255,0)"); g.clearRect(0,0,64,64); g.fillStyle=r; g.fillRect(0,0,64,64); });
   for (var i=0;i<70;i++){
-    var m=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color:0x3d0a07,transparent:true,
+    var m=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color:0x3d0a07,map:smudge,transparent:true,
       opacity:0,depthWrite:false}));
     m.rotation.x=-Math.PI/2; m.position.y=0.016+i*0.0004; m.visible=false;
     m.renderOrder=1; scene.add(m);

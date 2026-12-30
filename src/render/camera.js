@@ -4,13 +4,14 @@ import * as THREE from "three";
 import { S } from "../core/state.js";
 import { $, REDUCED, clamp, lerp, rand } from "../core/utils";
 import { camera } from "./renderer.js";
+import { runBelt } from "./ammoBelt.js";
 import { bombWork } from "./bombHands.js";
 import { showAttachments } from "./attachView.js";
 import { sharpenGun } from "./gunDress.js";
 import { akimboModel, dualModel, flashCore, flashLight, flashSprite, gunModels, viewmodel } from "./guns.js";
 import { gunKickTick, initCases, slideBack } from "./gunKick.js";
 import { reloadMove } from "./reloadMoves.js";
-import { bladePose, buildHands, cameraKnock, poseParts, reloadOffset } from "./reloadRig.js";
+import { bladePose, buildHands, cameraKnock, poseParts, reloadOffset, sparesNow } from "./reloadRig.js";
 import { SPRINT_CALM, SPRINT_FEEL, shape } from "./sprintFeel";
 import { WEAPONS } from "../game/state.js";
 import { currentSpread, settleShots } from "../combat/weapons.js";
@@ -123,6 +124,7 @@ export function updateCameraAndGun(dt){
   poseParts(gm,move,{id:w.nade?"nade":w.id,gun:S.G.weapon,t:pose.t,rp:rp,cp:cp,pump:works?cycle:slides?slideBack(false):0,pump2:slides?slideBack(!!w.dual):0,two:two,second:second,
     elbow:cut&&cut.e,
     show:shown&&adsT<0.6,left:!w.recharge});   /* arms stay out of the sight picture */
+  runBelt(w.id,S.G.ammo[S.G.weapon],dt,rp>0&&pose.t>=move.magIn,rp>0?sparesNow(S.G.weapon):null);
   if (bombWork(shown,dt)){ gm.group.visible=false; if (second) second.group.visible=false; }
   /* muzzle flash decay */
   flashSprite.material.opacity=Math.max(0,flashSprite.material.opacity-dt*22);

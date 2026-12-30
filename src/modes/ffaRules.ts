@@ -41,6 +41,21 @@ export const KNIFE_REACH = 2.1;
 /** Left button slashes, right button stabs. */
 export const knifeDamage = (stab: boolean, behind: boolean): number => (stab ? (behind ? 180 : 65) : behind ? 90 : 40);
 
+/** Tagging: the share of your speed that is left when a bullet lands, by what hit you. Heavier rounds hold you more,
+ *  and landing several in a row holds you down. It wears off by TAG_RECOVERY a second, so a rifle hit lasts a bit over a second. */
+const TAG: Record<string, number> = {
+  rifle: 0.45, shotgun: 0.45, pistol: 0.65, smg: 0.6, sniper: 0.35, lmg: 0.45, knife: 0.6, katana: 0.6, he: 0.6, bomb: 0.6,
+};
+export const TAG_RECOVERY = 0.45;
+export const TAG_FLOOR = 0.3;
+export function tagKeep(id: string, damage: number): number {
+  const own = matchGun(id);
+  const keep = TAG[id] ?? (own ? TAG[own.like] ?? 0.55 : 0.55);
+  return Math.min(0.85, keep + Math.max(0, 20 - damage) * 0.012); // a graze from far away holds you less
+}
+/** What is left after a hit that keeps `keep`, when `now` was left before it. */
+export const tagged = (now: number, keep: number): number => Math.max(TAG_FLOOR, Math.min(now, keep) - (now < 0.95 ? 0.06 : 0));
+
 /** Metres. Counter-Strike's blast reaches 9.75 m; this one is stronger on purpose. */
 export const BLAST_RADIUS = 12;
 /** This close, nobody walks away. */

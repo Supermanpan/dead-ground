@@ -14,6 +14,7 @@ import { fireBarrels } from "../world/props.js";
 import { updateInteractables, updateZone } from "../world/zones.js";
 import { keeperTick } from "../world/gunStand.js";
 import { updateBulletHoles } from "../render/bulletHoles.js";
+import { updateBlood } from "../render/blood.js";
 import { bloodPS, sparkPS, spawnParticles, updateArcs, updateAsh, updateDecals, updateParticles, updateTracers } from "../render/particles.js";
 import { animateZombie } from "../entities/zombies.js";
 import { viewmodel } from "../render/guns.js";
@@ -94,7 +95,7 @@ function tick(now,unseen){
     if (!isPvp()||S.inMenu) updateAsh(dt);
     updateTracers(dt);
     updateArcs(dt);
-    updateDecals(dt); updateBulletHoles(dt);
+    updateDecals(dt); updateBulletHoles(dt); updateBlood(dt);
     S.tempGlows=S.tempGlows.filter(function(g){
       g.t+=dt;
       g.sprite.material.opacity=Math.max(0,0.92*(1-g.t/g.life));

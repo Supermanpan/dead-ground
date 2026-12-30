@@ -25,10 +25,12 @@ import { closeBuyMenu } from "./buyMenu.js";
 import { chargeZeus, ffaEquip, ffaKitSpawned, ffaKitStart } from "./ffaBuy.js";
 import { NET, netBroadcast, netSend, netSendTo } from "../net/common.js";
 import { camera } from "../render/renderer.js";
+import { bloodOnScreen, clearBlood } from "../render/blood.js";
+import { tagPlayer, untag } from "../entities/player.js";
 import { clearDamageDir, showDamageFrom } from "../ui/damageDir.js";
 import { ffaSpawns, layoutFor, spawnHeight } from "./layouts";
 import { dfHud, dfLateJoin, dfOnKill, dfReset, dfSetup, dfSpawn, dfStartMatch, dfTick, dfGuestMessage, isDefuse, sameTeam, teamOf } from "./defuse.js";
-import { BLAST_RADIUS, KNIFE_REACH, MATCH_SECONDS, MAX_HP, REGEN_DELAY, REGEN_PER_SECOND, RESPAWN_SECONDS, SCORE_LIMIT,
+import { BLAST_RADIUS, KNIFE_REACH, MATCH_SECONDS, MAX_HP, TAG_FLOOR, tagKeep, REGEN_DELAY, REGEN_PER_SECOND, RESPAWN_SECONDS, SCORE_LIMIT,
   SPAWN_SHIELD, blastDamage, knifeDamage, pickSpawn, pvpDamage, standings } from "./ffaRules";
 
 var pending={};          /* this trigger pull: target -> pellets landed */
@@ -103,6 +105,7 @@ export function ffaSpawn(id){
   netSendTo(id,msg);
 }
 function applySpawn(m){
+  untag(); clearBlood();
   NET.dead=false; NET.downed=false;
   viewmodel.visible=true;
   S.player.pos.set(m.x,spawnHeight(S.mapId,m.x,m.z),m.z); S.player.vel.set(0,0,0); S.player.vy=0;
@@ -205,7 +208,7 @@ export function applyDamage(attacker,target,dmg,from,weapon,head){
     a.dmg+=done; a.roundDmg+=done; t.by[attacker]=(t.by[attacker]||0)+done;
   }
   t.hp-=dmg; t.lastHurt=S.perfNow;
-  var hurt={t:"ffaHurt",x:from.x,z:from.z};
+  var hurt={t:"ffaHurt",x:from.x,z:from.z,keep:Math.round(tagKeep(weapon,dmg)*100)/100};
   if (target===me()) applyHurt(hurt); else netSendTo(target,hurt);
   if (t.hp<=0) kill(attacker,target,weapon,head);
   mirror();
@@ -239,7 +242,8 @@ function applyKill(m){
   updateHUD();
 }
 function applyHurt(m){
-  S.player.hurtT=0.55; sfx.hurt();
+  S.player.hurtT=0.55; sfx.hurt(); bloodOnScreen();
+  if (typeof m.keep==="number"&&m.keep<1) tagPlayer(Math.max(TAG_FLOOR,m.keep));
   showDamageFrom(m.x,m.z);
 }
 

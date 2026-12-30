@@ -64,6 +64,9 @@
     mask:radial-gradient(closest-side,transparent 86%,#000 87%,#000 98%,transparent)}
   #hurtvig{position:absolute;inset:0;z-index:4;pointer-events:none;opacity:0;
     background:radial-gradient(ellipse at 50% 50%,transparent 42%,rgba(200,10,5,.55) 100%)}
+  #bloodvig{position:absolute;inset:0;z-index:4;pointer-events:none;overflow:hidden}
+  #bloodvig i{position:absolute;animation:bloodout 1.5s ease-in forwards;background:50%/contain no-repeat}
+  @keyframes bloodout{0%{opacity:.75}35%{opacity:.6}100%{opacity:0}}
   #wavebanner{position:absolute;top:20%;left:0;right:0;text-align:center;z-index:7;pointer-events:none;
     font-size:clamp(34px,7vw,62px);font-weight:900;letter-spacing:.1em;text-transform:uppercase;color:#fff;
     text-shadow:0 4px 34px #000,0 0 60px rgba(255,90,40,.35);opacity:0;transition:opacity .35s}

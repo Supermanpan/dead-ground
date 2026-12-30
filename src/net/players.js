@@ -13,7 +13,8 @@ import { glowSprite } from "../render/textures.js";
 import { scene } from "../render/renderer.js";
 import { holdGun, makeBody } from "../render/bodies.js";
 import { SOLDIER, TERRORIST, dropFighter, warmFighters } from "../render/fighters.js";
-import { moveFighter } from "../render/motion.js";
+import { bloodHit } from "../render/blood.js";
+import { flinchFighter, moveFighter } from "../render/motion.js";
 import { lookOf } from "./looks";
 import { groundHeightAt, markerSprite } from "../world/zones.js";
 import { escapeHtml } from "../input/input.js";
@@ -120,6 +121,19 @@ function takeGun(av,i){
   holdGun(av,i);
   if (av.muzzle) av.flash.position.set(av.muzzle[0],av.muzzle[1],av.muzzle[2]+0.03);
 }
+/** Your own bullet landed on them: they jerk back at once, without waiting to hear it from the host. */
+export function netAvatarHit(id,dir,head,dmg){
+  var av=NET.avatars[id]; if (!av) return;
+  av.hitAt=S.perfNow; flinchFighter(av,dir.x,dir.z,dmg/34,head);
+}
+/* Somebody else hit them: we only see their health drop. */
+function hurtByOthers(av,pl){
+  var lost=(av.hpSeen||0)-(pl.hp||0); av.hpSeen=pl.hp||0;
+  if (!isPvp()||lost<5||pl.away||S.perfNow-(av.hitAt||-9)<0.6) return;
+  var p=av.group.position, a=Math.random()*6.283; hitFrom.set(p.x,p.y+(pl.crouch?0.95:1.25),p.z); hitWay.set(Math.cos(a),0,Math.sin(a));
+  bloodHit(hitFrom,hitWay,false);
+}
+var hitFrom=new THREE.Vector3(), hitWay=new THREE.Vector3();
 export function netUpdateAvatars(dt){
   netEnsureAvatars();
   Object.keys(NET.avatars).forEach(function(id){
@@ -141,6 +155,7 @@ export function netUpdateAvatars(dt){
     var io=av.io||(av.io={take:takeGun,floor:groundHeightAt});
     io.pitch=pose.pitch; io.crouch=!!pl.crouch; io.air=!pl.grounded; io.run=!!(mv&1); io.slide=!!(mv&2); io.ads=!!(mv&4)||av.flash.material.opacity>0.3;
     io.weapon=pl.weapon||0; io.reload=av.reloadT<=1&&!down?av.reloadT:-1; io.sit=!!pl.downed&&!pl.dead; io.dead=!!pl.dead; io.hp=pl.hp;
+    hurtByOthers(av,pl);
     moveFighter(av,dt,io);
     stepsOf(av,pl,spd,dt);
     av.flash.material.opacity=Math.max(0,av.flash.material.opacity-dt*16);

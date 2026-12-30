@@ -15,6 +15,7 @@ import { barrels } from "../world/props.js";
 import { solidRay } from "../world/shotWorld.js";
 import { addBulletHole } from "../render/bulletHoles.js";
 import { DOORS, FLOODS, INTERACT, groundHeightAt, warehouseLights } from "../world/zones.js";
+import { bleed, stain } from "../render/blood.js";
 import { addDecal, bloodPS, fireArc, fireTracer, sparkPS, spawnParticles } from "../render/particles.js";
 import { removeZombie, animateZombie, buildZombieMesh } from "../entities/zombies.js";
 import { flashLight } from "../render/guns.js";
@@ -324,8 +325,8 @@ export function netSyncPuppets(list){
       z.dead=true; z.deathT=0;
       z.deathDir=Math.random()<0.5?1:-1;
       z.mesh.hpBg.visible=false; z.mesh.hpFg.visible=false;
-      spawnParticles(bloodPS,z.pos.x,z.pos.y+1.1,z.pos.z,24,0x6e120c,3.4,0.8,8);
-      addDecal(z.pos.x,z.pos.z,1.25,z.pos.y);
+      bleed(z.pos.x,z.pos.y+1.1,z.pos.z,24,0x6e120c,3.4,0.8,8);
+      stain(z.pos.x,z.pos.z,1.25,z.pos.y);
       if (Math.hypot(S.player.pos.x-z.pos.x,S.player.pos.z-z.pos.z)<42) sfx.kill();
     }
   });

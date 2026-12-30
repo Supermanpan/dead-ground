@@ -1,5 +1,5 @@
 import { throwNade } from "./grenades.js";
-import { KNIFE_REACH } from "../modes/ffaRules";
+import { KNIFE_REACH, pvpDamage } from "../modes/ffaRules";
 import { restGun } from "./restGun.js";
 import { showArmorMark } from "../ui/armorMark.js";
 import { solidRay } from "../world/shotWorld.js";
@@ -12,6 +12,7 @@ import { isPvp } from "../core/state.js";
 import { runSpeed } from "../game/movement";
 import { hitBody } from "./bodyHit.js";
 import { aimSpread, settled, shotKick } from "./ballistics";
+import { netAvatarHit } from "../net/players.js";
 import { ffaFlush, ffaTrace } from "../modes/ffa.js";
 import { spawnZombie } from "../game/spawning.js";
 import { kickGun } from "../render/gunKick.js";
@@ -22,6 +23,7 @@ import { sfx } from "../audio/gunSounds.js";
 import { glowSprite } from "../render/textures.js";
 import { camera, scene } from "../render/renderer.js";
 import { barrels } from "../world/props.js";
+import { bleed, bloodHit, stain } from "../render/blood.js";
 import { addDecal, aimTracer, bloodPS, fireArc, fireTracer, sparkPS, spawnParticles } from "../render/particles.js";
 import { flashCore, flashLight, flashSprite, dualModel, gunModels, muzzleFlash } from "../render/guns.js";
 import { WEAPONS } from "../game/state.js";
@@ -229,7 +231,7 @@ function knifeStab(w){
     var on=ffaTrace(_origin,_shootDir,reach,0.14);
     if (!on) continue;
     _hitPoint.copy(_origin).addScaledVector(_shootDir,on.t);
-    spawnParticles(bloodPS,_hitPoint.x,_hitPoint.y,_hitPoint.z,10,0x8a0f0a,2.6,0.45,7);
+    if (!on.safe){ bloodHit(_hitPoint,_shootDir,on.head); netAvatarHit(on.id,_shootDir,on.head,40); }
     if (on.safe){ showArmorMark(); sfx.clank(); break; }
     showHitmarker(on.head?"head":""); sfx.hit(); S.G.shotsHit++; S.G.hits++;
     break;
@@ -281,7 +283,7 @@ export function shootRay(origin,dir,w,claims){
     endT=hit.t;
     _hitPoint.copy(origin).addScaledVector(dir,hit.t);
     if (predict){
-      spawnParticles(bloodPS,_hitPoint.x,_hitPoint.y,_hitPoint.z,7,0x6e120c,2.4,0.5,7);
+      bleed(_hitPoint.x,_hitPoint.y,_hitPoint.z,7,0x6e120c,2.4,0.5,7);
       if (hit.shield&&!NET.currentOwner) showArmorMark();
       summary.on.push([hit.z.netId,Math.round(hit.t*100)/100,hit.head?1:0,hit.shield?1:0]);
       summary.hits++; summary.head=summary.head||hit.head;
@@ -310,7 +312,7 @@ export function shootRay(origin,dir,w,claims){
   if (enemy){
     endT=enemy.t; dealt++;
     _hitPoint.copy(origin).addScaledVector(dir,enemy.t);
-    spawnParticles(bloodPS,_hitPoint.x,_hitPoint.y,_hitPoint.z,8,0x8a0f0a,2.4,0.45,7);
+    if (!enemy.safe){ bloodHit(_hitPoint,dir,enemy.head,wall,blockT-enemy.t); netAvatarHit(enemy.id,dir,enemy.head,pvpDamage(w.id,enemy.t,{body:1})); }
     if (enemy.safe){ showArmorMark(); sfx.clank(); }
     else {
       S.G.hits++; summary.hits++; summary.head=summary.head||enemy.head;
@@ -366,7 +368,7 @@ export function explodeZombie(z,ownerId){
   if (NET.mode==="host") netFx({kind:"boom",x:z.pos.x,y:cy,z:z.pos.z,r:R});
   spawnParticles(sparkPS,z.pos.x,cy,z.pos.z,64,0xff9a3d,8,0.7,4,3);
   spawnParticles(sparkPS,z.pos.x,cy,z.pos.z,30,0xffd98a,5.5,0.45,2,2.5);
-  spawnParticles(bloodPS,z.pos.x,cy,z.pos.z,34,0x6e120c,4,0.8,8);
+  bleed(z.pos.x,cy,z.pos.z,34,0x6e120c,4,0.8,8);
   var glow=glowSprite("rgba(255,140,50,1)",6.5,0.95);
   glow.position.set(z.pos.x,cy,z.pos.z); scene.add(glow);
   S.tempGlows.push({sprite:glow,t:0,life:0.32});
@@ -443,9 +445,9 @@ export function damageZombie(z,dmg,opts){
   z.hp-=dmg;
   z.flashT=0.09;
   var pt=opts.point||new THREE.Vector3(z.pos.x,z.pos.y+1.3,z.pos.z);
-  spawnParticles(bloodPS,pt.x,pt.y,pt.z,opts.head?16:10,0x6e120c,2.6,0.55,7);
-  spawnParticles(bloodPS,pt.x,pt.y,pt.z,5,0x9c1f14,1.8,0.45,7);
-  if (Math.random()<0.4) addDecal(z.pos.x+rand(-0.4,0.4),z.pos.z+rand(-0.4,0.4),rand(0.5,1),z.pos.y);
+  bleed(pt.x,pt.y,pt.z,opts.head?16:10,0x6e120c,2.6,0.55,7);
+  bleed(pt.x,pt.y,pt.z,5,0x9c1f14,1.8,0.45,7);
+  if (Math.random()<0.4) stain(z.pos.x+rand(-0.4,0.4),z.pos.z+rand(-0.4,0.4),rand(0.5,1),z.pos.y);
   if (opts.dir){
     var kb=(opts.knock||(z.type==="brute"?0.25:0.85));
     z.pos.x+=opts.dir.x*kb*0.14; z.pos.z+=opts.dir.z*kb*0.14;
@@ -594,8 +596,8 @@ export function killZombie(z,opts){
   if (S.G.objective&&S.G.objective.kind==="nest"&&z.nestTarget) onNestZombieKilled(z);
   showKillPop({brute:"Brute down",screamer:"Screamer silenced",armored:"Armored down",
     stalker:"Stalker down",spitter:"Spitter down",leaper:"Leaper down",bloater:"Bloater burst"}[z.type]||"");
-  spawnParticles(bloodPS,z.pos.x,z.pos.y+1.1,z.pos.z,z.type==="brute"?44:24,0x6e120c,3.4,0.8,8);
-  addDecal(z.pos.x,z.pos.z,z.type==="brute"?1.9:1.25,z.pos.y);
+  bleed(z.pos.x,z.pos.y+1.1,z.pos.z,z.type==="brute"?44:24,0x6e120c,3.4,0.8,8);
+  stain(z.pos.x,z.pos.z,z.type==="brute"?1.9:1.25,z.pos.y);
   z.mesh.hpBg.visible=false; z.mesh.hpFg.visible=false;
   /* elemental death effects */
   if (z.burnStacks>0&&st.wildfire){

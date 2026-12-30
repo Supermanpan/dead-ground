@@ -1,3 +1,5 @@
+import { untag } from "../entities/player.js";
+import { clearBlood } from "../render/blood.js";
 import { keyName } from "../input/keybinds";
 /* Bomb defusal. The host owns teams, rounds, money and the bomb; ffa.js still owns
    health and hits. Everyone else is told the whole round state ten times a second. */
@@ -374,7 +376,7 @@ function bought(itemId,gift){
 
 /* ---- local player ---- */
 export function dfSpawn(m){
-  var G=S.G;
+  var G=S.G; untag(); clearBlood();
   NET.dead=false; NET.downed=false; viewmodel.visible=true;
   S.player.pos.set(m.x,spawnHeight(S.mapId,m.x,m.z),m.z); S.player.vel.set(0,0,0); S.player.vy=0;
   S.player.yaw=m.yaw; S.player.pitch=0; S.player.grounded=true; S.player.eyeH=1.62;

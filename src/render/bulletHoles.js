@@ -19,7 +19,7 @@ export function setPaintball(on){
   try{ localStorage.setItem(KEY,paintOn?"paint":"holes"); }catch(e){ /* private mode */ }
 }
 /* One splat in a 128 px cell, in white and greys; each mark is tinted its own colour. */
-function drawSplat(g){
+export function drawSplat(g){
   var blob=function(x,y,r){ g.beginPath(); g.arc(x,y,r,0,6.283); g.fill(); }, i, n=13;
   g.fillStyle="#fff";
   g.beginPath();
@@ -77,11 +77,15 @@ function alpha(i,v){
 function wipe(i){ alpha(i,0); holes[i]=null; }
 /* hit: what solidRay gave back. size: half the width of the mark in metres.
    Returns the colour when it was paint. */
-export function addBulletHole(x,y,z,hit,size){
+export function addBulletHole(x,y,z,hit,size){ return mark(x,y,z,hit,size,false); }
+/* Blood on the wall behind someone. */
+export function addBloodMark(x,y,z,hit,size){ mark(x,y,z,hit,size,true); }
+function mark(x,y,z,hit,size,blood){
   if (hit.mover&&!hit.mover.door) return null;               /* sandbags swallow them */
   var cell=0, paint=null, m=mesh.geometry.attributes;
   tint.setRGB(1,1,1);
-  if (paintOn){
+  if (blood){ tint.setHex(0x5c0a06); if (!isPvp()) tint.multiplyScalar(0.7); cell=1+Math.floor(Math.random()*(CELLS-1)); }
+  else if (paintOn){
     lastPaint=(lastPaint+1+Math.floor(Math.random()*(PAINT.length-1)))%PAINT.length;     /* never the same twice running */
     paint=PAINT[lastPaint]; tint.setHex(paint); if (!isPvp()) tint.multiplyScalar(0.7);  /* the city is at night */
     cell=1+Math.floor(Math.random()*(CELLS-1)); size*=2.8+Math.random()*1.3;
@@ -99,7 +103,7 @@ export function addBulletHole(x,y,z,hit,size){
     m.uv.setXY(i*4+k,(cell+q[0])/CELLS,q[1]); m.color.setXYZ(i*4+k,tint.r,tint.g,tint.b);
   });
   p.needsUpdate=true; m.uv.needsUpdate=true; alpha(i,1);
-  holes[i]={paint:paint,t:0,x:x,y:y,z:z,door:hit.mover,dx:hit.mover?hit.mover.x:0,dz:hit.mover?hit.mover.z:0};
+  holes[i]={paint:paint,blood:blood,t:0,x:x,y:y,z:z,door:hit.mover,dx:hit.mover?hit.mover.x:0,dz:hit.mover?hit.mover.z:0};
   return paint;
 }
 export function updateBulletHoles(dt){
