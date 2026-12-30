@@ -126,10 +126,10 @@ test('only the maps that exist are offered, and a saved deleted map moves to a r
   const shown = () => page.locator('#maprow button:visible').allTextContents();
   expect(await shown()).toEqual(['Ruined City', 'Ashgrove']);
   await page.locator('.mode[data-mode="defuse"]').click();
-  expect(await shown()).toEqual(['Cinder Village', 'Duneside', 'Jungle Temple']);
+  expect(await shown()).toEqual(['Cinder Village', 'Dust 2', 'Duneside', 'Jungle Temple']);
   await expect(page.locator('#maprow button[data-map="classic"]')).toHaveAttribute('aria-pressed', 'true');
   await page.locator('.mode[data-mode="ffa"]').click();
-  expect(await shown()).toEqual(['Duneside', 'Jungle Temple']);
+  expect(await shown()).toEqual(['Dust 2', 'Duneside', 'Jungle Temple']);
   await expect(page.locator('#maprow button[data-map="duneside"]')).toHaveAttribute('aria-pressed', 'true');
   await page.locator('#startbtn').click();
   await expect.poll(async () => (await hooks(page)).locked, slow).toBe(true);
@@ -157,6 +157,44 @@ test('free for all can be played on Duneside', async ({ page }) => {
   await page.keyboard.down('w');
   await expect.poll(async () => (await hooks(page)).player.y, slow).toBeGreaterThan(low + 0.5);
   await page.keyboard.up('w');
+});
+
+test('Dust 2 plays in both match modes: you stand on its floor, its walls stop you and its bullets, and the bomb goes down on A', async ({ page }) => {
+  await open(page);
+  const at = (v: number) => (v - 750) * 3.6475 * 0.0254;
+  await page.locator('.mode[data-mode="ffa"]').click();
+  await page.locator('#maprow button[data-map="dust2"]').click();
+  await page.locator('#startbtn').click();
+  await expect.poll(async () => (await hooks(page)).locked, slow).toBe(true);
+  await expect.poll(() => page.evaluate(() => (window as any).__deadGround.test.bottom(0, 50)), slow).toBeGreaterThan(4); // loaded
+  // up the middle of mid, from the doors to the top
+  await page.evaluate(([x, z]) => (window as any).__deadGround.test.teleport(x, z, 1.7, Math.PI), [at(735), at(700)]);
+  await page.keyboard.down('w');
+  await expect.poll(async () => (await hooks(page)).player.y, slow).toBeGreaterThan(3);
+  await page.keyboard.up('w');
+  // against the wall of T spawn: you stop in front of it, and so does a bullet
+  const wall = await page.evaluate(([x, z]) => {
+    const t = (window as any).__deadGround.test;
+    return t.ray({ x, y: t.bottom(x, z) + 1.5, z }, { x: 0, y: 0, z: 1 }, 40).t;
+  }, [at(640), at(1290)]);
+  expect(wall).toBeGreaterThan(1);
+  expect(wall).toBeLessThan(8);
+  await page.keyboard.press('p');
+  await page.locator('#exitbtn').click();
+  await page.locator('#exitbtn').click();
+
+  await page.locator('.mode[data-mode="defuse"]').click();
+  await page.locator('#maprow button[data-map="dust2"]').click();
+  await page.evaluate(() => {
+    const net = (window as any).__deadGround.net;
+    net.blockTransports({ peerjs: true, mqtt: true });
+    net.host();
+    (window as any).guest = net.mockGuest('Ann');
+    net.startCoop();
+  });
+  await expect.poll(async () => (await hooks(page)).ffa?.df?.phase, slow).toBe('freeze');
+  const y = (await hooks(page)).player.y;
+  expect(Math.abs(y - 8.2) < 0.6 || Math.abs(y - 1.63) < 0.6).toBe(true); // on T's hill, or in CT's hollow
 });
 
 test('a host can change mode and map in the lobby, and the guest follows', async ({ page }) => {

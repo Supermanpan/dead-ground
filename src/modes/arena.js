@@ -8,6 +8,7 @@ import { mirrorSky, skyGlow, skyPicture } from "../render/surfaces.js";
 import { ashPS } from "../render/particles.js";
 import { buildInferno } from "./infernoMap.js";
 import { buildDuneside } from "./dunesideMap.js";
+import { buildDust2 } from "./dust2Map.js";
 import { buildTemple } from "./templeMap.js";
 import { WATER, inRiver, roofed } from "./templeLayout";
 import { jungleStop, jungleTick, splash } from "../audio/jungle.js";
@@ -15,6 +16,8 @@ import { placed } from "../audio/placed.js";
 import { NET } from "../net/common.js";
 import { mapId } from "./layouts";
 import { useShotWorld } from "../world/shotWorld.js";
+import { useWalkMesh } from "../world/walkMesh.js";
+import { spawnHeight } from "./layouts";
 import { buildAshgrove } from "./ashgroveMap.js";
 import { setPlace } from "../world/place.js";
 import { DOORS, INTERACT } from "../world/zones.js";
@@ -36,6 +39,11 @@ var DUNE={build:buildDuneside,sky:"dune",light:0.8,fog:0xdcc9a0,density:0.003,gr
 MAPS["ffa:duneside"]=DUNE;
 MAPS["defuse:duneside"]=Object.assign({},DUNE);
 
+/* The original, as one big mesh. Its corners and tunnels carry their own shade, so the sky may light the open parts well. */
+var DUST2=Object.assign({},DUNE,{build:buildDust2,light:1.0,ground:0x8d8272});
+MAPS["ffa:dust2"]=DUST2;
+MAPS["defuse:dust2"]=Object.assign({},DUST2);
+
 var WET={build:buildTemple,sky:"jungle",light:0.85,fog:0xa3b5aa,density:0.0085,ground:0x59633f,sun:0xfff0d2,jungle:true};
 MAPS["ffa:temple"]=WET;
 MAPS["defuse:temple"]=Object.assign({},WET);
@@ -52,7 +60,7 @@ function restoreCity(){
   fill(obstacles,city.obstacles); fill(PLATFORMS,city.platforms); fill(RAMPS,city.ramps);
   S.cityObjects.forEach(function(o,i){ o.visible=city.visible[i]; });
   ashPS.points.visible=true;
-  current.build().group.visible=false; useShotWorld(null);
+  current.build().group.visible=false; useShotWorld(null); useWalkMesh(null);
   if (current.jungle) jungleStop();
   scene.background=city.background; scene.environment=skyGlow(city.background); scene.environmentIntensity=city.light; mirrorSky(scene.environment);
   scene.fog.color.setHex(city.fogColor); scene.fog.density=city.fogDensity;
@@ -108,8 +116,15 @@ export function setArena(mode){
   S.cityObjects.forEach(function(o){ o.visible=false; });
   ashPS.points.visible=false;
   built.group.visible=true;
+  if (built.mesh) useWalkMesh("coming");
   if (built.ready) warmUp(function(){
-    return built.ready().then(function(){ if (current===map) useShotWorld(built.group); });
+    return built.ready().then(function(){
+      if (current!==map) return;
+      var tree=useShotWorld(built.group);
+      if (!built.mesh) return;
+      useWalkMesh(tree,built.within); built.walkable();
+      if (S.player) S.player.pos.y=spawnHeight(S.mapId,S.player.pos.x,S.player.pos.z);
+    });
   }).catch(function(){                                       /* no connection: back to the menu, and say so */
     if (current!==map) return;
     showKillPop("The map could not be loaded. Check your connection and try again."); exitToMenu();

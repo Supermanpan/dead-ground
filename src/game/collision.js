@@ -2,6 +2,7 @@ import { clamp } from "../core/utils";
 import { obstacles } from "../render/renderer.js";
 import { overBox, pushTurned } from "./boxes.js";
 import { near } from "./near.js";
+import { meshCeiling, meshCollide, onMesh } from "../world/walkMesh.js";
 import { ARENA } from "../world/environment.js";
 
 
@@ -11,6 +12,7 @@ export { overBox, rayBox } from "./boxes.js";
 export const HEAD=1.71;        /* how much room a standing player takes up */
 /* The lowest thing over the head of someone standing here: a bridge, a lintel, a roof. Infinity in the open. */
 export function ceilingAt(pos,radius){
+  if (onMesh()) return meshCeiling(pos,radius,HEAD);
   var low=Infinity, list=near(obstacles,pos.x,pos.z);
   for (var i=0;i<list.length;i++){
     var o=list[i], under=o.y0||0;
@@ -20,6 +22,7 @@ export function ceilingAt(pos,radius){
 }
 export function collideCircle(pos,radius,footY){
   footY=(footY===undefined?(pos.y||0):footY);
+  if (onMesh()){ meshCollide(pos,radius,footY); return; }
   pos.x=clamp(pos.x,-ARENA+radius,ARENA-radius);
   pos.z=clamp(pos.z,-ARENA+radius,ARENA-radius);
   var list=near(obstacles,pos.x,pos.z);

@@ -9,6 +9,7 @@ import * as inferno from "../modes/infernoLayout";
 import * as duneside from "../modes/dunesideLayout";
 import * as temple from "../modes/templeLayout";
 import { setArena } from "../modes/arena.js";
+import { meshBottom } from "../world/walkMesh.js";
 import { groundHeightAt } from "../world/zones.js";
 import * as THREE from "three";
 import { spawnPickup } from "../game/pickups.js";
@@ -142,7 +143,7 @@ window.__deadGround.test={
   bombOnMap:function(){ return bombOnMap(); }, armsWorn:function(){ return armsWorn(); }, arms:function(who){ wearArms(who,true); }, looks:function(n){ NET.looks=n; },
   /* look at a match map without starting a match */
   arena:function(mode,id){ S.mapId=id; setArena(mode); },
-  floor:function(x,z){ return groundHeightAt(x,z,99); },
+  floor:function(x,z){ return groundHeightAt(x,z,99); }, bottom:meshBottom,
   spot:function(map,a,b){ return map==="c"?[inferno.cellX(a),inferno.cellZ(b)]:map==="d"?[duneside.px(a),duneside.px(b)]:[temple.wx(a),temple.wz(b)]; },
   /* the picture from the buy menu, for any character and gun */
   picture:function(who,gun){ return portrait(netBuildAvatar({color:"#5fd0ff",name:"",hp:100},who),gun,460,860).toDataURL(); },

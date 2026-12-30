@@ -19,12 +19,14 @@ import { NET, netSend } from "../net/common.js";
 import { netBroadcastInteractState } from "../net/sync.js";
 import { PLACE } from "./place.js";
 import { near } from "../game/near.js";
+import { meshGround, onMesh } from "./walkMesh.js";
 
 export var PLATFORMS, RAMPS, INTERACT, DOORS, FLOODS, warehouseLights, promptTarget, zoneToastT;
      /* {x0,x1,z,hd,y0,y1} rising along +x */
 /* reach: how far past an edge a body still finds footing. Players pass their own width. */
 export function groundHeightAt(x,z,curY,reach){
   curY=(curY===undefined?0:curY);
+  if (onMesh()) return meshGround(x,z,curY,reach);
   var best=0;
   var tops=near(PLATFORMS,x,z);
   for (var i=0;i<tops.length;i++){
