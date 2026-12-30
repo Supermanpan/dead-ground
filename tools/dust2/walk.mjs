@@ -1,6 +1,7 @@
 // Walks the finished map with the game's own collision and writes down where people can be: node tools/dust2/walk.mjs
 // src/modes/dust2.json: `reach` how high you may stand at each half metre (crates yes, rooftops no), `plan` the minimap, `at` the exact floor of every spawn.
 import fs from 'node:fs';
+import process from 'node:process';
 import * as THREE from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
 import { meshBottom, meshCeiling, meshCollide, meshGround, useWalkMesh } from '../../src/world/walkMesh.js';

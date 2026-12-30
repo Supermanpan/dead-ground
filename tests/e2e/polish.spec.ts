@@ -179,22 +179,22 @@ test('Dust 2 plays in both match modes: you stand on its floor, its walls stop y
   }, [at(640), at(1290)]);
   expect(wall).toBeGreaterThan(1);
   expect(wall).toBeLessThan(8);
-  await page.keyboard.press('p');
-  await page.locator('#exitbtn').click();
-  await page.locator('#exitbtn').click();
 
+  await open(page);
   await page.locator('.mode[data-mode="defuse"]').click();
   await page.locator('#maprow button[data-map="dust2"]').click();
-  await page.evaluate(() => {
-    const net = (window as any).__deadGround.net;
-    net.blockTransports({ peerjs: true, mqtt: true });
-    net.host();
-    (window as any).guest = net.mockGuest('Ann');
-    net.startCoop();
-  });
-  await expect.poll(async () => (await hooks(page)).ffa?.df?.phase, slow).toBe('freeze');
-  const y = (await hooks(page)).player.y;
-  expect(Math.abs(y - 8.2) < 0.6 || Math.abs(y - 1.63) < 0.6).toBe(true); // on T's hill, or in CT's hollow
+  await page.locator('#startbtn').click();
+  await expect.poll(async () => (await hooks(page)).locked, slow).toBe(true);
+  await expect.poll(() => page.evaluate(() => (window as any).__deadGround.test.bottom(0, 50)), slow).toBeGreaterThan(4);
+  expect(Math.abs((await hooks(page)).player.y - 8.2)).toBeLessThan(0.6); // on the hill of T spawn
+  await page.evaluate(() => (window as any).__deadGround.test.roundTime(0.05));
+  await expect.poll(async () => (await hooks(page)).ffa.df.phase, slow).toBe('live');
+  await expect(page.locator('body')).toContainText('plant it at A or B');
+  await page.evaluate(([x, z]) => (window as any).__deadGround.test.teleport(x, z, 7.4, 0), [at(1120), at(370)]);
+  await page.keyboard.down('e');
+  await expect.poll(async () => (await hooks(page)).ffa.df.phase, slow).toBe('planted');
+  await page.keyboard.up('e');
+  expect((await hooks(page)).ffa.df.bomb.site).toBe('A');
 });
 
 test('a host can change mode and map in the lobby, and the guest follows', async ({ page }) => {
