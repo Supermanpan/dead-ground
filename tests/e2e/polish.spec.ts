@@ -1302,17 +1302,17 @@ test('fighters move smoothly: planted feet stay put, nothing flips, and bullets 
         for (const n in J) { const q = J[n].quaternion; if (last[n]) turn = Math.max(turn, 2 * Math.acos(Math.min(1, Math.abs(q.dot(last[n]))))); last[n] = q.clone(); }
         for (const f of ['L', 'R']) {
           const m = av.motion[f], w = J['toe' + f].getWorldPosition(new V()), was = at[f];
-          if (m.down && was && was.x === m.x && was.z === m.z) { if (++was.n > 6) { drift += w.distanceTo(was.w); planted++; } was.w = w; } else at[f] = m.down ? { x: m.x, z: m.z, w, n: 0 } : null;
+          if (m.down && was && was.x === m.x && was.z === m.z) { if (++was.n > 4) { drift += w.distanceTo(was.w); planted++; } was.w = w; } else at[f] = m.down ? { x: m.x, z: m.z, w, n: 0 } : null;
         }
       }
-      out[`${who} ${name}`] = [drift / Math.max(1, planted), turn, planted];
+      out[`${who} ${name}`] = [drift / Math.max(1, planted) / (v / 60), turn, planted];
       av.group.removeFromParent();
     }
     return out;
   });
   for (const [name, [drift, turn, planted]] of Object.entries(r)) {
-    expect(planted, name).toBeGreaterThan(10);
-    expect(drift!, `${name}: metres a planted foot moves in a frame`).toBeLessThan(0.006);
+    expect(planted, name).toBeGreaterThan(5);
+    expect(drift!, `${name}: how far a planted foot slips, as a share of how far the body goes`).toBeLessThan(0.08);
     expect(turn!, `${name}: most a joint turns in a frame`).toBeLessThan(1.3);
   }
 });

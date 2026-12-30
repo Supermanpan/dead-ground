@@ -109,7 +109,7 @@ function floorAt(io,x,z,y){ if (!io.floor) return y; var h=io.floor(x,z,y+0.45);
 /* ---------------------------------------------------------------- legs */
 function liftFoot(f){ f.down=false; f.s=0; f.fx=f.x; f.fz=f.z; f.fy=f.y; f.fyaw=f.yaw; }
 function legsOnGround(av,st,io,dt,speed){
-  var pos=av.group.position, legs=Math.min(1,(av.kit.thigh+av.kit.shin)/0.888), f=cadence(speed)/legs*(1+st.low*0.25)*(st.backing?1.14:1), d=mix(duty(speed)*legs,0.6,st.low), was=st.moving, feet=[st.L,st.R];
+  var pos=av.group.position, legs=Math.min(1,(av.kit.thigh+av.kit.shin)/0.888), f=cadence(speed)/legs*(1+st.low*0.25)*(st.backing?1.14:1), d=mix(duty(speed)*legs*legs,0.6,st.low), was=st.moving, feet=[st.L,st.R];
   st.moving=speed>(was?0.35:0.6);
   if (st.moving){
     if (!was){                                                /* set off with the foot that is further behind */
@@ -345,7 +345,7 @@ export function moveFighter(av,dt,io){
   st.mode=mode; st.wasAir=air;
 
   /* the hips ride on the steps */
-  var share=mix(duty(speed)*Math.min(1,(k.thigh+k.shin)/0.888),0.6,st.low), w=st.moving?st.go:0, beat=2*PI*(st.ph-share/2), fast=smooth((speed-2.2)/2), amt=clamp(speed/6,0,1);
+  var share=mix(duty(speed)*Math.pow(Math.min(1,(k.thigh+k.shin)/0.888),2),0.6,st.low), w=st.moving?st.go:0, beat=2*PI*(st.ph-share/2), fast=smooth((speed-2.2)/2), amt=clamp(speed/6,0,1);
   var stand=(k.thigh+k.shin)*mix(0.982,0.93,amt)+k.ankle-k.at.thighL.y;
   var tall=mix(mix(mix(stand,0.52,st.low),0.31,st.slide),0.17,st.sit);
   tall=mix(tall,k.at.pelvis.y,st.air*(1-st.slide)); [st.h,st.hv]=spring(st.h,st.hv,tall,17,dt);
