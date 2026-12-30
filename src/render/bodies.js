@@ -10,6 +10,7 @@ import { gunModels } from "./guns.js";
 import { loadModels, partsOf } from "./models.js";
 import { dressHands } from "./reloadRig.js";
 import { holdOf } from "./reloadMoves.js";
+import { dressFighter, FIGHTERS, makeFighter } from "./fighters.js";
 import { forgetHit, warmHit } from "../combat/bodyHit.js";
 
 var V=THREE.Vector3;
@@ -58,7 +59,7 @@ function joints(c){
   return {hips:c.hips,headG:c.headG,armLsh:c.armL.sh,armLel:c.armL.el,armRsh:c.armR.sh,armRel:c.armR.el,
     legLhip:c.legL.hip,legLknee:c.legL.knee,legRhip:c.legR.hip,legRknee:c.legR.knee};
 }
-function bake(id){
+export function bake(id){
   if (baked[id]) return baked[id];
   var c=buildCharacter(id), js=joints(c), names=new Map(), parts={}, out={};
   Object.keys(js).forEach(function(n){ names.set(js[n],n); parts[n]=[]; });
@@ -86,14 +87,10 @@ var PIECE={hips:"hips",torso:"hips",neck:"hips",extra:"hips",head:"headG",eyes:"
   handL:"armLel",handR:"armRel",footL:"legLknee",footR:"legRknee"};
 var MADE_AT={hips:[0,0.98,0],headG:[0,1.705,0],armLsh:[-0.205,1.5,0],armLel:[-0.205,1.22,0],armRsh:[0.205,1.5,0],armRel:[0.205,1.22,0],
   legLhip:[-0.095,0.93,0],legLknee:[-0.095,0.48,0],legRhip:[0.095,0.93,0],legRknee:[0.095,0.48,0]};
-/* A model with joints of its own: where each sits from the joint above it, how far the grip is from the elbow, where the
-   armband goes and how wide it is, and how much to lighten a dark picture. */
-var BUILD={soldier:{palm:0.34,band:[-0.235,0.09],light:[2.15,1.9,1.55],headG:[0,0.622,0.005],armLsh:[-0.185,0.547,-0.026],armLel:[0,-0.278,0],armRsh:[0.185,0.547,-0.026],armRel:[0,-0.278,0],
-  legLhip:[-0.112,-0.048,0],legLknee:[0,-0.402,0],legRhip:[0.112,-0.048,0],legRknee:[0,-0.402,0]}};
 var live=[];
 /* The model for one character has arrived: everyone already wearing the old body changes into it. */
 function dress(id){
-  var parts=partsOf(id), old=bake(id), lists={}, plan={}, mat=null, own=BUILD[id]||{};
+  var parts=partsOf(id), old=bake(id), lists={}, plan={}, mat=null;
   Object.keys(parts).forEach(function(k){
     var n=PIECE[k], o=parts[k], at=MADE_AT[n]; if (!n) return;
     o.updateWorldMatrix(true,false); mat=o.material;
@@ -104,11 +101,9 @@ function dress(id){
   mat.emissive.setHex(0x34343a);                             /* friends and enemies must still read at night */
   if (!Object.keys(old).every(function(n){ return lists[n]; })) return;          /* a piece is missing: keep the old one */
   Object.keys(old).forEach(function(n){
-    plan[n]={at:own[n]?new V().fromArray(own[n]):old[n].at,scale:old[n].scale,parent:old[n].parent,meshes:[{geo:lists[n].length>1?mergeGeometries(lists[n]):lists[n][0],mat:mat}]};
+    plan[n]={at:old[n].at,scale:old[n].scale,parent:old[n].parent,meshes:[{geo:lists[n].length>1?mergeGeometries(lists[n]):lists[n][0],mat:mat}]};
   });
-  plan.palm=own.palm||0.31;
-  plan.band=(own.band?own.band[1]:armWidth(plan.armLsh.meshes[0].geo))/0.0635; plan.bandAt=own.band?own.band[0]:-0.15;
-  if (own.light) mat.color.setRGB(own.light[0],own.light[1],own.light[2]);
+  plan.palm=0.31; plan.band=armWidth(plan.armLsh.meshes[0].geo)/0.0635;
   baked[id]=plan; forgetHit("man:"+id);
   live=live.filter(function(r){ return r.deref(); });
   live.forEach(function(r){ var av=r.deref(); if (av.character===id){ fill(av,plan); warmHit("man:"+id,av,[av.gunG]); } });
@@ -119,7 +114,7 @@ function armWidth(g){
   for (var i=0;i<p.count;i++) if (Math.abs(p.getY(i)+0.15)<0.03) r=Math.max(r,Math.hypot(p.getX(i),p.getZ(i)));
   return r+0.002;
 }
-export function dressBodies(){ return loadModels("players",function(name){ if (name.indexOf("fp")!==0) dress(name); else dressHands(); }); }
+export function dressBodies(){ return loadModels("players",function(name){ if (name.indexOf("fp")===0) dressHands(); else if (FIGHTERS.indexOf(name)>=0) dressFighter(name); else dress(name); }); }
 
 function fill(av,plan){
   av.pieces.forEach(function(o){ o.parent.remove(o); });
@@ -135,10 +130,11 @@ function fill(av,plan){
     });
   });
   av.armL.palm=av.armR.palm=plan.palm;
-  av.bands.forEach(function(b){ b.scale.set(plan.band||1,1,plan.band||1); b.position.y=plan.bandAt||-0.15; });
+  av.bands.forEach(function(b){ b.scale.set(plan.band||1,1,plan.band||1); b.position.y=-0.15; });
 }
 /* A body to animate. `accent` colours the armbands. */
 export function makeBody(id,accent){
+  if (FIGHTERS.indexOf(id)>=0) return makeFighter(id,accent);
   var plan=bake(id), root=new THREE.Group(), g={};
   Object.keys(plan).forEach(function(n){
     var p=plan[n]; if (!p.at) return;
@@ -174,7 +170,7 @@ export function gunParts(i){
   if (model.far) list=[new THREE.Mesh(model.far.geometry,model.far.material)], list[0].rotation.y=Math.PI, list[0].updateMatrixWorld(true);
   else src.traverseVisible(function(o){ if (o.isMesh) list.push(o); });
   var box=new THREE.Box3(); list.forEach(function(o){ box.expandByObject(o); });
-  return guns[i]={meshes:weld(list,new THREE.Matrix4(),function(m){ return m; }),tip:box.max.z};
+  return guns[i]={meshes:weld(list,new THREE.Matrix4(),function(m){ return m; }),tip:box.max.z,butt:box.min.z};
 }
 /* The gun has a new look: build it afresh for the next hand that takes it. */
 export function forgetGun(i){ delete guns[i]; }
@@ -185,8 +181,9 @@ export function holdGun(av,i){
   av.held=new THREE.Group();
   p.meshes.forEach(function(m){ av.held.add(new THREE.Mesh(m.geo,m.mat)); });
   av.gunG.add(av.held);
-  av.hold=one?HOLDS.blade:w.id==="pistol"||(own&&(own.kind==="pistol"||own.kind==="zeus"))?HOLDS.pistol:HOLDS.long;
-  if (av.hold!==HOLDS.blade) av.hold=measuredHold(i,w.id,av.hold);
+  av.parts=p;
+  if (!av.fighter) av.hold=one?HOLDS.blade:w.id==="pistol"||(own&&(own.kind==="pistol"||own.kind==="zeus"))?HOLDS.pistol:HOLDS.long;
+  if (!av.fighter&&av.hold!==HOLDS.blade) av.hold=measuredHold(i,w.id,av.hold);
   if (av.mag){ av.gunG.remove(av.mag); av.mag=null; }
   var mag=gunModels[i].anim&&gunModels[i].anim.mag, own1=mag&&mag.children.filter(function(c){ return c.isMesh; })[0];
   if (own1&&own1.geometry.userData.shared){                 /* the fresh magazine they put in */
@@ -258,11 +255,4 @@ export function aimPose(av,pitch,k){
   if (r&&!av.hold.free){ av.gunG.position.y-=0.06*r; av.gunG.rotation.set(-pitch*(1-r*0.6)-0.22*r,0.12*r,0.42*r); }   /* tipped over to get at the magazine */
   else av.gunG.rotation.set(-pitch,0,0);
   hands(av,k===undefined?-1:k);
-}
-/* Held low across the body, for pictures. */
-export function restPose(av){
-  av.gunG.position.set(0.12,0.27,0.3); av.gunG.rotation.set(0.3,-0.7,0);
-  hands(av,-1);
-  av.legL.hip.rotation.set(-0.12,0.12,-0.07); av.legR.hip.rotation.set(0.1,-0.1,0.09);
-  av.legL.knee.rotation.x=0.1; av.legR.knee.rotation.x=0.06;
 }

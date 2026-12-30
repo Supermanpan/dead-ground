@@ -1,4 +1,4 @@
-"""The soldier's gloves and sleeves for your own view: python3 glove.py [folder]. Needs bpy, numpy, scikit-image.
+"""The gloves and sleeves of each character for your own view: python3 glove.py soldier|terrorist [folder]. Needs bpy, numpy, scikit-image.
 Every piece is sculpted as a solid out of soft shapes, then a light copy takes over its folds and seams as pictures.
 Joints, sizes and axes are those of fparms.glb (x right, y back of the hand, z towards the wrist), so all hand poses fit."""
 import os
@@ -13,7 +13,11 @@ from skimage.measure import marching_cubes
 
 import bake as B
 
-GLOVE, PAD, OLIVE, DARK = (.082, .058, .036), (.044, .032, .021), (.056, .048, .032), (.018, .015, .011)
+WHO = sys.argv[1] if len(sys.argv) > 1 else 'soldier'
+SKIN, NAIL = (.40, .185, .105), (.50, .27, .19)
+GLOVE, PAD, OLIVE, DARK = (.020, .019, .018), (.030, .028, .026), (.056, .048, .032), (.010, .010, .010)
+if WHO == 'soldier':
+    GLOVE, PAD, OLIVE, DARK = (.082, .058, .036), (.044, .032, .021), (.056, .048, .032), (.018, .015, .011)
 rng = np.random.default_rng(4)
 
 
@@ -154,11 +158,63 @@ def sleeve(x, y, z):
     return d * .6, np.full(x.shape, 3), np.clip(groove(l - 31, 1.2) + groove(l - 14, 1.2) + groove(seam * r, 1.2) + gully * .5, 0, 1)
 
 
+def bare(length, r0, r1, tip=False, edge=None):
+    """A finger out of a fingerless glove. edge: where the cloth stops, counted from the joint."""
+    def f(x, y, z):
+        d = capsule(x, y, z, (0, 0, 0), (0, 0, -length), r0, r1, 1.02)
+        if tip:
+            d = join(d, ell(x, y, z, (0, -.6, -length), (r1 * .97, r1 * .9, r1 * 1.05)), 3)
+        d = d - .5 * step(np.abs(z), 7, 2) * step(y, -4, 5)                            # the knuckle
+        for c, w in ((-1.6, .5), (.2, .55), (2., .5)):
+            d = d + .42 * groove(z - c, w) * step(y, 3, 7)
+        for c in (.5, 4.5):
+            d = d + .5 * groove(z + c, .8) * step(y, -2, -6)                           # folds on the inside
+        d = d + noise(x, y, z, 9, 3 + int(length)) * .12
+        col, dark = np.full(x.shape, 4), np.zeros_like(x)
+        if tip:
+            u, v = x / (r1 * .66), (z + length - .5) / (r1 * .78)
+            nail = step((u ** 4 + v ** 4) ** .25, 1.06, .96) * step(y, 2, 4)
+            rim = np.exp(-(((u ** 4 + v ** 4) ** .25 - 1.06) / .07) ** 2) * step(y, 2, 4)
+            d = d + .35 * rim - .15 * nail
+            col, dark = np.where(nail > .5, 5, 4), rim * .7
+        if edge is not None:
+            on = step(z, -edge - .6, -edge + .6)
+            hem = groove(z + edge - 1.6, 1.3)
+            d = d - 1.5 * on - .5 * hem * on + .5 * on * groove(y - .4, .75) + on * noise(x, y, z, 15, 8) * .3
+            col, dark = np.where(on > .5, 0, col), np.maximum(np.exp(-((z + edge + .5) / .7) ** 2) * .8, on * groove(z + edge - 3.4, .6))
+        return d * .85, col, dark
+    return f
+
+
+def forearm(x, y, z):
+    """A bare arm: narrow at the wrist, the muscle nearest the elbow."""
+    l = -y
+    r = 26.5 + 15 * step(l, 40, 250) - 3 * step(l, 330, 460) + 6 * step(l, 480, 700)
+    a = np.arctan2(z, x)
+    flat = 1 - .16 * step(l, 150, 20)
+    d = np.sqrt(x ** 2 + (z / flat) ** 2) - r
+    d = d - 1.6 * step(l, 60, 160) * np.cos(2 * a + l * .006) - noise(x, y, z, 120, 5, 2) * 1.5 - noise(x, y, z, 12, 6, 2) * .12
+    vein = 0
+    for a0, run, l0, l1 in ((1.2, .0032, 40, 300), (2.1, -.0026, 70, 330), (.5, .004, 110, 260)):
+        u = (np.mod(a - a0 - (l - l0) * run - .12 * np.sin(l / 26) + np.pi, 2 * np.pi) - np.pi) * r
+        vein = np.maximum(vein, np.exp(-(u / 2.1) ** 2) * step(l, l0, l0 + 25) * step(l, l1, l1 - 40))
+    tendon = sum(np.exp(-(((a - q) * r) / 2.6) ** 2) for q in (-1.35, -1.75)) * step(l, 90, 30)
+    d = d - .75 * vein - .8 * tendon
+    d = np.maximum(np.maximum(d, 10 - l), l - 700)
+    return d * .7, np.full(x.shape, 4), vein * .12
+
+
 FOLDS = crease_list()
 PARTS = {'palm': (palm, (-52, -34, -52), (52, 38, 94), .9, 2600), 'segA': (finger(31, 11.9, 11.4), (-16, -16, -46), (16, 18, 16), .55, 560),
          'segB': (finger(22, 11.4, 10.8), (-15, -15, -36), (15, 17, 15), .55, 520), 'segC': (finger(15, 10.8, 9.6, True), (-14, -14, -29), (14, 15, 14), .5, 520),
          'thA': (finger(30, 15, 13.2, False, True), (-20, -20, -47), (20, 21, 19), .65, 560), 'thB': (finger(22, 13.2, 11.4, True), (-17, -17, -37), (17, 18, 17), .6, 520),
          'sleeve': (sleeve, (-70, -704, -70), (70, 14, 70), 1.7, 3600)}
+
+
+if WHO == 'terrorist':
+    PARTS.update({'segA': (bare(31, 11.4, 10.6, edge=17), *PARTS['segA'][1:]), 'segB': (bare(22, 10.6, 9.8), *PARTS['segB'][1:]),
+                  'segC': (bare(15, 9.8, 8.8, True), *PARTS['segC'][1:]), 'thA': (bare(30, 14.4, 12.4, edge=16), *PARTS['thA'][1:]),
+                  'thB': (bare(22, 12.4, 10.8, True), *PARTS['thB'][1:]), 'sleeve': (forearm, *PARTS['sleeve'][1:])})
 
 
 def solid(name):
@@ -175,11 +231,14 @@ def solid(name):
         g = np.stack([f(x + e, y, z)[0] - c, f(x, y + e, z)[0] - c, f(x, y, z + e)[0] - c], 1) / e
         v = v - np.clip(c / np.maximum((g ** 2).sum(1), .05), -h, h)[:, None] * g
     _, col, dark = f(*v.T)
-    base = np.array([GLOVE, PAD, DARK, OLIVE])[col]
+    base = np.array([GLOVE, PAD, DARK, OLIVE, SKIN, NAIL])[col]
     x, y, z = v.T
     mott = noise(x, y, z, 55, 21) * .16 + noise(x, y, z, 14, 22) * .08
     rub = np.clip(noise(x, y, z, 38, 23) - .35, 0, 1)
+    flesh = np.isin(col, (4, 5))
+    mott, rub = np.where(flesh, mott * .55, mott), np.where(flesh, 0, rub)
     c = base * (1 + mott)[:, None] * (1 - .62 * np.clip(dark, 0, 1))[:, None] + rub[:, None] * np.array([.028, .022, .015])
+    c = np.where(flesh[:, None], c * (1 + noise(x, y, z, 30, 31)[:, None] * np.array([.05, -.05, -.08])), c)
     bm = bpy.data.meshes.new(name + '_hi')
     P = np.stack([v[:, 0], -v[:, 2], v[:, 1]], 1) / 1000                               # to Blender's axes, in metres
     bm.from_pydata(P.tolist(), [], t[:, ::-1].tolist())
@@ -198,7 +257,7 @@ def solid(name):
     bpy.ops.object.shade_smooth()
     low = o.copy()
     low.data = o.data.copy()
-    low.name = low.data.name = 'fpsoldier_' + name
+    low.name = low.data.name = f'fp{WHO}_' + name
     bpy.context.scene.collection.objects.link(low)
     m = low.modifiers.new('d', 'DECIMATE')
     m.ratio = keep / len(t)
@@ -254,7 +313,7 @@ def main(folder, size=1024):
         p.pixels.foreach_set(np.zeros(size * size * 4, np.float32))
     pics['n'].colorspace_settings.name = 'Non-Color'
     hi = cloth(pics['c'])
-    lo = bpy.data.materials.new('M_fpsoldier')
+    lo = bpy.data.materials.new('M_fp' + WHO)
     lo.use_nodes = True
     N, L = lo.node_tree.nodes, lo.node_tree.links
     tex = {k: N.new('ShaderNodeTexImage') for k in 'cn'}
@@ -296,7 +355,7 @@ def main(folder, size=1024):
             bpy.context.view_layer.objects.active = b
             bpy.ops.object.bake(type=kind, use_clear=False)
         B.spread(pics[key], size, 14, 'mean' if key == 'c' else (.5, .5, 1))
-        pics[key].filepath_raw = f'/tmp/gv/fpsoldier_{key}.png'
+        pics[key].filepath_raw = f'/tmp/gv/fp{WHO}_{key}.png'
         pics[key].file_format = 'PNG'
         pics[key].save()
     bs = N['Principled BSDF']
@@ -310,7 +369,7 @@ def main(folder, size=1024):
         bpy.data.objects.remove(a)
         b.hide_render = False
         b.select_set(True)
-    path = os.path.join(folder, 'fpsoldier.glb')
+    path = os.path.join(folder, f'fp{WHO}.glb')
     bpy.ops.export_scene.gltf(filepath=path, use_selection=True, export_format='GLB', export_image_format='WEBP', export_image_quality=82, export_yup=True,
                               export_apply=True, export_animations=False, export_extras=False, export_tangents=False)
     B.slim(path)
@@ -318,4 +377,4 @@ def main(folder, size=1024):
 
 
 if __name__ == '__main__':
-    main(sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, '../../src/assets/models/players'))
+    main(sys.argv[2] if len(sys.argv) > 2 else os.path.join(HERE, '../../src/assets/models/players'))

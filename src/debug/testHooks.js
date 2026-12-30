@@ -1,5 +1,5 @@
 import { gunModels, muzzleFlash } from "../render/guns.js";
-import { armsAreSoldier } from "../render/reloadRig.js";
+import { armsWorn } from "../render/reloadRig.js";
 import { removeZombie } from "../entities/zombies.js";
 import { PLACE } from "../world/place.js";
 import { warming } from "../render/warmUp.js";
@@ -13,7 +13,8 @@ import * as THREE from "three";
 import { spawnPickup } from "../game/pickups.js";
 import { dropCoins } from "../game/coins.js";
 import { sharpGuns } from "../render/gunDress.js";
-import { aimPose, holdGun } from "../render/bodies.js";
+import { holdGun } from "../render/bodies.js";
+import { kickFighter, moveFighter, settleFighter } from "../render/motion.js";
 import { portrait } from "../render/snapshots.js";
 import { netBuildAvatar } from "../net/players.js";
 import { nextWave } from "../game/spawning.js";
@@ -137,7 +138,7 @@ window.__deadGround.test={
     gm.group.localToWorld(end); gm.group.localToWorld(far).project(camera);
     var last=tracers.filter(function(t){ return t.mesh.visible&&t.fly; }).sort(function(a,b){ return a.t-b.t; })[0];
     return {end:end.toArray(),at:[far.x,far.y],flash:muzzleFlash.getWorldPosition(new THREE.Vector3()).toArray(),tracer:last?last.from.toArray():null}; },
-  bombOnMap:function(){ return bombOnMap(); }, soldierArms:function(){ return armsAreSoldier(); },
+  bombOnMap:function(){ return bombOnMap(); }, armsWorn:function(){ return armsWorn(); }, looks:function(n){ NET.looks=n; },
   /* look at a match map without starting a match */
   arena:function(mode,id){ S.mapId=id; setArena(mode); },
   floor:function(x,z){ return groundHeightAt(x,z,99); },
@@ -147,13 +148,15 @@ window.__deadGround.test={
   /* somebody standing in the world, aiming ahead */
   stand:function(who,x,z,yaw,gun){
     var av=netBuildAvatar({color:"#5fd0ff",name:who,hp:100,x:x,y:0,z:z},who);
-    av.plate.sprite.visible=av.flash.visible=av.ring.visible=false; av.group.rotation.y=yaw; av.hips.rotation.x=0.05; holdGun(av,gun); aimPose(av,0);
-    av.legL.hip.rotation.set(-0.3,0,-0.03); av.legR.hip.rotation.set(0.15,0,0.03); av.legL.knee.rotation.x=0.2; av.legR.knee.rotation.x=0.15; return av;
+    av.plate.sprite.visible=av.flash.visible=av.ring.visible=false; av.group.rotation.y=yaw; settleFighter(av,{weapon:gun,take:holdGun,pitch:0}); return av;
   },
+  /* moves them on by `dt`: io as in motion.js */
+  act:function(av,dt,io){ io.take=holdGun; moveFighter(av,dt,io); }, kick:kickFighter,
   pickup:spawnPickup, coins:dropCoins,
   where:function(){ var at=function(o){ return o&&o.group.getWorldPosition(new THREE.Vector3()).toArray(); };
     return {turret:at(S.turrets[0]),drone:at(S.drones[0]),med:at(S.medDrones[0]),decoy:at(decoys[0]),supply:S.G.objective?[S.G.objective.x,S.G.objective.y,S.G.objective.z]:null}; },
-  models:modelNames, sharp:sharpGuns, pose:aimPose,
+  models:modelNames, sharp:sharpGuns,
+  pose:function(av,pitch,k){ settleFighter(av,{weapon:av.motion.weapon,take:holdGun,pitch:pitch,reload:k===undefined?-1:k},0.6); },
   attach:function(i,mask){ S.G.stats["att"+i]=mask; },
   /* the gun in your hands with everything on it, seen square from its right side */
   sideOfGun:function(){
@@ -188,7 +191,7 @@ window.__deadGround.test={
   renderer:renderer, scene:scene,
   /* one picture from anywhere, whatever the player is doing */
   snap:function(x,y,z,yaw,pitch,fov,w,h){
-    var c=camera.clone(false); c.fov=fov||74; c.aspect=(w||1120)/(h||630); c.updateProjectionMatrix(); c.position.set(x,y,z); c.rotation.set(pitch||0,yaw||0,0,"YXZ"); c.updateMatrixWorld(true);
+    var c=new THREE.PerspectiveCamera(fov||74,(w||1120)/(h||630),camera.near,camera.far); c.updateProjectionMatrix(); c.position.set(x,y,z); c.rotation.set(pitch||0,yaw||0,0,"YXZ"); c.updateMatrixWorld(true);
     var size=renderer.getSize(new THREE.Vector2()), ratio=renderer.getPixelRatio(); renderer.setPixelRatio(1); renderer.setSize(w||1120,h||630,false);
     renderer.render(scene,c); var url=renderer.domElement.toDataURL("image/jpeg",0.9), n=[renderer.info.render.calls,renderer.info.render.triangles];
     renderer.setPixelRatio(ratio); renderer.setSize(size.x,size.y,false); return {url:url,calls:n[0],triangles:n[1]}; },

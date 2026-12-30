@@ -11,8 +11,10 @@ import { placedStep } from "../audio/placed.js";
 import { wading } from "../modes/arena.js";
 import { glowSprite } from "../render/textures.js";
 import { scene } from "../render/renderer.js";
-import { CHARACTERS, SOLDIER } from "../render/characters.js";
-import { aimPose, holdGun, makeBody, warmBodies } from "../render/bodies.js";
+import { holdGun, makeBody } from "../render/bodies.js";
+import { SOLDIER, TERRORIST, dropFighter, warmFighters } from "../render/fighters.js";
+import { moveFighter } from "../render/motion.js";
+import { lookOf } from "./looks";
 import { groundHeightAt, markerSprite } from "../world/zones.js";
 import { escapeHtml } from "../input/input.js";
 import { showKillPop, updateHUD } from "../ui/hud.js";
@@ -49,16 +51,14 @@ export function netDrawNameplate(av,pl){
   g.fillRect(40,46,176*frac,9);
   av.plate.tex.needsUpdate=true;
 }
-/* Which character someone is: by team in Bomb Defusal, by seat in Free For All, the soldier against zombies. The same on every screen. */
+/* Which character someone is: by team in Bomb Defusal, by luck in Free For All (drawn afresh for every match), the soldier
+   against zombies. The host sends the draw with the start of the match, so it comes out the same on every screen. */
 export function netCharacter(id){
   if (!isPvp()) return SOLDIER;
-  if (!isDefuse()||!S.ffa) return ALL[((NET.players[id]||{}).slot||0)%ALL.length];
-  var team=teamOf(id), mates=Object.keys(NET.players).filter(function(x){ return teamOf(x)===team; }).sort();
-  if (team==="ct") return SOLDIER;
-  return CHARACTERS.t[Math.max(0,mates.indexOf(id))%3].id;
+  if (!isDefuse()||!S.ffa) return lookOf(id,NET.looks||0);
+  return teamOf(id)==="ct"?SOLDIER:TERRORIST;
 }
-var ALL=[0,1,2].reduce(function(l,i){ return l.concat(CHARACTERS.ct[i].id,CHARACTERS.t[i].id); },[SOLDIER]);
-export function netWarmCharacters(){ warmBodies(isDefuse()?CHARACTERS.t.map(function(c){ return c.id; }).concat(SOLDIER):ALL); }
+export function netWarmCharacters(){ warmFighters(); }
 export function netBuildAvatar(pl,character){
   var col=new THREE.Color(pl.color);
   var accent=new THREE.MeshStandardMaterial({color:col,roughness:0.9,
@@ -72,14 +72,14 @@ export function netBuildAvatar(pl,character){
   ring.rotation.x=Math.PI/2; ring.position.y=0.05; g.add(ring);
   warmHit("man:"+character,av,[gunG]);
   Object.assign(av,{accent:accent,team:null,flash:flash,ring:ring,
-    plate:netNameplate(pl),animT:rand(0,9),weapon:-1});
+    plate:netNameplate(pl)});
   g.add(av.plate.sprite);
   g.position.set(pl.x||0,pl.y||0,pl.z||0);
   return av;
 }
 /* The bodies are shared between players, so only what belongs to this one is freed. */
 export function netDropAvatar(av){
-  scene.remove(av.group);
+  scene.remove(av.group); dropFighter(av);
   av.plate.tex.dispose(); av.plate.sprite.material.dispose(); av.accent.dispose();
   av.ring.geometry.dispose(); av.ring.material.dispose();
 }
@@ -101,24 +101,24 @@ export function netEnsureAvatars(){
     }
   });
 }
-function bend(joint,x,z,dt){
-  var k=Math.min(1,dt*8), r=joint.rotation;
-  r.set(lerp(r.x,x,k),lerp(r.y,0,k),lerp(r.z,z,k));
-}
 /* What you hear of other players: running and sprinting, and landing from a jump. Crouching is silent. */
 export var heardSteps=0;
 function stepsOf(av,pl,spd,dt){
   var p=av.group.position, landed=pl.grounded&&av.wasUp;
   av.wasUp=!pl.grounded;
-  if (pl.dead||pl.downed||spd>20){ av.stride=1; return; }      /* spawning is not running */
-  var sprint=spd>7, moved=spd*dt, play=function(){ sfx.stepOther(sprint||landed); };
-  if (landed){ if (placedStep(p.x,p.y,p.z,play)) heardSteps++; av.stride=2; return; }
+  if (pl.dead||pl.downed||spd>20){ av.stride=0; return; }      /* spawning is not running */
+  var sprint=!!((pl.mv||0)&1)||spd>7.6, moved=spd*dt, play=function(){ sfx.stepOther(sprint||landed); };
+  if (landed){ if (placedStep(p.x,p.y,p.z,play)) heardSteps++; av.stride=0; return; }
   if (!pl.grounded||pl.crouch||spd<2.2) return;
   if (wading(p)) return;                                       /* the river has its own splashes */
-  av.stride=(av.stride||0)-moved;
-  if (av.stride>0) return;
-  av.stride=sprint?2.9:2.3;
+  av.stride=(av.stride||0)+moved;
+  if (!av.motion.struck||av.stride<1.1) return;                /* heard when the foot you see comes down */
+  av.stride=0;
   if (placedStep(p.x,p.y,p.z,play)) heardSteps++;
+}
+function takeGun(av,i){
+  holdGun(av,i);
+  if (av.muzzle) av.flash.position.set(av.muzzle[0],av.muzzle[1],av.muzzle[2]+0.03);
 }
 export function netUpdateAvatars(dt){
   netEnsureAvatars();
@@ -132,43 +132,17 @@ export function netUpdateAvatars(dt){
     av.group.position.set(pose.x,pose.y,pose.z);
     av.group.rotation.y=pose.yaw+Math.PI;
     var spd=dt>0?Math.hypot(av.group.position.x-ox,av.group.position.z-oz)/dt:0;
-    av.animT+=dt*(2+spd*2.1);
-    stepsOf(av,pl,spd,dt);
-    var gait=clamp(spd/2.4,0,2.2), t=av.animT;
-    var down=!!(pl.downed||pl.dead);
-    if (av.weapon!==pl.weapon){
-      av.weapon=pl.weapon; holdGun(av,pl.weapon);
-      if (av.muzzle) av.flash.position.set(av.muzzle[0],av.muzzle[1],av.muzzle[2]+0.03);
-    }
-    var low=pl.crouch&&pl.grounded&&!down;
-    av.hips.rotation.x=lerp(av.hips.rotation.x,down?-1.45:0.05,Math.min(1,dt*8));
-    av.hips.position.y=lerp(av.hips.position.y,
-      down?0.24:(pl.crouch?0.62:0.98+Math.abs(Math.sin(t))*0.04*gait),Math.min(1,dt*10));
+    var down=!!(pl.downed||pl.dead), mv=pl.mv||0;
     if (pl.away){ av.group.visible=false; av.gone=true; return; }
     if (av.gone){ av.group.visible=true; } av.gone=false;
-    av.gunG.visible=!down;
-    if (down){
-      bend(av.armL.sh,-0.5,-0.9,dt); bend(av.armL.el,-0.4,0,dt);
-      bend(av.armR.sh,-0.1,0.7,dt); bend(av.armR.el,-0.9,0,dt);
-      bend(av.legL.hip,0.12,-0.2,dt); bend(av.legR.hip,-0.35,0.16,dt);
-      bend(av.legL.knee,0.1,0,dt); bend(av.legR.knee,0.7,0,dt);
-    } else {
-      var swing=Math.sin(t)*0.62*gait;
-      if (!pl.grounded){ bend(av.legL.hip,-0.55,0,dt); bend(av.legR.hip,0.35,0,dt); bend(av.legL.knee,0.8,0,dt); bend(av.legR.knee,0.4,0,dt); }
-      else if (low){                         /* one foot forward, the other knee low */
-        bend(av.legL.hip,-1.25+swing*0.4,-0.1,dt); bend(av.legL.knee,1.74,0,dt);
-        bend(av.legR.hip,-0.35-swing*0.4,0.1,dt); bend(av.legR.knee,1.6,0,dt);
-      } else {
-        av.legL.hip.rotation.set(swing-0.075,0,-0.03); av.legR.hip.rotation.set(-swing-0.075,0,0.03);
-        av.legL.knee.rotation.x=Math.max(0,-Math.sin(t-0.6))*0.85*gait+0.05;
-        av.legR.knee.rotation.x=Math.max(0,Math.sin(t-0.6))*0.85*gait+0.05;
-      }
-      if (pl.rl&&!av.rl) av.reloadT=0; av.rl=pl.rl||0;         /* their magazine change, as long as theirs takes */
-      av.reloadT=av.reloadT===undefined||av.reloadT>1?2:av.reloadT+dt/Math.max(0.4,av.lastRl=pl.rl||av.lastRl||2);
-      if (pl.rl&&av.reloadT>1) av.reloadT=0;                    /* the next shell */
-      aimPose(av,pose.pitch,av.reloadT<=1?av.reloadT:-1);
-      av.headG.rotation.x=-pose.pitch*0.6;
-    }
+    if (pl.rl&&!av.rl) av.reloadT=0; av.rl=pl.rl||0;           /* their magazine change, as long as theirs takes */
+    av.reloadT=av.reloadT===undefined||av.reloadT>1?2:av.reloadT+dt/Math.max(0.4,av.lastRl=pl.rl||av.lastRl||2);
+    if (pl.rl&&av.reloadT>1) av.reloadT=0;                      /* the next shell */
+    var io=av.io||(av.io={take:takeGun,floor:groundHeightAt});
+    io.pitch=pose.pitch; io.crouch=!!pl.crouch; io.air=!pl.grounded; io.run=!!(mv&1); io.slide=!!(mv&2); io.ads=!!(mv&4)||av.flash.material.opacity>0.3;
+    io.weapon=pl.weapon||0; io.reload=av.reloadT<=1&&!down?av.reloadT:-1; io.sit=!!pl.downed&&!pl.dead; io.dead=!!pl.dead; io.hp=pl.hp;
+    moveFighter(av,dt,io);
+    stepsOf(av,pl,spd,dt);
     av.flash.material.opacity=Math.max(0,av.flash.material.opacity-dt*16);
     av.ring.material.opacity=pl.downed?(0.55+Math.sin(S.perfNow*7)*0.4):0.5;
     av.ring.scale.setScalar(pl.downed?1.35:1);

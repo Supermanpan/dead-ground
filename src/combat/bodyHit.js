@@ -10,7 +10,8 @@ var shapes={}, inv=new THREE.Matrix4(), o=new THREE.Vector3(), d=new THREE.Vecto
 var a=new THREE.Vector3(), b=new THREE.Vector3(), c=new THREE.Vector3(), toJoint=new THREE.Matrix4();
 
 function jointsOf(r){
-  var list=[["head",r.headG],["torso",r.hips],["torso",r.torsoG],["torso",r.neckG],
+  var man=r.fighter, list=[["head",r.headG],["torso",r.hips,man&&"stomach"],["torso",r.spineG,"stomach"],["torso",r.torsoG,man&&"body"],["torso",r.neckG,man&&"body"],
+    ["torso",r.armL.clav,"body"],["torso",r.armR.clav,"body"],["arm",r.armL.hand],["arm",r.armR.hand],["leg",r.legL.foot],["leg",r.legR.foot],["leg",r.legL.toe],["leg",r.legR.toe],
     ["arm",r.armL.sh],["arm",r.armL.el],["arm",r.armR.sh],["arm",r.armR.el],
     ["leg",r.legL.hip],["leg",r.legL.knee],["leg",r.legR.hip],["leg",r.legR.knee]];
   return list.filter(function(j){ return j[1]; });
@@ -120,7 +121,7 @@ export function hitBody(key,rig,origin,dir,opts){
     if (exact&&(near=skin(j[1],k))<0) return;
     if (j[0]==="head"){ if (head<0||near<head) head=near; }
     else if (j[0]==="arm"){ if (arm<0||near<arm) arm=near; }
-    else if (body<0||near<body){ body=near; part=j[0]==="leg"?"leg":low?"stomach":"body"; }
+    else if (body<0||near<body){ body=near; part=j[0]==="leg"?"leg":j[2]||(low?"stomach":"body"); }
   });
   /* raised arms do not protect the head; a chest in front of it does */
   if (head>0&&(body<0||head<body+0.08)) return {t:head,head:true,part:"head"};

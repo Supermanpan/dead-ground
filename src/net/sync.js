@@ -19,6 +19,7 @@ import { addDecal, bloodPS, fireArc, fireTracer, sparkPS, spawnParticles } from 
 import { removeZombie, animateZombie, buildZombieMesh } from "../entities/zombies.js";
 import { flashLight } from "../render/guns.js";
 import { WEAPONS } from "../game/state.js";
+import { kickFighter } from "../render/motion.js";
 import { escapeHtml } from "../input/input.js";
 import { _muzzleWorld, makeAcidPoolMesh, shootRay, updateZombieHpBar } from "../combat/weapons.js";
 import { aimLaser, buildDrone, buildTurretMesh, decoys, projectiles } from "../entities/companions.js";
@@ -46,7 +47,7 @@ export function netBuildSnapshot(){
       hp:Math.round(pl.hp||0),maxhp:Math.round(pl.maxhp||100),
       armor:Math.round(pl.armor||0),downed:!!pl.downed,dead:!!pl.dead,
       level:pl.level||1,kills:pl.kills||0,away:!!pl.away,
-      crouch:!!pl.crouch,grounded:pl.grounded!==false,rl:pl.rl||0,
+      crouch:!!pl.crouch,grounded:pl.grounded!==false,rl:pl.rl||0,mv:pl.mv||0,
       reviveFrac:r2(NET.reviveProgress[id]||0),
       bleedFrac:r2(pl.bleedFrac||0)};
   });
@@ -753,7 +754,7 @@ export function netShotHeard(id,w,x,z){
 }
 export function netFlashAvatar(id){
   var av=NET.avatars[id];
-  if (av){ av.flash.material.opacity=1; av.flash.scale.setScalar(1.1); }
+  if (av){ av.flash.material.opacity=1; av.flash.scale.setScalar(1.1); kickFighter(av); }
 }
 export function netHostHandleInteract(pl,msg){
   if (!S.G||S.G.over||pl.downed||pl.dead) return;
