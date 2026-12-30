@@ -13,11 +13,11 @@ export const ACTION_GROUPS: ReadonlyArray<{ title: string; actions: readonly Act
   ] },
   { title: 'Combat', actions: [
     { id: 'mouse0', name: 'Shoot' }, { id: 'mouse2', name: 'Aim' }, { id: 'r', name: 'Reload' },
-    { id: 'q', name: 'Last weapon' }, { id: 'z', name: 'Next grenade kind' }, { id: 'e', name: 'Use, revive, plant, defuse' },
+    { id: 'q', name: 'Last weapon' }, { id: 'g', name: 'Drop gun' }, { id: 'z', name: 'Next grenade kind' }, { id: 'e', name: 'Use, revive, plant, defuse' },
   ] },
   { title: 'Weapon slots', actions: [
     { id: '1', name: 'Slot 1 · main gun' }, { id: '2', name: 'Slot 2 · pistol' }, { id: '3', name: 'Slot 3 · knife' },
-    { id: '4', name: 'Slot 4 · grenades' }, { id: '5', name: 'Slot 5 · second main gun' }, { id: '6', name: 'Slot 6 · zombies' },
+    { id: '4', name: 'Slot 4 · grenades' }, { id: '5', name: 'Slot 5 · zombies' }, { id: '6', name: 'Slot 6 · zombies' },
     { id: '7', name: 'Slot 7 · zombies' }, { id: '8', name: 'Slot 8 · zombies' }, { id: '9', name: 'Slot 9 · zombies' },
   ] },
   { title: 'Zombie Survival', actions: [
@@ -33,6 +33,8 @@ const IDS = ACTION_GROUPS.flatMap((g) => g.actions.map((a) => a.id));
 /** Actions that are a second way to do another one. They start without a key. */
 const SECOND: Record<string, string> = { jump2: ' ' };
 const STORE = 'dg_keys';
+const LATER = ['g'];
+const SPARE = ['y', 'i', 'o', 'n', ',', '.', ';'];
 
 /* Keys whose character changes with Shift go by their place on the keyboard. */
 const BY_CODE: Record<string, string> = {
@@ -76,6 +78,9 @@ export function loadKeys(text: string | null): void {
   if (!saved || typeof saved !== 'object') return;
   const next = { ...bound };
   for (const [id, key] of Object.entries(saved)) if (IDS.includes(id) && typeof key === 'string' && (key === '' || !refusal(key))) next[id] = key;
+  for (const id of LATER) { // came after people had saved their keys: never at the cost of one of those
+    if (!(id in saved) && Object.entries(saved).some(([other, key]) => other !== id && key === next[id])) next[id] = SPARE.find((k) => !Object.values(next).includes(k)) ?? '';
+  }
   const used = Object.values(next).filter(Boolean);
   if (new Set(used).size !== used.length) return; // two actions on one key: not something we saved
   bound = next;

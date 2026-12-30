@@ -1,5 +1,5 @@
 import { keyName } from "../input/keybinds";
-/* Weapon slots for the match modes: 1 main gun, 2 pistol, 3 knife and Zeus, 4 grenades, 5 second main gun. */
+/* Weapon slots for the match modes: 1 main gun, 2 pistol, 3 knife and Zeus, 4 grenades. */
 import { S, isPvp } from "../core/state.js";
 import { WEAPONS } from "../game/state.js";
 import { NADE_KINDS, NADE_NAMES, nadeCount } from "../combat/nades";
@@ -13,7 +13,7 @@ import { KNIFE, NADE, bestGun, nextSlot, noGuns, slotWeapon } from "./loadout";
 export function myGuns(){
   var f=S.ffa;
   if (f&&f.df) return f.df.guns[NET.myId||"p0"]||noGuns();
-  return f&&f.kit?f.kit.guns:noGuns();
+  return f&&f.guns||noGuns();
 }
 /* Returns true when the key was a weapon slot. */
 export function slotKey(k){
@@ -49,5 +49,5 @@ export function slotList(){
     var t=NADE_NAMES[k]+(G.nades[k]>1?" ×"+G.nades[k]:"");
     return k===G.nadeSel?"<u>"+t+"</u>":t; }).join(" ");
   return [[keyName("1"),name(g.primary),g.primary!==null&&G.weapon===g.primary],[keyName("2"),name(g.pistol),G.weapon===g.pistol],
-    [keyName("3"),g.zeus?(G.weapon===ZEUS?"Knife <u>Zeus</u>":"Knife Zeus"):"Knife",G.weapon===KNIFE||G.weapon===ZEUS],[keyName("4"),nades||"—",G.weapon===NADE],[keyName("5"),name(g.extra),g.extra!==null&&G.weapon===g.extra]];
+    [keyName("3"),g.zeus?(G.weapon===ZEUS?"Knife <u>Zeus</u>":"Knife Zeus"):"Knife",G.weapon===KNIFE||G.weapon===ZEUS],[keyName("4"),nades||"—",G.weapon===NADE]];
 }

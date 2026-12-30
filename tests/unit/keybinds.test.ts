@@ -43,6 +43,13 @@ describe('key bindings', () => {
     loadKeys('nonsense');
     expect(actionFor('w')).toBe('w');
   });
+  it('gives an action that came later another key when its own is in use', () => {
+    loadKeys('{"c":"g"}');
+    expect(actionFor('g')).toBe('c');
+    expect(actionFor('y')).toBe('g');
+    resetKeys();
+    expect(actionFor('g')).toBe('g');
+  });
   it('knows a key with Shift held', () => {
     expect(physicalKey({ key: '!', code: 'Digit1' })).toBe('1');
     expect(physicalKey({ key: 'W', code: 'KeyW' })).toBe('w');

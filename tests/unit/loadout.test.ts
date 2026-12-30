@@ -3,19 +3,23 @@ import { MATCH_GUNS, ZEUS, gunIndex } from '../../src/game/arsenal';
 import { aimSpread } from '../../src/combat/ballistics';
 import { BUY_ITEMS } from '../../src/modes/defuseRules';
 import { pvpDamage } from '../../src/modes/ffaRules';
-import { KNIFE, NADE, PISTOL, bestGun, nextSlot, noGuns, slotWeapon, takeGun } from '../../src/modes/loadout';
+import { KNIFE, NADE, PISTOL, bestGun, hasRoom, nextSlot, noGuns, slotWeapon, takeGun, withoutGun } from '../../src/modes/loadout';
 import { SPRINT_CALM, SPRINT_FEEL, easeSprint, shape } from '../../src/render/sprintFeel';
 
 const [AK, NOVA, MP5, AWP] = [0, 1, 3, 4];
 
 describe('defusal loadout', () => {
-  it('fills the main slot, then the extra one, then replaces the gun in hand', () => {
-    let g = takeGun(noGuns(), AK, PISTOL).guns;
-    expect(takeGun(g, AK, PISTOL)).toEqual({ guns: g, dropped: null });
-    g = takeGun(g, AWP, AK).guns;
-    expect(g).toEqual({ ...noGuns(), primary: AK, extra: AWP });
-    expect(takeGun(g, MP5, AWP)).toEqual({ guns: { ...noGuns(), primary: AK, extra: MP5 }, dropped: AWP });
-    expect(takeGun(g, NOVA, PISTOL)).toEqual({ guns: { ...noGuns(), primary: NOVA, extra: AWP }, dropped: AK });
+  it('carries one main gun, and a new one takes its place', () => {
+    const g = takeGun(noGuns(), AK).guns;
+    expect(g).toEqual({ ...noGuns(), primary: AK });
+    expect(takeGun(g, AK)).toEqual({ guns: g, dropped: null });
+    expect(takeGun(g, AWP)).toEqual({ guns: { ...noGuns(), primary: AWP }, dropped: AK });
+    expect([hasRoom(g, MP5), hasRoom(noGuns(), NOVA)]).toEqual([false, true]);
+  });
+  it('is back to the starting pistol after dropping everything', () => {
+    let g = takeGun(takeGun(takeGun(noGuns(), AK).guns, gunIndex('deagle')).guns, ZEUS).guns;
+    for (const gun of [AK, gunIndex('deagle'), ZEUS]) g = withoutGun(g, gun);
+    expect(g).toEqual(noGuns());
   });
   it('puts everything on its number key', () => {
     const g = { ...noGuns(), primary: AK };
@@ -30,9 +34,9 @@ describe('defusal loadout', () => {
 describe('the full arsenal', () => {
   const deagle = gunIndex('deagle');
   it('keeps pistols and the Zeus out of the main slots', () => {
-    const g = takeGun(takeGun(noGuns(), deagle, PISTOL).guns, ZEUS, PISTOL).guns;
-    expect(g).toEqual({ pistol: deagle, primary: null, extra: null, zeus: true });
-    expect(takeGun(g, gunIndex('p250'), deagle).dropped).toBe(deagle);
+    const g = takeGun(takeGun(noGuns(), deagle).guns, ZEUS).guns;
+    expect(g).toEqual({ pistol: deagle, primary: null, zeus: true });
+    expect(takeGun(g, gunIndex('p250')).dropped).toBe(deagle);
     expect(slotWeapon(g, '2', 0)).toBe(deagle);
     expect([slotWeapon(g, '3', 0), slotWeapon(g, '3', 0, KNIFE)]).toEqual([KNIFE, ZEUS]);
   });

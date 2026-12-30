@@ -1,3 +1,4 @@
+import { groundTick } from "../modes/groundGuns.js";
 import { townTick } from "../modes/arena.js";
 import { warming } from "../render/warmUp.js";
 import { tuneQuality } from "../render/quality.js";
@@ -154,6 +155,7 @@ function tick(now,unseen){
           else updateZombies(dt);
         }
       }
+      if (!S.G.over) groundTick(dt);
       netTick(dt);
       soldierArms(netCharacter(NET.myId||"p0")===SOLDIER);      /* your arms match what everyone else sees */
       updateCameraAndGun(dt);

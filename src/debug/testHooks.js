@@ -1,3 +1,4 @@
+import { groundList } from "../modes/groundGuns.js";
 import { gunModels, muzzleFlash } from "../render/guns.js";
 import { armsAreSoldier } from "../render/reloadRig.js";
 import { removeZombie } from "../entities/zombies.js";
@@ -172,6 +173,7 @@ window.__deadGround.test={
   roundTime:function(s){ if (S.ffa&&S.ffa.df) S.ffa.df.t=s; },
   money:function(n){ var m=S.ffa.df.money; Object.keys(m).forEach(function(id){ m[id]=n; }); },
   claim:function(id,weapon,heads){ ffaClaim(id,weapon,heads); },
+  onGround:function(){ return groundList(); },
   unlock:function(i){ unlockWeapon(i); },
   switchTo:function(i){ S.G.switchT=0; switchWeapon(i); },
   fire:function(){ S.mouseClicked=true; S.mouseDown=true;

@@ -1,6 +1,7 @@
 import { keyName } from "../input/keybinds";
 import { mapId } from "../modes/layouts";
 import { isPvp } from "../core/state.js";
+import { groundGuestMessage, groundHostMessage } from "../modes/groundGuns.js";
 import { ffaGuestMessage, ffaHostMessage, ffaSpawn } from "../modes/ffa.js";
 import { assignTeams, dfHostMessage, isDefuse } from "../modes/defuse.js";
 import { addNade } from "../combat/grenades.js";
@@ -206,7 +207,8 @@ export function netHostHandleMessage(conn,msg){
       }
       break;
     case "ffaHit": ffaHostMessage(pl.id,msg); break;
-    case "dfUse": case "dfBuy": case "dfSwap": case "dfTeam": dfHostMessage(pl.id,msg); break;
+    case "dfUse": case "dfBuy": case "dfSwap": case "dfDrop": case "dfTeam": dfHostMessage(pl.id,msg); break;
+    case "gunDrop": case "gunTake": groundHostMessage(pl.id,msg); break;
     case "interact": netHostHandleInteract(pl,msg); break;
     case "build": {
       if (!S.G||S.G.over||pl.downed||pl.dead) break;
@@ -360,6 +362,7 @@ export function netGuestHandleMessage(msg){
       case "fx": netApplyFx(msg); break;
       case "ffaSpawn": case "ffaHurt": case "ffaKill": case "ffaState": case "ffaOver": case "dfBoom": case "dfBought": case "dfPaid":
         ffaGuestMessage(msg); break;
+      case "guns": case "gunGot": groundGuestMessage(msg); break;
       case "shotfx": {
         netShotHeard(msg.id,WEAPONS[msg.weapon||0],msg.x,msg.z);
         break;

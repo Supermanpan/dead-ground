@@ -293,9 +293,9 @@ test('defusal: chat opens with the mouse locked, and the number keys follow the 
   await page.keyboard.press('b');
   for (const k of ['51', '41', '63', '61', '62']) { await page.keyboard.press(k[0]!); await page.keyboard.press(k[1]!); await page.waitForTimeout(400); } // AK, Nova, HE, flash, smoke
   await page.keyboard.press('b');
-  await expect.poll(async () => (await hooks(page)).ffa.df.guns[Object.keys((await hooks(page)).ffa.df.guns)[0]!], slow).toMatchObject({ primary: 0, extra: 1 });
+  await expect.poll(async () => (await hooks(page)).ffa.df.guns[Object.keys((await hooks(page)).ffa.df.guns)[0]!], slow).toMatchObject({ primary: 1 }); // the Nova took the AK's place
   await expect.poll(async () => (await hooks(page)).locked, slow).toBe(true);
-  for (const [key, id] of [['1', 'rifle'], ['2', 'pistol'], ['3', 'knife'], ['5', 'shotgun'], ['4', 'nade']] as const) {
+  for (const [key, id] of [['1', 'shotgun'], ['2', 'pistol'], ['3', 'knife'], ['4', 'nade']] as const) {
     await expect.poll(async () => { await page.keyboard.press(key === '4' ? '3' : key); return held(); }, slow).toBe(key === '4' ? 'knife' : id);
     if (key === '4') { await expect.poll(async () => (await hooks(page)).switchT, slow).toBeLessThanOrEqual(0); await page.keyboard.press('4'); await expect.poll(held, slow).toBe('nade'); }
   }
@@ -1295,4 +1295,99 @@ test('the barrel points at the crosshair, and flash and tracer leave its end', a
     expect(gap[0], `tracer of gun ${gun}`).toBeLessThan(0.02);
     expect(gap[1], `flash of gun ${gun}`).toBeLessThan(0.06);
   }
+});
+
+const ground = (page: import('@playwright/test').Page) => page.evaluate(() => (window as any).__deadGround.test.onGround());
+const goTo = (page: import('@playwright/test').Page, d: { x: number; y: number; z: number }) => page.evaluate((o) => (window as any).__deadGround.test.teleport(o.x, o.z, o.y), d);
+
+test('free for all: G drops the gun in hand, walking over one picks it up, and E swaps', async ({ page }) => {
+  await open(page);
+  await page.locator('.mode[data-mode="ffa"]').click();
+  await page.locator('#startbtn').click();
+  await expect.poll(async () => (await hooks(page)).locked, slow).toBe(true);
+  const s = () => hooks(page);
+  await expect(page.locator('#slots .slot')).toHaveCount(4);
+  const start = (await s()).player;
+  await page.evaluate(() => (window as any).__deadGround.test.trigger(true));
+  await expect.poll(async () => (await s()).ammo[0], slow).toBeLessThan(30);
+  await page.evaluate(() => (window as any).__deadGround.test.trigger(false));
+  await page.waitForTimeout(500);
+  const left = (await s()).ammo[0];
+  await page.keyboard.press('g');
+  await expect.poll(async () => (await s()).weapon, slow).toBe('pistol');
+  await expect.poll(async () => (await ground(page)).length, slow).toBe(1);
+  await page.keyboard.press('g'); // the starting pistol stays
+  await page.waitForTimeout(1500);
+  const [ak] = await ground(page);
+  expect(ak).toMatchObject({ gun: 0, mag: left });
+  expect((await ground(page)).length).toBe(1);
+  await goTo(page, { x: start.x + 0.01, y: start.y, z: start.z });
+  await page.waitForTimeout(1500);
+  await goTo(page, ak);
+  await expect.poll(async () => (await s()).weapon, slow).toBe('rifle');
+  expect((await s()).ammo[0]).toBe(left); // dropping is no way to reload
+  expect(await ground(page)).toEqual([]);
+  // hands full: the gun on the ground waits for E
+  await page.keyboard.press('g');
+  await expect.poll(async () => (await ground(page)).length, slow).toBe(1);
+  await page.keyboard.press('b');
+  await page.locator('#buylist [data-id="sniper"]').click();
+  await page.keyboard.press('b');
+  await expect.poll(async () => (await s()).weapon, slow).toBe('sniper');
+  await goTo(page, (await ground(page))[0]);
+  await expect(page.locator('#gun-prompt')).toContainText('swap AWP for AK-47', slow);
+  await page.keyboard.down('e');
+  await expect.poll(async () => (await s()).weapon, slow).toBe('rifle');
+  await page.keyboard.up('e');
+  await expect.poll(async () => (await ground(page)).map((o: any) => o.gun), slow).toEqual([4]);
+  await page.screenshot({ path: '/tmp/drop.jpg', type: 'jpeg' });
+});
+
+test('zombies: a dropped gun goes to one friend only, with the rounds left in it', async ({ page }) => {
+  await squad(page, 'zombies');
+  await page.evaluate(() => { const t = (window as any).__deadGround.test; t.killAll(); t.unlock(3); t.switchTo(3); (window as any).say({ x: 0, z: 0 }); });
+  await expect.poll(async () => (await hooks(page)).switchT, slow).toBeLessThanOrEqual(0);
+  await page.keyboard.press('g');
+  await expect.poll(async () => (await ground(page)).length, slow).toBe(1);
+  expect((await hooks(page)).unlocked[3]).toBe(false);
+  const [gun] = await ground(page);
+  expect(gun.spare).toBeGreaterThan(0);
+  await page.evaluate((o) => {
+    const w = window as any;
+    w.__deadGround.test.teleport(o.x + 6, o.z, o.y);
+    w.guest.send({ t: 'input', x: o.x + 0.5, y: o.y, z: o.z, yaw: 0, pitch: 0, weapon: 2, hp: 100, maxhp: 100, grounded: true });
+    w.guest.send({ t: 'gunTake', id: o.id });
+    w.guest.send({ t: 'gunTake', id: o.id });
+  }, gun);
+  expect(await page.evaluate(() => (window as any).sent('gunGot'))).toEqual([{ t: 'gunGot', gun: 3, mag: gun.mag, spare: gun.spare }]);
+  expect(await ground(page)).toEqual([]);
+  // and back again
+  await page.evaluate((o) => (window as any).guest.send({ t: 'gunDrop', gun: 3, x: o.x, z: o.z, mag: 5, spare: 40 }), gun);
+  await goTo(page, gun);
+  await expect.poll(async () => (await hooks(page)).unlocked[3], slow).toBe(true);
+  expect((await hooks(page)).ammo[3]).toBe(5);
+});
+
+test('defusal: G drops a gun for a team-mate, who gets what is left in it', async ({ page }) => {
+  await squad(page, 'defuse');
+  const df = async () => (await hooks(page)).ffa.df;
+  await expect.poll(async () => (await df())?.phase, slow).toBe('freeze');
+  await page.evaluate(() => (window as any).__deadGround.test.money(9000));
+  await page.keyboard.press('b');
+  await page.locator('#buylist [data-id="rifle"]').click();
+  await page.locator('#buylist [data-id="sniper"]').click(); // one main gun: the AK lands at your feet
+  await page.keyboard.press('b');
+  const ids = Object.keys((await df()).teams), ann = ids.find((id) => id !== 'p0')!;
+  await expect.poll(async () => (await df()).guns.p0.primary, slow).toBe(4);
+  expect((await df()).drops.map((o: any) => o.gun)).toEqual([0]);
+  await expect.poll(async () => { const h = await hooks(page); return h.weapon === 'sniper' && h.switchT <= 0; }, slow).toBe(true);
+  await page.keyboard.press('g');
+  await expect.poll(async () => (await df()).guns.p0.primary, slow).toBeNull();
+  const awp = (await df()).drops.find((o: any) => o.gun === 4);
+  expect(awp.mag).toBe(5);
+  const at = awp.id;
+  await page.evaluate((id) => (window as any).__deadGround.test.match((f: any) => { f.df.drops.find((x: any) => x.id === id).mag = 3; }), at);
+  await page.evaluate((o) => (window as any).__deadGround.net.put(o.x, o.z), awp); // Ann spawned across the map
+  await expect.poll(async () => { await page.evaluate((o) => (window as any).guest.send({ t: 'input', x: o.x, y: o.y, z: o.z, yaw: 0, pitch: 0, weapon: 2, hp: 100, maxhp: 100, grounded: true }), awp); return (await df()).guns[ann].primary; }, slow).toBe(4);
+  expect((await df()).mags[ann][4]).toBe(3);
 });

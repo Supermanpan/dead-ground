@@ -1,3 +1,4 @@
+import { groundReset } from "../modes/groundGuns.js";
 import { placeSettings } from "../ui/menu.js";
 import { clearChat } from "../ui/chat.js";
 import { removeZombie } from "../entities/zombies.js";
@@ -58,7 +59,7 @@ export function startGame(){
   dmgNums.forEach(function(d){ d.el.style.display="none"; });
   if (S.G&&!S.G.coresBanked&&S.G.coresRun>0){ meta.cores+=S.G.coresRun; S.G.coresBanked=true; saveMeta(); }
   setArena(S.gameMode);
-  S.G=null; newGame();
+  groundReset(); S.G=null; newGame();
   if (isPvp()) ffaStart(); else ffaStop();
   document.body.classList.toggle("ffa",isPvp());
   document.body.classList.toggle("defuse",S.gameMode==="defuse");

@@ -533,13 +533,14 @@ body.ffa #respawn:not(.hidden){display:flex}
 /* bomb defusal */
 #df-money,#df-prompt,#df-bar{position:fixed;z-index:6}
 #df-money{left:24px;bottom:130px;font:900 30px/1 inherit;color:#9be33d;text-shadow:0 2px 6px #000}
-#df-prompt{left:50%;top:64%;transform:translateX(-50%);background:rgba(10,9,8,.78);border:1px solid #ffd75e;
+#gun-prompt{position:fixed;z-index:6}
+#df-prompt,#gun-prompt{left:50%;top:64%;transform:translateX(-50%);background:rgba(10,9,8,.78);border:1px solid #ffd75e;
   border-radius:6px;padding:9px 16px;font-weight:800;color:#fff;white-space:nowrap}
 #df-bar{left:50%;top:58%;transform:translateX(-50%);width:260px;height:10px;background:rgba(0,0,0,.7);border-radius:5px;overflow:hidden}
 #df-bar i{display:block;height:100%;background:#ffd75e}
 #df-paid{position:fixed;z-index:6;left:50%;top:76px;transform:translateX(-50%);display:flex;align-items:center;gap:14px;padding:7px 16px;background:rgba(10,12,14,.82);color:#dfe5e0;font-size:13.5px;white-space:nowrap}
 #df-paid b{font-size:21px;color:#9be33d}
-#df-paid.hidden,#df-money.hidden,#df-prompt.hidden,#df-bar.hidden,#buymenu.hidden{display:none}
+#df-paid.hidden,#df-money.hidden,#df-prompt.hidden,#gun-prompt.hidden,#df-bar.hidden,#buymenu.hidden{display:none}
 body:not(.defuse) #df-paid,body:not(.defuse) #df-money,body:not(.defuse) #df-prompt,body:not(.defuse) #df-bar{display:none}
 body.defuse #respawn{background:none;justify-content:flex-start;padding-top:96px;pointer-events:none}
 #ffa-board div.side-ct{border-left:4px solid #3d8bff}

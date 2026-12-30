@@ -1,3 +1,4 @@
+import { dropHeld } from "../modes/groundGuns.js";
 import { crosshairOpen } from "../ui/crosshairMenu.js";
 import { closeKeybinds, keybindsOpen } from "../ui/keybinds.js";
 import { actionFor, isBound, physicalKey, wheelTurn } from "./keybinds";
@@ -308,6 +309,7 @@ function press(k,raw,e){
   else if (k>="1"&&k<="9"){ var gun=gunRack()[k>"4"?k-2:k-1]; if (gun!==undefined) switchWeapon(gun); }
   if (k==="q") switchWeapon(S.G.prevWeapon);
   if (k==="r") startReload();
+  if (k==="g"&&!e.repeat) dropHeld();
   if (isPvp()){    /* no shop, building or gadgets in a match */
     if (k==="z"&&!e.repeat) cycleNade();
     if (k==="p"&&!e.repeat) togglePause();

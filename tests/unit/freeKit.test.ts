@@ -8,7 +8,7 @@ const bag = { he: 0, flash: 0, smoke: 0, molotov: 0, decoy: 0 };
 
 describe('free-for-all kit', () => {
   it('starts with a rifle and a pistol', () => {
-    expect(startKit().guns).toMatchObject({ primary: 0, pistol: 2, extra: null });
+    expect(startKit().guns).toMatchObject({ primary: 0, pistol: 2 });
   });
   it('adds a grenade, and puts it back when you have the most of that kind', () => {
     const one = pickNade(bag, 'flash')!;
