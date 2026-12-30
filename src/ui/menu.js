@@ -49,7 +49,7 @@ function showMaps(){
     b.setAttribute("aria-pressed",String(b.dataset.map===now));
   });
   $("mapnote").textContent=S.menuMode!=="zombies"?"":now==="ashgrove"?"A small town at dusk: cinema, school, church, motel, farm and more. Every building is open and has at least two ways out.":"Fight in the streets round one big crossing, with a warehouse, a parking garage and a subway station.";
-  if (now==="ashgrove"||now==="dust2") loadModels(now);                /* so that it is there when you press Play */
+  if (now==="ashgrove"||now==="dust2"||now==="mirage") loadModels(now);                /* so that it is there when you press Play */
 }
 export function chooseMode(mode){
   $("diffrow").classList.toggle("hidden",mode!=="zombies");

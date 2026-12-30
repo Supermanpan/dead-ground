@@ -126,10 +126,10 @@ test('only the maps that exist are offered, and a saved deleted map moves to a r
   const shown = () => page.locator('#maprow button:visible').allTextContents();
   expect(await shown()).toEqual(['Ruined City', 'Ashgrove']);
   await page.locator('.mode[data-mode="defuse"]').click();
-  expect(await shown()).toEqual(['Cinder Village', 'Dust 2', 'Duneside', 'Jungle Temple']);
+  expect(await shown()).toEqual(['Cinder Village', 'Dust 2', 'Mirage', 'Duneside', 'Jungle Temple']);
   await expect(page.locator('#maprow button[data-map="classic"]')).toHaveAttribute('aria-pressed', 'true');
   await page.locator('.mode[data-mode="ffa"]').click();
-  expect(await shown()).toEqual(['Dust 2', 'Duneside', 'Jungle Temple']);
+  expect(await shown()).toEqual(['Dust 2', 'Mirage', 'Duneside', 'Jungle Temple']);
   await expect(page.locator('#maprow button[data-map="duneside"]')).toHaveAttribute('aria-pressed', 'true');
   await page.locator('#startbtn').click();
   await expect.poll(async () => (await hooks(page)).locked, slow).toBe(true);
@@ -195,6 +195,36 @@ test('Dust 2 plays in both match modes: you stand on its floor, its walls stop y
   await expect.poll(async () => (await hooks(page)).ffa.df.phase, slow).toBe('planted');
   await page.keyboard.up('e');
   expect((await hooks(page)).ffa.df.bomb.site).toBe('A');
+});
+
+test('Mirage plays in both match modes: you stand on its floor, its walls stop you, and the bomb goes down on B', async ({ page }) => {
+  await open(page);
+  const at = (v: number) => (v - 750) * 0.055;
+  await page.locator('.mode[data-mode="ffa"]').click();
+  await page.locator('#maprow button[data-map="mirage"]').click();
+  await page.locator('#startbtn').click();
+  await expect.poll(async () => (await hooks(page)).locked, slow).toBe(true);
+  await expect.poll(() => page.evaluate(([x, z]) => (window as any).__deadGround.test.bottom(x, z), [at(800), at(1240)]), slow).toBeGreaterThan(3); // loaded
+  // out of mid and up the connector
+  await page.evaluate(([x, z]) => (window as any).__deadGround.test.teleport(x, z, 2, Math.PI), [at(732), at(740)]);
+  expect((await hooks(page)).player.y).toBeLessThan(2.6);
+  await page.keyboard.down('w');
+  await expect.poll(async () => (await hooks(page)).player.y, slow).toBeGreaterThan(3.2);
+  await page.keyboard.up('w');
+
+  await open(page);
+  await page.locator('.mode[data-mode="defuse"]').click();
+  await page.locator('#maprow button[data-map="mirage"]').click();
+  await page.locator('#startbtn').click();
+  await expect.poll(async () => (await hooks(page)).locked, slow).toBe(true);
+  await expect.poll(() => page.evaluate(([x, z]) => (window as any).__deadGround.test.bottom(x, z), [at(800), at(1240)]), slow).toBeGreaterThan(3);
+  await page.evaluate(() => (window as any).__deadGround.test.roundTime(0.05));
+  await expect.poll(async () => (await hooks(page)).ffa.df.phase, slow).toBe('live');
+  await page.evaluate(([x, z]) => (window as any).__deadGround.test.teleport(x, z, 3.9, 0), [at(232), at(390)]);
+  await page.keyboard.down('e');
+  await expect.poll(async () => (await hooks(page)).ffa.df.phase, slow).toBe('planted');
+  await page.keyboard.up('e');
+  expect((await hooks(page)).ffa.df.bomb.site).toBe('B');
 });
 
 test('a host can change mode and map in the lobby, and the guest follows', async ({ page }) => {

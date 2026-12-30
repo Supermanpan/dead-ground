@@ -2,15 +2,16 @@
 import * as inferno from './infernoLayout';
 import * as duneside from './dunesideLayout';
 import * as dust2 from './dust2Layout';
+import * as mirage from './mirageLayout';
 import * as temple from './templeLayout';
 
 /** `classic` is a mode's first map: the ruined city for zombies, Cinder Village for Bomb Defusal. `ashgrove` is only for zombies. */
-export type MapId = 'classic' | 'dust2' | 'duneside' | 'temple' | 'ashgrove';
+export type MapId = 'classic' | 'dust2' | 'mirage' | 'duneside' | 'temple' | 'ashgrove';
 
 /** The maps both match modes offer. */
-const SHARED = { dust2, duneside, temple } as const;
+const SHARED = { dust2, mirage, duneside, temple } as const;
 type SharedId = keyof typeof SHARED;
-const NAMES = { classic: 'Cinder Village', dust2: 'Dust 2', duneside: 'Duneside', temple: 'Jungle Temple', ashgrove: 'Ashgrove' } as const;
+const NAMES = { classic: 'Cinder Village', dust2: 'Dust 2', mirage: 'Mirage', duneside: 'Duneside', temple: 'Jungle Temple', ashgrove: 'Ashgrove' } as const;
 
 const isShared = (id: unknown): id is SharedId => typeof id === 'string' && Object.hasOwn(SHARED, id);
 /** Turns anything (a saved choice, a message, a map that is gone) into a map this mode has. */

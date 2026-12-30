@@ -1,5 +1,5 @@
-// Walks the finished map with the game's own collision and writes down where people can be: node tools/dust2/walk.mjs
-// src/modes/dust2.json: `reach` how high you may stand at each half metre (crates yes, rooftops no), `plan` the minimap, `at` the exact floor of every spawn.
+// Walks the finished map with the game's own collision and writes down where people can be: node tools/csmap/walk.mjs dust2
+// src/modes/<map>.json: `reach` how high you may stand at each half metre (crates yes, rooftops no), `plan` the minimap, `at` the exact floor of every spawn.
 import fs from 'node:fs';
 import process from 'node:process';
 import * as THREE from 'three';
@@ -7,16 +7,18 @@ import { MeshBVH } from 'three-mesh-bvh';
 import { meshBottom, meshCeiling, meshCollide, meshGround, useWalkMesh } from '../../src/world/walkMesh.js';
 import { readTriangles } from './read.mjs';
 
-const file = new URL('../../src/assets/models/dust2/dust2.glb', import.meta.url);
+const MAP = process.argv[2];
+const POINTS = JSON.parse(fs.readFileSync(new URL(`./places/${MAP}.json`, import.meta.url)));
+const file = new URL(`../../src/assets/models/${MAP}/${MAP}.glb`, import.meta.url), notes = new URL(`../../src/modes/${MAP}.json`, import.meta.url);
 const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(readTriangles(fs.readFileSync(file)), 3));
 useWalkMesh(new MeshBVH(geo));
-const S = 0.5, W = 240, H = 280, R = 0.42, CELL = 3.6475 * 0.0254;          // the grid, and metres per point of the plan
+const S = 0.5, [W, H] = POINTS.grid, R = 0.42, CELL = POINTS.cell;          // the grid, and metres per point of the plan
 const plan = (c, r) => [(c - 750) * CELL, (r - 750) * CELL];
-const POINTS = JSON.parse(fs.readFileSync(new URL('./places.json', import.meta.url)));
 // parts of the picture that are scenery: the slopes and rocks around the map
 const SCENERY = POINTS.scenery;
 const inside = (poly, x, z) => { let hit = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const [ax, az] = plan(...poly[i]), [bx, bz] = plan(...poly[j]); if (az > z !== bz > z && x < ((bx - ax) * (z - az)) / (bz - az) + ax) hit = !hit; } return hit; };
 const scenery = (x, z) => SCENERY.some((p) => inside(p, x, z));
+const TOP = POINTS.top ?? Infinity;                                       // nobody stands higher: above it are only roofs
 
 export function flood(from, up, allowed) {
   const seen = new Map(), key = (p) => `${Math.round(p.x / S)},${Math.round(p.z / S)},${Math.round(p.y / 0.6)}`, todo = [...from];
@@ -37,11 +39,11 @@ export function flood(from, up, allowed) {
   return [...seen.values()];
 }
 const [sx, sz] = plan(...POINTS.t[0]);
-const walk = flood([{ x: sx, y: meshBottom(sx, sz), z: sz }], 0, (x, z) => !scenery(x, z));
+const walk = flood([{ x: sx, y: meshBottom(sx, sz), z: sz }], 0, (x, z, y) => y <= TOP && !scenery(x, z));
 const cell = (x, z) => [Math.round(x / S) + W / 2, Math.round(z / S) + H / 2];
 const reach = new Uint8Array(W * H), floor = new Uint8Array(W * H);
 for (const p of walk) {
-  const [c, r] = cell(p.x, p.z), top = Math.round((p.y + 3.9) * 10);
+  const [c, r] = cell(p.x, p.z), top = Math.round(Math.min(p.y + 3.9, TOP) * 10);
   floor[r * W + c] = Math.max(floor[r * W + c], 1 + Math.round(p.y * 10));
   for (let i = -3; i <= 3; i++) for (let j = -3; j <= 3; j++) if (Math.hypot(i, j) <= 2.9) { const n = (r + j) * W + c + i; reach[n] = Math.max(reach[n], top); }
 }
@@ -52,8 +54,8 @@ for (const list of ['t', 'ct', 'ffa']) at[list] = POINTS[list].map((p) => {
   if (!near || Math.hypot(q.x - x, q.z - z) > 0.01) bad.push([list, ...p, +y.toFixed(2), near, +Math.hypot(q.x - x, q.z - z).toFixed(2)]);
   return [+x.toFixed(3), +y.toFixed(3), +z.toFixed(3)];
 });
-fs.writeFileSync(new URL('../../src/modes/dust2.json', import.meta.url), JSON.stringify({ step: S, w: W, h: H, reach: pack(reach), plan: pack(floor), at, sites: POINTS.sites }));
+fs.writeFileSync(notes, JSON.stringify({ step: S, w: W, h: H, reach: pack(reach), plan: pack(floor), at, sites: POINTS.sites }));
 const allowed = (x, z, y) => { const [c, r] = cell(x, z); return y * 10 <= reach[r * W + c]; };
 const all = flood([{ x: sx, y: meshBottom(sx, sz), z: sz }], 1.25, allowed);
-console.log('walk', walk.length, 'with jumps', all.length, 'highest', Math.max(...all.map((p) => p.y)).toFixed(1), 'bad spawns', JSON.stringify(bad), 'json', fs.statSync(new URL('../../src/modes/dust2.json', import.meta.url)).size);
-if (process.argv[2]) fs.writeFileSync(process.argv[2], JSON.stringify({ walk: walk.map((p) => [p.x, p.y, p.z]), jump: all.map((p) => [p.x, p.y, p.z]) }));
+console.log('walk', walk.length, 'with jumps', all.length, 'highest', Math.max(...all.map((p) => p.y)).toFixed(1), 'bad spawns', JSON.stringify(bad), 'json', fs.statSync(notes).size);
+if (process.argv[3]) fs.writeFileSync(process.argv[3], JSON.stringify({ walk: walk.map((p) => [p.x, p.y, p.z]), jump: all.map((p) => [p.x, p.y, p.z]) }));

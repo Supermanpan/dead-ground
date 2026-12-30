@@ -8,7 +8,7 @@ import { mirrorSky, skyGlow, skyPicture } from "../render/surfaces.js";
 import { ashPS } from "../render/particles.js";
 import { buildInferno } from "./infernoMap.js";
 import { buildDuneside } from "./dunesideMap.js";
-import { buildDust2 } from "./dust2Map.js";
+import { buildDust2, buildMirage } from "./meshMap.js";
 import { buildTemple } from "./templeMap.js";
 import { WATER, inRiver, roofed } from "./templeLayout";
 import { jungleStop, jungleTick, splash } from "../audio/jungle.js";
@@ -39,10 +39,13 @@ var DUNE={build:buildDuneside,sky:"dune",light:0.8,fog:0xdcc9a0,density:0.003,gr
 MAPS["ffa:duneside"]=DUNE;
 MAPS["defuse:duneside"]=Object.assign({},DUNE);
 
-/* The original, as one big mesh. Its corners and tunnels carry their own shade, so the sky may light the open parts well. */
+/* Two originals, each one big mesh. Their corners and tunnels carry their own shade, so the sky may light the open parts well. */
 var DUST2=Object.assign({},DUNE,{build:buildDust2,light:1.0,ground:0x8d8272});
 MAPS["ffa:dust2"]=DUST2;
 MAPS["defuse:dust2"]=Object.assign({},DUST2);
+var MIRAGE=Object.assign({},DUST2,{build:buildMirage});
+MAPS["ffa:mirage"]=MIRAGE;
+MAPS["defuse:mirage"]=Object.assign({},MIRAGE);
 
 var WET={build:buildTemple,sky:"jungle",light:0.85,fog:0xa3b5aa,density:0.0085,ground:0x59633f,sun:0xfff0d2,jungle:true};
 MAPS["ffa:temple"]=WET;

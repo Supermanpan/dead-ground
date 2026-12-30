@@ -80,7 +80,8 @@ The soldier and the terrorist share one skeleton (`src/render/fighters.js`) and 
 
 Terrorist: ["Cs2 Terrorist"](https://sketchfab.com/3d-models/cs2-terrorist-819cae24597f467aa975b05ee5528fd0) by Toast, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), changed for this game.
 
-## Dust 2
+## Dust 2 and Mirage
 
 `src/assets/models/dust2/dust2.glb` is made from ["de_dust2 - CS map"](https://sketchfab.com/3d-models/de-dust2-cs-map-056008d59eb849a29c0ab6884c0c3d87) by vrchris, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), changed for this game.
-`tools/dust2/upscale.py` sharpens its pictures, `build.py` sets the size and bakes the shade, and `walk.mjs` walks the result to find where people can stand, the minimap and the spawns. Collision is the drawn mesh itself (`src/world/walkMesh.js`).
+`src/assets/models/mirage/mirage.glb` is made from ["De_mirage CS 1.6 port full"](https://sketchfab.com/3d-models/de-mirage-cs-16-port-full-eef66ae95fa94a30b70a03bcd22b5d54) by voeni20ka, [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/), changed for this game. That licence does not allow commercial use.
+`tools/csmap/upscale.py` sharpens a map's pictures, `build.py` sets the size and bakes the shade, and `walk.mjs` walks the result to find where people can stand, the minimap and the spawns. The settings of each map are in `tools/csmap/places/`. Collision is the drawn mesh itself (`src/world/walkMesh.js`).

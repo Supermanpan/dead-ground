@@ -1,38 +1,12 @@
-import fs from 'node:fs';
-import * as THREE from 'three';
-import { MeshBVH } from 'three-mesh-bvh';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { meshBottom, meshCeiling, meshCollide, meshGround, useWalkMesh } from '../../src/world/walkMesh.js';
-import { readTriangles } from '../../tools/dust2/read.mjs';
-import { CELL, FFA_SPAWNS, MAP_PAINT, SITES, SIZE, SPAWNS, cellX, floorAt, siteAt, useFloors, within } from '../../src/modes/dust2Layout';
+import { meshCeiling, meshCollide, meshGround } from '../../src/world/walkMesh.js';
+import { RADIUS, run as runOn, walkOn, type Man, type Point } from './meshWalk';
+import * as L from '../../src/modes/dust2Layout';
+import { FFA_SPAWNS, MAP_PAINT, SITES, SPAWNS, cellX, floorAt, siteAt, within } from '../../src/modes/dust2Layout';
 import { defuseLayout, ffaSpawns, mapId, mapName, spawnHeight } from '../../src/modes/layouts';
 
-type Point = readonly [number, number];
-interface Man { x: number; y: number; z: number }
-const RADIUS = 0.42;
-beforeAll(() => {
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(readTriangles(fs.readFileSync('src/assets/models/dust2/dust2.glb')), 3));
-  useWalkMesh(new MeshBVH(geo), within);
-  useFloors(meshBottom);
-});
-/** Runs from point to point on the plan as a player does, 128 steps a second. Returns where he got stuck, or null. */
-function run(man: Man, way: ReadonlyArray<Point>, speed = 6.35): string | null {
-  for (const [c, r] of way) {
-    const tx = cellX(c), tz = cellX(r);
-    let left = 6 + (Math.hypot(tx - man.x, tz - man.z) / speed) * 2;
-    while (Math.hypot(tx - man.x, tz - man.z) > 0.5) {
-      const d = Math.hypot(tx - man.x, tz - man.z), h = 1 / 128;
-      man.x += ((tx - man.x) / d) * speed * h; man.z += ((tz - man.z) / d) * speed * h;
-      meshCollide(man, RADIUS, man.y);
-      const y = meshGround(man.x, man.z, man.y, 0.36);
-      if (y > man.y + 0.66) return `up a wall at ${c},${r}`;
-      man.y = y;
-      if ((left -= h) < 0) return `stuck before ${c},${r} at ${Math.round(man.x / CELL + SIZE / 2)},${Math.round(man.z / CELL + SIZE / 2)}`;
-    }
-  }
-  return null;
-}
+beforeAll(() => walkOn('dust2', L));
+const run = (man: Man, way: ReadonlyArray<Point>) => runOn(L, man, way);
 const from = (p: Point): Man => ({ x: cellX(p[0]), y: floorAt(cellX(p[0]), cellX(p[1])), z: cellX(p[1]) });
 const T = SPAWNS.t[0]!, CT = SPAWNS.ct[0]!;
 const TOP_MID: Point = [820, 940], LONG_DOORS: ReadonlyArray<Point> = [[1010, 1060], [1013, 985], [1010, 920], [1013, 860], [1010, 820]];

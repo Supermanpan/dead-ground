@@ -1,4 +1,4 @@
-"""Sharpens the map's small pictures: python3 upscale.py de_dust2.glb RealESRGAN_x4plus.pth out_folder
+"""Sharpens the map's small pictures: python3 upscale.py map.glb RealESRGAN_x4plus.pth out_folder
 Each picture is enlarged by Real-ESRGAN (BSD-3, github.com/xinntao/Real-ESRGAN) with its edges wrapped round, so it still tiles."""
 import io, json, os, struct, sys
 import numpy as np, torch
@@ -37,16 +37,24 @@ def big(a, pad=12):
     with torch.no_grad(): r = net(torch.from_numpy(a.transpose(2, 0, 1)[None].astype('f4') / 255))[0].clamp(0, 1).numpy().transpose(1, 2, 0) * 255
     return r[pad * 4:-pad * 4, pad * 4:-pad * 4]
 raw = open(src, 'rb').read(); n = struct.unpack('<I', raw[12:16])[0]; g = json.loads(raw[20:20 + n]); data = raw[28 + n:]
-SMALL = {'material_2', 'material_20', 'material_21', 'material_31'}      # 64 pixels: enlarged twice, kept at 512
-LARGE = {'material_1', 'material_10', 'material_5', 'material_6', 'material_22', 'material_4', 'material_11'}
+KIND = {5123: '<u2', 5125: '<u4', 5126: '<f4'}
+def acc(i, c):
+    a = g['accessors'][i]; v = g['bufferViews'][a['bufferView']]; t = np.dtype(KIND[a['componentType']])
+    return np.ndarray((a['count'], c), t, data, v.get('byteOffset', 0) + a.get('byteOffset', 0), (v.get('byteStride', t.itemsize * c), t.itemsize))
+area = {}
+for m in g['meshes']:
+    for p in m['primitives']:
+        q, t = acc(p['attributes']['POSITION'], 3).astype('f8'), acc(p['indices'], 1).reshape(-1, 3)
+        area[p['material']] = area.get(p['material'], 0) + np.linalg.norm(np.cross(q[t[:, 1]] - q[t[:, 0]], q[t[:, 2]] - q[t[:, 0]]), axis=1).sum()
+total = sum(area.values())
 for m in g['materials']:
     im = g['images'][g['textures'][m['pbrMetallicRoughness']['baseColorTexture']['index']]['source']]; v = g['bufferViews'][im['bufferView']]
     a = np.asarray(Image.open(io.BytesIO(data[v.get('byteOffset', 0):v.get('byteOffset', 0) + v['byteLength']])).convert('RGB'))
     if a.std() < 1 or os.path.exists(f"{out}/{m['name']}.png"): continue
+    share = area.get(g['materials'].index(m), 0) / total      # what covers much of the map gets a large picture
+    want = 1024 if share > .025 else 512
     b = big(a)
-    if m['name'] in SMALL: b = np.asarray(Image.fromarray(np.round(big(b)).astype('u1')).resize((512, 512), Image.LANCZOS))
-    if m['name'] in LARGE:
-        w = b.shape[:2]
-        if max(w) < 1024: b = big(b)
-        s = 1024 / max(b.shape[:2]); b = np.asarray(Image.fromarray(np.round(b).astype('u1')).resize((round(b.shape[1] * s), round(b.shape[0] * s)), Image.LANCZOS))
-    Image.fromarray(np.round(b).astype('u1')).save(f"{out}/{m['name']}.png"); print(m['name'], a.shape, b.shape, flush=True)
+    if max(b.shape[:2]) < want: b = big(b)
+    k = want / max(b.shape[:2])
+    b = np.asarray(Image.fromarray(np.round(b).astype('u1')).resize((max(8, round(b.shape[1] * k)), max(8, round(b.shape[0] * k))), Image.LANCZOS))
+    Image.fromarray(b).save(f"{out}/{m['name']}.png"); print(m['name'], a.shape, b.shape, round(share, 3), flush=True)
