@@ -10,7 +10,8 @@ var shapes={}, inv=new THREE.Matrix4(), o=new THREE.Vector3(), d=new THREE.Vecto
 var a=new THREE.Vector3(), b=new THREE.Vector3(), c=new THREE.Vector3(), toJoint=new THREE.Matrix4();
 
 function jointsOf(r){
-  var list=[["head",r.headG],["torso",r.hips],["torso",r.torsoG],["torso",r.neckG],
+  var man=r.fighter, list=[["head",r.headG],["torso",r.hips,man&&"stomach"],["torso",r.spineG,"stomach"],["torso",r.torsoG,man&&"body"],["torso",r.neckG,man&&"body"],
+    ["torso",r.armL.clav,"body"],["torso",r.armR.clav,"body"],["arm",r.armL.hand],["arm",r.armR.hand],["leg",r.legL.foot],["leg",r.legR.foot],["leg",r.legL.toe],["leg",r.legR.toe],
     ["arm",r.armL.sh],["arm",r.armL.el],["arm",r.armR.sh],["arm",r.armR.el],
     ["leg",r.legL.hip],["leg",r.legL.knee],["leg",r.legR.hip],["leg",r.legR.knee]];
   return list.filter(function(j){ return j[1]; });
@@ -91,6 +92,57 @@ function skin(joint,k){
   });
   return best;
 }
+/* The soldier and the terrorist have one skin that bends. For them the bullet meets that very skin, bent as it is
+   drawn right now: every point is moved by its joints, once for each pose somebody shoots at, and every triangle tried. */
+var WAIST=1.18;                                             /* metres up, standing: stomach below, chest above, the same for both */
+var AREA={head:0,pelvis:1,spine:1,chest:2,neck:2,clav:2,arm:3,fore:3,hand:3,thigh:4,shin:4,foot:4,toe:4}, skins=new WeakMap(), mats=new Float32Array(12*32), bone=new THREE.Matrix4();
+function skinOf(geo,names){
+  var s=skins.get(geo); if (s) return s;
+  var p=geo.attributes.position, ji=geo.attributes.skinIndex, jw=geo.attributes.skinWeight, n=p.count, ix=geo.index, i, k;
+  s={n:n,p:new Float32Array(n*3),j:new Uint8Array(n*4),w:new Float32Array(n*4),ix:new Uint32Array(ix.count),area:new Uint8Array(ix.count/3)};
+  for (i=0;i<n;i++){
+    s.p[i*3]=p.getX(i); s.p[i*3+1]=p.getY(i); s.p[i*3+2]=p.getZ(i); var sum=0;
+    for (k=0;k<4;k++) sum+=s.w[i*4+k]=jw.getComponent(i,k);
+    for (k=0;k<4;k++){ s.w[i*4+k]/=sum; s.j[i*4+k]=ji.getComponent(i,k); }
+  }
+  for (i=0;i<ix.count;i++) s.ix[i]=ix.getX(i);
+  for (i=0;i<s.area.length;i++){                             /* a triangle belongs to the joint that carries most of it */
+    var by={}, best=0, own=0;
+    for (var c=0;c<3;c++) for (k=0;k<4;k++){ var at=s.ix[i*3+c]*4+k, joint=s.j[at]; by[joint]=(by[joint]||0)+s.w[at]; if (by[joint]>best){ best=by[joint]; own=joint; } }
+    var part=names[own].replace(/[LR]$/,""), y=(s.p[s.ix[i*3]*3+1]+s.p[s.ix[i*3+1]*3+1]+s.p[s.ix[i*3+2]*3+1])/3;
+    s.area[i]=part==="spine"||part==="chest"?(y<WAIST?1:2):AREA[part];
+  }
+  skins.set(geo,s); return s;
+}
+function bend(rig,s){
+  var out=rig.bent&&rig.bent.length===s.n*3?rig.bent:(rig.bent=new Float32Array(s.n*3)), sk=rig.skin.skeleton, i, k;
+  sk.bones.forEach(function(b,n){ var e=bone.multiplyMatrices(b.matrixWorld,sk.boneInverses[n]).elements; for (var r=0;r<3;r++) for (var c=0;c<4;c++) mats[n*12+r*4+c]=e[c*4+r]; });
+  for (i=0;i<s.n;i++){
+    var x=s.p[i*3], y=s.p[i*3+1], z=s.p[i*3+2], X=0, Y=0, Z=0;
+    for (k=0;k<4;k++){
+      var w=s.w[i*4+k]; if (!w) continue; var m=s.j[i*4+k]*12;
+      X+=w*(mats[m]*x+mats[m+1]*y+mats[m+2]*z+mats[m+3]); Y+=w*(mats[m+4]*x+mats[m+5]*y+mats[m+6]*z+mats[m+7]); Z+=w*(mats[m+8]*x+mats[m+9]*y+mats[m+10]*z+mats[m+11]);
+    }
+    out[i*3]=X; out[i*3+1]=Y; out[i*3+2]=Z;
+  }
+  return out;
+}
+/* How far along the ray each area is first met, or -1: head, stomach, chest, arms, legs. */
+var met=[-1,-1,-1,-1,-1];
+function meet(rig,O,D){
+  var s=skinOf(rig.skin.geometry,Object.keys(rig.joints)), v=rig.bentAt===rig.posedAt&&rig.bent?rig.bent:bend(rig,s), ix=s.ix; rig.bentAt=rig.posedAt;
+  met.fill(-1);
+  for (var t=0;t<s.area.length;t++){
+    var A=ix[t*3]*3, B=ix[t*3+1]*3, C=ix[t*3+2]*3, ax=v[A], ay=v[A+1], az=v[A+2];
+    var ux=v[B]-ax, uy=v[B+1]-ay, uz=v[B+2]-az, wx=v[C]-ax, wy=v[C+1]-ay, wz=v[C+2]-az;
+    var px=D.y*wz-D.z*wy, py=D.z*wx-D.x*wz, pz=D.x*wy-D.y*wx, det=ux*px+uy*py+uz*pz;
+    if (det>-1e-12&&det<1e-12) continue;
+    var tx=O.x-ax, ty=O.y-ay, tz=O.z-az, a1=(tx*px+ty*py+tz*pz)/det; if (a1<0||a1>1) continue;
+    var qx=ty*uz-tz*uy, qy=tz*ux-tx*uz, qz=tx*uy-ty*ux, b1=(D.x*qx+D.y*qy+D.z*qz)/det; if (b1<0||a1+b1>1) continue;
+    var d1=(wx*qx+wy*qy+wz*qz)/det, k=s.area[t]; if (d1>1e-4&&(met[k]<0||d1<met[k])) met[k]=d1;
+  }
+  return met;
+}
 /* Where a shot meets a body: {t, head, part} or null. exact: test the drawn skin, not only the slices.
    key: bodies with the same key share one set of slices. tall: rough height, to skip far ones quickly.
    pad widens everything, for blades. skip: parts that are not flesh, such as a riot shield. */
@@ -103,9 +155,12 @@ export function hitBody(key,rig,origin,dir,opts){
   var ex=origin.x+dir.x*along-base.x, ey=origin.y+dir.y*along-base.y, ez=origin.z+dir.z*along-base.z;
   if (ex*ex+ey*ey+ez*ez>reach*reach) return null;
   var shape=shapes[key]||(shapes[key]=measure(rig,opts.skip||[]));
-  if (rig.posedAt!==S.perfNow||!rig.posedAt){ g.updateWorldMatrix(true,true); rig.posedAt=S.perfNow; }
+  if (rig.posedAt!==S.perfNow||!rig.posedAt){ g.updateWorldMatrix(true,true); rig.posedAt=S.perfNow; rig.bentAt=-1; }
   var head=-1, body=-1, arm=-1, part="body", exact=opts.exact&&!pad, seen=exact?0.03:pad;
-  jointsOf(rig).forEach(function(j,i){
+  if (exact&&rig.skin){
+    var at=meet(rig,origin,dir); head=at[0]; arm=at[3];
+    [[1,"stomach"],[2,"body"],[4,"leg"]].forEach(function(q){ var t=at[q[0]]; if (t>=0&&(body<0||t<body)){ body=t; part=q[1]; } });
+  } else jointsOf(rig).forEach(function(j,i){
     if (!shape[i].length) return;
     inv.copy(j[1].matrixWorld).invert();
     o.copy(origin).applyMatrix4(inv);
@@ -120,7 +175,7 @@ export function hitBody(key,rig,origin,dir,opts){
     if (exact&&(near=skin(j[1],k))<0) return;
     if (j[0]==="head"){ if (head<0||near<head) head=near; }
     else if (j[0]==="arm"){ if (arm<0||near<arm) arm=near; }
-    else if (body<0||near<body){ body=near; part=j[0]==="leg"?"leg":low?"stomach":"body"; }
+    else if (body<0||near<body){ body=near; part=j[0]==="leg"?"leg":j[2]||(low?"stomach":"body"); }
   });
   /* raised arms do not protect the head; a chest in front of it does */
   if (head>0&&(body<0||head<body+0.08)) return {t:head,head:true,part:"head"};

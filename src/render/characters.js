@@ -4,8 +4,6 @@ import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { canvasTex } from "./textures.js";
 
-/** Everyone against zombies, every Counter-Terrorist in Bomb Defusal, and one of the seven in Free For All. */
-export var SOLDIER="soldier";
 export var CHARACTERS={
   ct:[{id:"operator",name:"Operator"},{id:"breacher",name:"Breacher"},{id:"marksman",name:"Marksman"}],
   t:[{id:"enforcer",name:"Enforcer"},{id:"mercenary",name:"Mercenary"},{id:"saboteur",name:"Saboteur"}]

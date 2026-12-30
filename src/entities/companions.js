@@ -2,6 +2,9 @@ import * as THREE from "three";
 import { addItem } from "../render/items.js";
 import { rawModel } from "../render/models.js";
 import { S } from "../core/state.js";
+import { holdGun } from "../render/bodies.js";
+import { makeFighter } from "../render/fighters.js";
+import { settleFighter } from "../render/motion.js";
 import { REDUCED, clamp, lerp, rand } from "../core/utils";
 import { sfx } from "../audio/gunSounds.js";
 import { glowSprite } from "../render/textures.js";
@@ -274,8 +277,8 @@ export function deployDecoyAt(x,z,y,lv,ownerId){
   var holo=new THREE.MeshStandardMaterial({color:0x37e0c8,transparent:true,opacity:0.5,
     emissive:0x1a8a7a,emissiveIntensity:1.4,roughness:0.3,depthWrite:false});
   addItem("emitter",g);
-  var man=rawModel("soldier"), twin=man&&man.clone(true);             /* a soldier of light, or a simple figure while his file is missing */
-  if (twin){ twin.traverse(function(o){ if (o.isMesh) o.material=holo; }); g.add(twin); }
+  var man=rawModel("soldier"), twin=man&&makeFighter("soldier",null,holo);      /* a soldier of light, or a simple figure while his file is missing */
+  if (twin){ settleFighter(twin,{weapon:0,take:holdGun,pitch:0}); twin.held.traverse(function(o){ if (o.isMesh) o.material=holo; }); g.add(twin.group); }
   else {
   var torso=mesh(cyl(0.24,0.17,0.62,12),holo,0,1.18,0,g); torso.scale.z=0.7;
   mesh(sph(0.15,12),holo,0,1.72,0,g); }

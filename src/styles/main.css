@@ -497,6 +497,8 @@
 .solo{margin:4px 0}
 #start #coopbox{margin-top:12px}
 #start #startnote{font-size:13px;margin:6px 0 0}
+#start #credit{font-size:11px;margin:4px 0 0;opacity:.6}
+#start #credit a{color:inherit}
 #settingsbody .senswrap{justify-content:center;margin:18px 0}
 .setbtns{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
 .controls b.in{display:inline}

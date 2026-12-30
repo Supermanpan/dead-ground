@@ -15,6 +15,7 @@ import { netClearGuestWorld } from "./sync.js";
 import { netCopyWithFeedback, netFlashManual, netOpenManual, netPeerId, netReadName, netRenderLobby, netRequireName, netRoomCode, netShowView, netStatus } from "./lobby.js";
 import { NET_MQTT_BROKERS, NET_SERVICE_COUNT, netCleanupPeer, netMakeRtcConn, netMqttClient, NET_TURN, netMqttTopic, netNewPeerConnection, netPackCode, netPeerOptions, netRenderTransports, netSetConnectButtons, netTimer, netTransportSet, netTransportsSettled, netTransportsUp, netUnpackCode, netWaitIce } from "./signaling.js";
 import { netGuestHandleMessage, netHostHandleMessage } from "./messages.js";
+import { drawLooks } from "./looks";
 import { exitToMenu, menuZombies, spawnMenuZombies, startGame } from "../game/flow.js";
 
 
@@ -960,18 +961,20 @@ export function netLeaveSession(silent){
 }
 export function netStartCoop(){
   if (NET.mode!=="host") return;
+  NET.looks=drawLooks();
   startGame();
   netBroadcastStart();
   ffaSpawnAll();   /* after "start", so guests are in the match to hear it */
 }
 export function netBroadcastStart(){
   NET.started=true;
-  netBroadcast({t:"start",wave:S.G?S.G.wave:1,hostLevel:S.G?S.G.level:1,mode:S.gameMode,map:S.mapId});
+  netBroadcast({t:"start",wave:S.G?S.G.wave:1,hostLevel:S.G?S.G.level:1,mode:S.gameMode,map:S.mapId,looks:NET.looks});
   netBroadcastRoster();
   netRenderLobby();
 }
 export function netOnRunStart(){
   document.body.classList.toggle("coop",NET.mode!=="solo");
+  if (NET.mode==="solo") NET.looks=drawLooks();
   if (NET.mode==="solo"){
     $("squad").style.display="none";
     $("callouts").style.display="none";

@@ -45,24 +45,26 @@ function buildHand(mirror){
 /* Finger sizes as [thickness, first bone, second bone], for stretching the modelled segments. */
 var FINGERS=[[0.84,0.026,0.019],[0.98,0.031,0.022],[1,0.032,0.023],[0.95,0.029,0.021]];
 var PIECES=["palm","segA","segB","segC","thA","thB","sleeve"];
-/* Two sets of arms with the same joints: camouflage (fparms.glb), and the soldier's own gloves and sleeves (fpsoldier.glb). */
-var worn=[], asSoldier=false;
+/* Sets of arms with the same joints: camouflage (fparms.glb) until your character's own have loaded. */
+var OWN={soldier:"fpsoldier",terrorist:"fpterrorist"}, worn=[], asWho="", kept="";
 function complete(P){ return P&&PIECES.every(function(n){ return P[n]; })?P:null; }
-/** Gives you the soldier's arms, or the others back. Cheap to call every frame. */
-export function soldierArms(on){
-  asSoldier=!!on;
-  worn.forEach(function(o){ var set=asSoldier&&o.userData.soldier||o.userData.camo; if (o.material!==set.material){ o.geometry=set.geometry; o.material=set.material; } });
+/** Gives you the arms of your character. Cheap to call every frame. `keep` is for tests: these, whoever you are. */
+export function wearArms(who,keep){
+  if (keep) kept=who;
+  asWho=kept||who;
+  worn.forEach(function(o){ var set=o.userData[asWho]||o.userData.camo; if (o.material!==set.material){ o.geometry=set.geometry; o.material=set.material; } });
 }
-export function armsAreSoldier(){ return worn.length>0&&worn.every(function(o){ return o.material===(o.userData.soldier||0).material; }); }
+export function armsWorn(){ return Object.keys(OWN).filter(function(who){ return worn.length>0&&worn.every(function(o){ return o.material===(o.userData[who]||0).material; }); })[0]||""; }
 /* Swaps the ball-and-capsule hands for the modelled gloves and sleeves. The joints, and so every pose, stay the same. */
 export function dressHands(){
-  var P=complete(partsOf("fparms")), own=complete(partsOf("fpsoldier"));
+  var P=complete(partsOf("fparms")), own={}, sets=[P];
+  Object.keys(OWN).forEach(function(who){ if ((own[who]=complete(partsOf(OWN[who])))) sets.push(own[who]); });
   if (!hands||!P) return;
-  [P,own].forEach(function(set){ if (set) PIECES.forEach(function(n){ var m=set[n].material; m.emissive.set(0); m.emissiveMap=null; m.envMap=gunShine; m.envMapIntensity=0.35; }); });
+  sets.forEach(function(set){ if (set) PIECES.forEach(function(n){ var m=set[n].material; m.emissive.set(0); m.emissiveMap=null; m.envMap=gunShine; m.envMapIntensity=0.35; }); });
   function wear(joint,name,x,y,z){
     joint.children.filter(function(c){ return c.isMesh; }).forEach(function(c){ joint.remove(c); });
     var o=new THREE.Mesh(P[name].geometry,P[name].material); o.scale.set(x||1,y||1,z||1); joint.add(o);
-    o.userData.camo=P[name]; o.userData.soldier=own&&own[name]; worn.push(o); return o;
+    o.userData.camo=P[name]; Object.keys(OWN).forEach(function(who){ o.userData[who]=own[who]&&own[who][name]; }); worn.push(o); return o;
   }
   worn=[];
   [hands.left,hands.right].forEach(function(h){
@@ -74,7 +76,7 @@ export function dressHands(){
     wear(h.thumb[0],"thA"); wear(h.thumb[1],"thB");
     h.sleeve=wear(h.arm,"sleeve"); h.length=0.7;
   });
-  soldierArms(asSoldier);
+  wearArms(asWho);
 }
 export function buildHands(){ hands={left:buildHand(false),right:buildHand(true)}; }
 

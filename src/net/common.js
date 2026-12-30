@@ -45,7 +45,7 @@ export function netSyncLocalRecord(){
   pl.hp=S.player.hp; pl.maxhp=S.player.maxhp; pl.armor=S.player.armor;
   pl.downed=NET.downed; pl.dead=NET.dead;
   pl.level=S.G?S.G.level:1;
-  pl.crouch=!!keys["c"]; pl.rl=reloading();
+  pl.crouch=!!keys["c"]; pl.rl=reloading(); pl.mv=moving();
   pl.grounded=S.player.grounded;
   pl.bleedFrac=NET.downed?clamp(NET.bleedT/45,0,1):0;
   return pl;
@@ -285,4 +285,6 @@ NET = {
 
 /** How long the reload you are in takes, 0 when you are not reloading; and the same number from someone else, checked. */
 export function reloading(){ return S.G&&S.G.reloadT>0?Math.round(S.G.reloadDur*100)/100:0; }
+/* What the others cannot see from your position alone: 1 sprinting, 2 sliding, 4 aiming. */
+export function moving(){ return S.G?(S.G.sprinting?1:0)|(S.G.slideT>0?2:0)|(S.G.ads>0.5?4:0):0; }
 export function clampReload(v){ return typeof v==="number"&&v>0&&v<20?v:0; }

@@ -2,7 +2,8 @@
 import * as THREE from "three";
 import { renderer } from "./renderer.js";
 import { gunModels } from "./guns.js";
-import { holdGun, restPose } from "./bodies.js";
+import { holdGun } from "./bodies.js";
+import { settleFighter } from "./motion.js";
 
 var silhouettes={}, white=null;
 
@@ -55,8 +56,7 @@ export function portrait(av,gun,w,h){
   var s=new THREE.Scene(); s.add(av.group);
   av.group.position.set(0,0,0); av.group.rotation.y=0.18;
   av.ring.visible=av.flash.visible=av.plate.sprite.visible=false;
-  holdGun(av,gun); restPose(av);
-  av.headG.rotation.y=0.12;
+  settleFighter(av,{weapon:gun,take:holdGun,rest:true,pitch:0});
   s.add(new THREE.HemisphereLight(0xdfe8f5,0x5a5046,2.2));
   var key=new THREE.DirectionalLight(0xfff0dc,3.8); key.position.set(2,3,3); s.add(key);
   var rim=new THREE.DirectionalLight(0x8fb4ff,1.8); rim.position.set(-3,2,-2); s.add(rim);

@@ -23,7 +23,7 @@ import { hurtPlayer } from "../entities/player.js";
 import { showHitmarker, showKillPop, spawnDmgNumber, updateHUD, updateWeaponUI } from "../ui/hud.js";
 import { showLevelUp } from "../game/leveling.js";
 import { announce, feedItem, launchGrenade, meleeSwing } from "../game/meta.js";
-import { NET, clampReload, reloading, netMaxPlayers, NET_COLORS, NET_SPAWNS, NET_VERSION, netBroadcast, netBroadcastRoster, netClampStats, netLocalRecord, netMakeProxy, netPlayerName, netRosterMsg, netSend, netSendStats, netSendTo, netSyncGuestCompanions, netSyncLocalRecord, netWithGuestCtx } from "./common.js";
+import { NET, clampReload, moving, reloading, netMaxPlayers, NET_COLORS, NET_SPAWNS, NET_VERSION, netBroadcast, netBroadcastRoster, netClampStats, netLocalRecord, netMakeProxy, netPlayerName, netRosterMsg, netSend, netSendStats, netSendTo, netSyncGuestCompanions, netSyncLocalRecord, netWithGuestCtx } from "./common.js";
 import { netCheckTeamWipe, netDie, netEnsureAvatars, netRespawnSelf, netReviveSelf, netShowCallout, netUpdateAvatars, netUpdateSquadHUD } from "./players.js";
 import { netApplyFx, netApplyInteractState, netApplyReward, netApplySnapshot, netBroadcastInteractState, netBuildSnapshot, netFlashAvatar, netHostHandleInteract, netHostHandlePickup, netHostHandleShot, netShotHeard, r2, r4 } from "./sync.js";
 import { holdTick, onHold } from "./hold.js";
@@ -77,7 +77,7 @@ export function netHostHandleMessage(conn,msg){
     netEnsureAvatars();
     netUpdateSquadHUD();
     if (NET.started&&S.G&&!S.G.over){
-      conn.send({t:"start",wave:S.G.wave,hostLevel:S.G.level,lateJoin:true,mode:S.gameMode,map:S.mapId});
+      conn.send({t:"start",wave:S.G.wave,hostLevel:S.G.level,lateJoin:true,mode:S.gameMode,map:S.mapId,looks:NET.looks});
       if (isPvp()) ffaSpawn(id);
       else netBroadcastInteractState();
     }
@@ -105,7 +105,7 @@ export function netHostHandleMessage(conn,msg){
       pl.armor=clamp(parseFloat(msg.armor)||0,0,2000);
       pl.downed=!!msg.downed; pl.dead=!!msg.dead; pl.leveling=!!msg.leveling;
       pl.level=clamp(msg.level|0,1,200);
-      pl.crouch=!!msg.crouch; pl.rl=clampReload(msg.rl);
+      pl.crouch=!!msg.crouch; pl.rl=clampReload(msg.rl); pl.mv=msg.mv&7;
       pl.grounded=msg.grounded!==false;
       pl.bleedFrac=clamp(parseFloat(msg.bleedFrac)||0,0,1);
       pl.reviveIntent=msg.revive||null;
@@ -246,7 +246,7 @@ export function netHostHandleMessage(conn,msg){
       pl.away=false; pl.dead=false; pl.downed=false; pl.hp=pl.maxhp=100;
       if (isDefuse()) assignTeams();
       feedItem(pl.name+" is back","obj");
-      netSendTo(pl.id,{t:"start",wave:S.G.wave,hostLevel:S.G.level,lateJoin:true,mode:S.gameMode,map:S.mapId});
+      netSendTo(pl.id,{t:"start",wave:S.G.wave,hostLevel:S.G.level,lateJoin:true,mode:S.gameMode,map:S.mapId,looks:NET.looks});
       netBroadcastRoster();
       if (isPvp()) ffaSpawn(pl.id); else netBroadcastInteractState();
       break;
@@ -328,7 +328,7 @@ export function netGuestHandleMessage(msg){
         NET.joinWave=msg.wave||1;
         S.gameMode=["ffa","defuse"].indexOf(msg.mode)>=0?msg.mode:"zombies";
         S.mapId=mapId(msg.map,S.gameMode);
-        NET.lobby=true;
+        NET.lobby=true; NET.looks=msg.looks|0;
         startGame();
         if (msg.lateJoin&&msg.hostLevel>1){
           var grant=Math.min(30,msg.hostLevel-1);
@@ -479,7 +479,7 @@ export function netTick(dt){
         hp:Math.round(S.player.hp),maxhp:Math.round(S.player.maxhp),
         armor:Math.round(S.player.armor),downed:NET.downed,dead:NET.dead,leveling:S.leveling,
         level:S.G.level,
-        crouch:!!keys["c"],grounded:S.player.grounded,rl:reloading(),
+        crouch:!!keys["c"],grounded:S.player.grounded,rl:reloading(),mv:moving(),
         bleedFrac:r2(NET.downed?NET.bleedT/45:0),
         revive:NET.reviveIntent});
     }
