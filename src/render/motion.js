@@ -116,7 +116,9 @@ function legsOnGround(av,st,io,dt,speed){
       var back=feet.map(function(o){ return (o.x-pos.x)*st.vx+(o.z-pos.z)*st.vz; }), first=back[0]<=back[1]?0:1;
       st.ph=first?d+0.5:d; if (feet[first].down) liftFoot(feet[first]);
     }
-    st.ph=(st.ph+dt*f)%1;
+    /* a change of direction leaves a foot far behind: hurry the next step instead of doing the splits */
+    var far=0; feet.forEach(function(o){ if (o.down){ home(av,st,o,t1,st.hip); far=Math.max(far,Math.hypot(t1.x-o.x,t1.z-o.z)); } });
+    st.ph=(st.ph+dt*f*(1+6*clamp((far/legs-0.67)/0.2,0,1)))%1;
     feet.forEach(function(o,i){
       var p=footPhase(st.ph+i*0.5,d);
       if (p.down){
@@ -146,7 +148,8 @@ function legsOnGround(av,st,io,dt,speed){
 /* Where a foot in the air will come down: under the hip as it will be then, and a bit ahead. */
 function aimFoot(av,st,io,o,left,stay){
   home(av,st,o,t1,st.hip); var on=left+stay*(st.backing?0.5:mix(0.46,0.36,clamp(Math.hypot(st.vx,st.vz)/5,0,1)));
-  t1.x+=st.vx*on; t1.z+=st.vz*on; t1.y=floorAt(io,t1.x,t1.z,av.group.position.y); t1.w=st.hip+toeOut(st,o);
+  var ahead=Math.hypot(st.vx,st.vz)*stay*0.5+0.12, dx=st.vx*(on-left), dz=st.vz*(on-left), l=Math.hypot(dx,dz)/ahead; if (l>1){ dx/=l; dz/=l; }
+  t1.x+=st.vx*left+dx; t1.z+=st.vz*left+dz; t1.y=floorAt(io,t1.x,t1.z,av.group.position.y); t1.w=st.hip+toeOut(st,o);
   o.tx=t1.x; o.ty=t1.y; o.tz=t1.z; o.tyaw=t1.w;
 }
 var ball=v3();
@@ -170,6 +173,7 @@ function footPlace(av,st,o,speed,dt){
   /* the heel comes up around the ball of the foot, not around the ankle */
   euler(q2,Math.max(0,pitch),ry,0); ball.copy(k.at.toeL); ball.x=0; ball.y=-k.ankle; t2.copy(ball).applyQuaternion(euler(q1,0,ry,0)); t3.copy(ball).applyQuaternion(q2);
   t2.set(dx*c-dz*s+t2.x-t3.x,y-pos.y+k.ankle+t2.y-t3.y,dx*s+dz*c+t2.z-t3.z);
+  if (!o.down){ var r=Math.hypot(t2.x,t2.z), most=0.56*(k.thigh+k.shin)/0.888; if (r>most){ var keep=(most+0.14*(1-Math.exp(-(r-most)/0.14)))/r; t2.x*=keep; t2.z*=keep; } }      /* nor does one in the air stray */
   var now=(o.down?"d":"u")+(o.own?"o":""); t3.copy(o.out).addScaledVector(o.vel,dt);        /* where it was heading: a change of mind is eased in */
   if (o.was&&o.was!==now) o.ex.add(t3.sub(t2)); else o.vel.copy(t2).sub(o.out).divideScalar(dt);
   o.was=now; o.out.copy(t2);
@@ -362,7 +366,7 @@ export function moveFighter(av,dt,io){
     var flat=(goal.x-t1.x)*(goal.x-t1.x)+(goal.z-t1.z)*(goal.z-t1.z), most=(k.thigh+k.shin)*0.992, h=Math.sqrt(Math.max(0.02,most*most-flat));
     need=Math.max(need,(t1.y-goal.y-h)*part);
   });
-  st.drop=mix(st.drop,clamp(need,0,0.22),near(need>st.drop?22:9,dt)); pelvisP.y-=st.drop;
+  st.drop=mix(st.drop,clamp(need,0,0.13),near(need>st.drop?22:9,dt)); pelvisP.y-=st.drop;
 
   /* chest: square to the aim, right shoulder a little back behind a long gun */
   for (i=0;i<2;i++) [st.flinch[i],st.flinchV[i]]=spring(st.flinch[i],st.flinchV[i],0,15,dt);

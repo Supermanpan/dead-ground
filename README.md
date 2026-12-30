@@ -72,3 +72,10 @@ Under Play on the menu, host a game, copy the invite link, send it to friends. T
 ## Relay server
 
 Some networks block direct connections, and the game then needs a relay (TURN) server. By default it uses a shared public login. To use your own, set `VITE_TURN_USERNAME` and `VITE_TURN_CREDENTIAL` in Vercel (Preview and Production) and redeploy. `VITE_TURN_URLS` is only needed if your provider is not Metered. These values end up in the page, so use a login made for this game.
+
+## Characters
+
+The soldier and the terrorist share one skeleton (`src/render/fighters.js`) and one way of moving (`src/render/motion.js`, `src/render/gait.ts`): feet lock to the ground, hips and chest turn separately, arms follow the gun.
+`tools/players/fighter.py` turns a model into such a body. In Free For All the host draws a character for everyone at the start of each match.
+
+Terrorist: ["Cs2 Terrorist"](https://sketchfab.com/3d-models/cs2-terrorist-819cae24597f467aa975b05ee5528fd0) by Toast, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), changed for this game.
