@@ -205,6 +205,11 @@ test('Mirage plays in both match modes: you stand on its floor, its walls stop y
   await page.locator('#startbtn').click();
   await expect.poll(async () => (await hooks(page)).locked, slow).toBe(true);
   await expect.poll(() => page.evaluate(([x, z]) => (window as any).__deadGround.test.bottom(x, z), [at(800), at(1240)]), slow).toBeGreaterThan(3); // loaded
+  // across the top of the big container by the T side's way to the apartments: nothing you cannot see holds you
+  await page.evaluate(([x, z]) => (window as any).__deadGround.test.teleport(x, z, 4.5, Math.PI / 2), [at(1205), at(248)]);
+  await page.keyboard.down('w');
+  await expect.poll(async () => (await hooks(page)).player.x, slow).toBeLessThan(at(1150));
+  await page.keyboard.up('w');
   // out of mid and up the connector
   await page.evaluate(([x, z]) => (window as any).__deadGround.test.teleport(x, z, 2, Math.PI), [at(732), at(740)]);
   expect((await hooks(page)).player.y).toBeLessThan(2.6);
@@ -225,6 +230,15 @@ test('Mirage plays in both match modes: you stand on its floor, its walls stop y
   await expect.poll(async () => (await hooks(page)).ffa.df.phase, slow).toBe('planted');
   await page.keyboard.up('e');
   expect((await hooks(page)).ffa.df.bomb.site).toBe('B');
+});
+
+test('the golden monkey sits on the altar of Jungle Temple, and bullets hit it', async ({ page }) => {
+  await open(page);
+  await page.evaluate(() => (window as any).__deadGround.test.arena('ffa', 'temple'));
+  await expect.poll(() => page.evaluate(() => (window as any).__deadGround.test.models().includes('vidol')), slow).toBe(true);
+  // at its belly from three metres off, and just over its head beside the finger
+  await expect.poll(() => page.evaluate(() => (window as any).__deadGround.test.ray({ x: -22.5, y: 4.4, z: -16.7 }, { x: 0, y: 0, z: -1 })?.t ?? 99), slow).toBeLessThan(3);
+  expect(await page.evaluate(() => (window as any).__deadGround.test.ray({ x: -22.5, y: 5.35, z: -16.7 }, { x: 0, y: 0, z: -1 })?.t ?? 99)).toBeGreaterThan(3.3);
 });
 
 test('a host can change mode and map in the lobby, and the guest follows', async ({ page }) => {

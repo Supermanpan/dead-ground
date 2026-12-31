@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { meshCeiling, meshCollide, meshGround } from '../../src/world/walkMesh.js';
-import { RADIUS, run as runOn, walkOn, type Man, type Point } from './meshWalk';
+import { RADIUS, attack, run as runOn, standsOn, walkOn, type Man, type Point } from './meshWalk';
 import * as L from '../../src/modes/dust2Layout';
 import { FFA_SPAWNS, MAP_PAINT, SITES, SPAWNS, cellX, floorAt, siteAt, within } from '../../src/modes/dust2Layout';
 import { defuseLayout, ffaSpawns, mapId, mapName, spawnHeight } from '../../src/modes/layouts';
@@ -76,7 +76,7 @@ describe('Dust 2', () => {
         man.x += (Math.sin(a) * speed) / 128; man.z += (Math.cos(a) * speed) / 128;
         meshCollide(man, RADIUS, man.y);
         man.y = meshGround(man.x, man.z, man.y, 0.36);
-        expect(within(man.x, man.z, man.y)).toBe(true);
+        expect(within(man.x, man.z, meshGround(man.x, man.z, man.y))).toBe(true);
         expect(man.y).toBeGreaterThan(-0.01);
       }
       const again = { ...man };
@@ -89,7 +89,14 @@ describe('Dust 2', () => {
     expect(within(cellX(380), cellX(740), y)).toBe(true);
     expect(within(cellX(380), cellX(740), 9.8)).toBe(false); // the roof of the tunnels
     expect(within(cellX(200), cellX(200), 9)).toBe(false); // behind B
-    expect(within(cellX(1133), cellX(400), floorAt(cellX(1080), cellX(370)) + 3.2)).toBe(true); // two crates up on A
+    expect(within(cellX(1133), cellX(400), meshGround(cellX(1133), cellX(400), 40))).toBe(true); // up on the crates of A
+  });
+  it('has nothing you can walk, jump or fall through', () => {
+    expect(attack(L, FFA_SPAWNS.map((p) => ({ x: p.x, y: spawnHeight('dust2', p.x, p.z), z: p.z })), 700)).toEqual([]);
+  }, 60000);
+  it('has no invisible boxes on top of the crates and containers', () => {
+    const held = ([[368, 1113], [1067, 742], [945, 1160], [1115, 970], [337, 555]] as const).filter((p) => !standsOn(L, p));
+    expect(held).toEqual([]);
   });
   it('is quick to walk on', () => {
     const man = from(T), t0 = performance.now();

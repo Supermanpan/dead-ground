@@ -36,6 +36,11 @@ export function useShotWorld(group){
   if (!trees.has(key)) trees.set(key,buildTree(group?[group]:S.cityObjects));
   return active=trees.get(key);
 }
+/* Something was added to a map after it was built. */
+export function rebuildShotWorld(group){
+  var old=trees.get(group); if (!old) return;
+  trees.delete(group); var on=active, now=useShotWorld(group); if (on!==old) active=on; else active=now;
+}
 /* First solid surface along a ray: {t, nx, ny, nz, mover} or null. Doors and barricades move, so they stay boxes. */
 export function solidRay(o,d,far,overSandbags){
   var best=null, reach=far===undefined?140:far;

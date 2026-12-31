@@ -11,3 +11,10 @@ export function readTriangles(file) {
   }
   return new Float32Array(out);
 }
+
+/** The name of the material on each of those triangles. */
+export function readSurfaces(file) {
+  const doc = JSON.parse(file.subarray(20, 20 + file.readUInt32LE(12)).toString()), out = [];
+  for (const mesh of doc.meshes) for (const p of mesh.primitives) for (let i = 0; i < doc.accessors[p.indices].count / 3; i++) out.push(doc.materials[p.material].name);
+  return out;
+}

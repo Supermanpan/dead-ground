@@ -7,7 +7,9 @@ import { S } from "../core/state.js";
 import { canvasTex, glowSprite } from "../render/textures.js";
 import { scene } from "../render/renderer.js";
 import { foliage, surface, water } from "../render/surfaces.js";
-import { addModel } from "../render/models.js";
+import { addModel, loadModels, rawModel } from "../render/models.js";
+import { rebuildShotWorld } from "../world/shotWorld.js";
+import { gunShine } from "../render/guns.js";
 import { crown as leaves, fern, tuft } from "./plants.js";
 import * as L from "./templeLayout";
 
@@ -105,14 +107,13 @@ export function buildTemple(){
   /* ---- stone cover, the altar and the idol ---- */
   L.STONES.forEach(function(s){ about("stone",s[0],s[1],s[2],s[3],0,s[4],3,true); });
   about("slab",33,26,3.8,3.8,1.2,1.24);
-  /* a little seated figure with a headdress */
+  /* a golden temple monkey with an opinion about visitors (tools/monkey made it) */
   var idol=new THREE.Group(); idol.position.set(13.5,1.55,19.3); plan.add(idol);
-  if (addModel("vidol",idol,1.05)) idol.traverse(function(o){ if (o.isMesh){ o.material=o.material.clone(); o.material.emissive.setHex(0x8a6a30); } });
-  else {
-    [[0.5,0.16,0.4,0],[0.36,0.3,0.28,0.16],[0.44,0.28,0.34,0.46],[0.62,0.1,0.2,0.74],[0.5,0.1,0.18,0.84],[0.34,0.1,0.16,0.94]].forEach(function(b){
-      about("gold",13.5,19.3,b[0],b[2],1.55+b[3],1.55+b[3]+b[1]); });
-    [-0.1,0.1].forEach(function(x){ about("flame",13.5+x,19.48,0.07,0.03,2.13,2.19); });
-  }
+  var seat=function(){
+    addModel("vidol",idol,1.25);
+    idol.traverse(function(o){ if (!o.isMesh) return; var m=o.material=o.material.clone(); m.envMap=gunShine; m.envMapIntensity=1.5; m.metalness=0.72; m.emissive.setHex(0x8f7f66); m.emissiveMap=m.map; });
+  };
+  if (rawModel("vidol")) seat(); else loadModels("maps").then(function(){ seat(); rebuildShotWorld(built.group); });     /* it may still be on its way */
   L.ROCKS.forEach(function(r){
     var y=L.planFloor(r[0],r[1]), g=new THREE.DodecahedronGeometry(r[2],1), p=g.attributes.position;
     for (var i=0;i<p.count;i++){

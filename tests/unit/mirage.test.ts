@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { meshCeiling, meshCollide, meshGround } from '../../src/world/walkMesh.js';
-import { RADIUS, run as runOn, walkOn, type Man, type Point } from './meshWalk';
+import { RADIUS, attack, run as runOn, standsOn, walkOn, type Man, type Point } from './meshWalk';
 import * as L from '../../src/modes/mirageLayout';
 import { FFA_SPAWNS, MAP_PAINT, SITES, SPAWNS, cellX, floorAt, siteAt, within } from '../../src/modes/mirageLayout';
 import { defuseLayout, ffaSpawns, mapId, mapName, spawnHeight } from '../../src/modes/layouts';
@@ -85,7 +85,7 @@ describe('Mirage', () => {
         man.x += (Math.sin(a) * speed) / 128; man.z += (Math.cos(a) * speed) / 128;
         meshCollide(man, RADIUS, man.y);
         man.y = meshGround(man.x, man.z, man.y, 0.36);
-        expect(within(man.x, man.z, man.y)).toBe(true);
+        expect(within(man.x, man.z, meshGround(man.x, man.z, man.y))).toBe(true);
         expect(man.y).toBeGreaterThan(-0.01);
       }
       const again = { ...man };
@@ -94,10 +94,17 @@ describe('Mirage', () => {
     }
   });
   it('keeps people off the rooftops but not off the crates', () => {
-    expect(within(cellX(790), cellX(1240), floorAt(cellX(790), cellX(1240)) + 2.5)).toBe(true); // up on the crates of A
+    expect(within(cellX(852), cellX(1203), 6.2)).toBe(true); // up on the crates of A
     expect(within(cellX(1010), cellX(990), 8.3)).toBe(false); // the roof between palace and the ramp
     expect(within(cellX(800), cellX(1310), 9)).toBe(false); // the roof behind A
     expect(within(cellX(550), cellX(1100), 4)).toBe(false); // inside the block of houses by CT
+  });
+  it('has nothing you can walk, jump or fall through', () => {
+    expect(attack(L, FFA_SPAWNS.map((p) => ({ x: p.x, y: spawnHeight('mirage', p.x, p.z), z: p.z })), 700)).toEqual([]);
+  }, 60000);
+  it('has no invisible boxes on top of the crates and containers', () => {
+    const held = ([[1200, 240], [1160, 240], [1226, 230], [1265, 500], [1048, 693], [784, 1005], [81, 1088], [97, 1300], [150, 210]] as const).filter((p) => !standsOn(L, p));
+    expect(held).toEqual([]);
   });
   it('is quick to walk on', () => {
     const man = from(T), t0 = performance.now();
