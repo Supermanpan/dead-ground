@@ -1,17 +1,17 @@
 /* The gun stand at the mouth of the alley. It faces the middle of the map, lit up, with the
    shopkeeper behind the counter. Every gun in Zombie Survival is sold here. */
 import * as THREE from "three";
-import { S } from "../core/state.js";
 import { gunIndex } from "../game/arsenal";
 import { MAT, addObstacle, box, cyl, mesh, scene } from "../render/renderer.js";
 import { canvasTex, glowSprite } from "../render/textures.js";
-import { gunParts, makeBody, reach, weldStatic } from "../render/bodies.js";
+import { gunParts, makeBody, weldStatic } from "../render/bodies.js";
 import { openGunShop } from "../ui/shop.js";
 import { addInteract } from "./zones.js";
 import { LANDMARKS } from "./services.js";
 
 export var STAND={x:-47.4,z:2.7};
-var keeper=null, V=THREE.Vector3;
+/* who stands behind the counter: keeper.js moves them */
+export var keeper=null;
 
 function std(o){ return new THREE.MeshStandardMaterial(Object.assign({roughness:0.8},o)); }
 function planks(){
@@ -86,11 +86,9 @@ export function gunStand(sx,sz){
 
   weldStatic(g);                                           /* a handful of draw calls instead of hundreds */
 
-  /* the shopkeeper leans on the counter and watches whoever comes near */
+  /* the shopkeeper leans on the counter and watches whoever comes near (see keeper.js) */
   keeper=makeBody("mercenary",std({color:0x5a2a20}));
   keeper.group.position.set(0,0.1,0.32); g.add(keeper.group);
-  reach(keeper.armL,new V(-0.34,0.06,0.46),new V(-0.7,-0.5,-0.4),new V(0,0.2,1));
-  reach(keeper.armR,new V(0.34,0.06,0.46),new V(0.7,-0.5,-0.4),new V(0,0.2,1));
   keeper.hips.rotation.x=0.1;
   keeper.group.traverse(function(o){ o.castShadow=false; }); keeper.noShadow=true;
 
@@ -106,10 +104,3 @@ export function gunStand(sx,sz){
 }
 /** The stand of the map that is being played. */
 export function useStand(s){ STAND=s; keeper=s.keeper; }
-export function keeperTick(dt){
-  if (!keeper) return;
-  var dx=S.player.pos.x-STAND.x, dz=S.player.pos.z-STAND.z, near=dx>0&&Math.hypot(dx,dz)<16;
-  var want=near?Math.max(-1,Math.min(1,Math.atan2(-dz,dx))):Math.sin(S.perfNow*0.4)*0.5;
-  keeper.headG.rotation.y+=(want-keeper.headG.rotation.y)*Math.min(1,dt*5);
-  keeper.hips.scale.y=1+Math.sin(S.perfNow*1.7)*0.005;
-}

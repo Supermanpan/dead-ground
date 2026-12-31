@@ -1,3 +1,4 @@
+import { keeperShot } from "../world/keeper.js";
 import { mayFire } from "./fireBudget";
 import { placedBell } from "../audio/bell.js";
 import { squadLevel } from "../game/leveling.js";
@@ -625,7 +626,8 @@ function markWall(from,to){
 export function netApplyFx(fx){
   if (!S.G) return;
   var d=Math.hypot(S.player.pos.x-(fx.x||0),S.player.pos.z-(fx.z||0));
-  if (fx.kind==="tracer"){
+  if (fx.kind==="keeper") keeperShot(fx.to[0],fx.to[1],fx.to[2]);
+  else if (fx.kind==="tracer"){
     var from=new THREE.Vector3(fx.from[0],fx.from[1],fx.from[2]), av=NET.avatars[fx.by], tip;
     if (av&&av.group.visible){                 /* out of the barrel you see in their hands */
       tip=av.flash.getWorldPosition(new THREE.Vector3());

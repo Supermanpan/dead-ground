@@ -1,3 +1,4 @@
+import { keeperState, keeperTick } from "../world/keeper.js";
 import { beltState } from "../render/ammoBelt.js";
 import { bloodCount, bloodHit, bloodOnScreen, updateBlood } from "../render/blood.js";
 import { tagPlayer } from "../entities/player.js";
@@ -165,7 +166,7 @@ window.__deadGround.test={
   pose:function(av,pitch,k){ settleFighter(av,{weapon:av.motion.weapon,take:holdGun,pitch:pitch,reload:k===undefined?-1:k},0.6); },
   /* stops a reload this far through (0 to 1) */
   reloadAt:function(k){ S.G.reloadDur=1e4; S.G.reloadT=1e4*(1-k); },
-  screenBlood:bloodOnScreen, belt:beltState, ammo:function(i,n){ S.G.ammo[i]=n; }, bloodCount:bloodCount, blood:updateBlood, tag:function(k){ if (k) tagPlayer(k); return S.player.tag; },
+  screenBlood:bloodOnScreen, keeper:keeperState, keeperWait:function(s){ for (;s>0;s-=0.05) keeperTick(0.05); }, belt:beltState, ammo:function(i,n){ S.G.ammo[i]=n; }, bloodCount:bloodCount, blood:updateBlood, tag:function(k){ if (k) tagPlayer(k); return S.player.tag; },
   /* a bullet into somebody's chest or head, flying along x, z */
   hitBy:function(av,x,z,power,head){ var p=av.group.position, d=new THREE.Vector3(x,0,z).normalize(); flinchFighter(av,x,z,power,head); bloodHit(new THREE.Vector3(p.x-d.x*0.14,p.y+(head?1.62:1.25),p.z-d.z*0.14),d,head); },
   attach:function(i,mask){ S.G.stats["att"+i]=mask; },

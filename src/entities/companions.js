@@ -56,7 +56,7 @@ export function turretTracerColor(st){
 /* sticky nearest-target pick: finish the current zombie if it is still
    alive, in range and visible; otherwise nearest visible of the closest 10 */
 /* Chest if it can be seen, else the head. 0 when a wall is in the way of both. */
-function aimHeight(z,ox,oy,oz){
+export function aimHeight(z,ox,oy,oz){
   var s=z.mesh.group.scale.x, low=z.type==="crawler"?0.4:1;
   if (!wallBetween(ox,oy,oz,z.pos.x,z.pos.y+1.25*s*low,z.pos.z,true)) return 1.25*s*low;
   if (!wallBetween(ox,oy,oz,z.pos.x,z.pos.y+1.65*s*low,z.pos.z,true)) return 1.65*s*low;

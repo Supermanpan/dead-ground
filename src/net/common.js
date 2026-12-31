@@ -16,8 +16,11 @@ export function netIsCoop(){ return NET.mode!=="solo"; }
 export function netPlayerCount(){
   return Math.max(1,Object.keys(NET.players).length);
 }
+/* Kills by the shopkeeper count for nobody. */
+export var KEEPER="keeper";
 export function netPlayerName(id){
   if (!id||id===NET.myId) return NET.myName||"You";
+  if (id===KEEPER) return "Shopkeeper";
   var pl=NET.players[id];
   return pl?pl.name:"Teammate";
 }
@@ -114,6 +117,7 @@ export function netHurtAllInRadius(x,y,z,R,dmg,falloff,causerId){
   });
 }
 export function netCreditKill(ownerId){
+  if (ownerId===KEEPER) return;
   var pl=ownerId?NET.players[ownerId]:null;
   if (pl) pl.kills=(pl.kills||0)+1;
   else if (NET.players[NET.myId]) NET.players[NET.myId].kills++;

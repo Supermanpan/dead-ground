@@ -38,7 +38,7 @@ import { spawnPickup } from "../game/pickups.js";
 import { showHitmarker, showKillPop, spawnDmgNumber, updateHUD, updateWeaponUI } from "../ui/hud.js";
 import { gainXP } from "../game/leveling.js";
 import { feedItem, launchGrenade, meleeSwing, onBossKilled, onNestZombieKilled } from "../game/meta.js";
-import { NET, netBroadcastShotFx, netCreditKill, netFx, netHurtAllInRadius, netPlayerName, netRewardGuests, netSend, netSendTo } from "../net/common.js";
+import { KEEPER, NET, netBroadcastShotFx, netCreditKill, netFx, netHurtAllInRadius, netPlayerName, netRewardGuests, netSend, netSendTo } from "../net/common.js";
 
 var _right=new THREE.Vector3(), _upward=new THREE.Vector3();
 export var _origin, _shootDir, _hitPoint, _muzzleWorld;
@@ -462,7 +462,7 @@ export function damageZombie(z,dmg,opts){
   if (z.hp<=0){
     killZombie(z,opts);
     if (opts.companion){
-      S.G.companionKills=(S.G.companionKills||0)+1;
+      if (opts.ownerId!==KEEPER) S.G.companionKills=(S.G.companionKills||0)+1;
       if (S.perfNow-S.lastCompanionPop>3){
         S.lastCompanionPop=S.perfNow;
         showKillPop((opts.source||"Companion")+" kill — XP dropped");

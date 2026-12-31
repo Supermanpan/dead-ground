@@ -1583,3 +1583,33 @@ test('the belt of the Negev feeds with every shot and runs out with the box', as
   await page.evaluate((i) => (window as any).__deadGround.test.ammo(i, 3), n);
   await expect.poll(async () => (await belt()).rounds.filter((r: number[]) => r[2]).length, slow).toBe(3);
 });
+
+test('the shopkeeper draws a shotgun on zombies near the stand, and puts it away after', async ({ page }) => {
+  await squad(page, 'zombies');
+  const keeper = () => page.evaluate(() => (window as any).__deadGround.test.keeper());
+  /* a zombie that far in front of the counter, and that far to the side; it stays where it is */
+  const put = (dx: number, dz: number) => page.evaluate(([x, z]) => {
+    const w = window as any, t = w.__deadGround.test, k = t.keeper();
+    t.calm([]); t.teleport(k.x + 26, k.z, 0, 0);
+    w.z = t.spawn('walker', k.x + x, k.z + z); w.z.pos.set(k.x + x, 0, k.z + z); w.z.speed = 0; w.z.hp = w.z.maxhp = 60;
+  }, [dx, dz]);
+  await put(22, 0); // too far
+  await page.waitForTimeout(6000);
+  expect((await keeper()).armed).toBe(false);
+  await put(-4, 0); // behind the stand
+  await page.waitForTimeout(6000);
+  expect((await keeper()).armed).toBe(false);
+  const mine = await page.evaluate(() => (window as any).__deadGround.net.state().players.map((p: any) => p.kills));
+  await put(8, 2);
+  await expect.poll(async () => (await keeper()).gun, slow).toBe(true);
+  await expect.poll(() => page.evaluate(() => (window as any).z.dead), slow).toBe(true);
+  expect((await keeper()).shots).toBeGreaterThan(1);
+  const seen = await page.evaluate(() => (window as any).sent('fx').filter((m: any) => (m.fx || m).kind === 'keeper').length);
+  expect(seen).toBeGreaterThan(1); // friends see and hear it
+  expect(await page.evaluate(() => (window as any).__deadGround.net.state().players.map((p: any) => p.kills))).toEqual(mine); // nobody is credited
+  const after = (s: number) => page.evaluate((n) => { const t = (window as any).__deadGround.test; t.calm([]); t.keeperWait(n); return t.keeper(); }, s);
+  await after(0.5);
+  expect((await keeper()).draw).toBe(1); // not at once
+  expect((await after(5)).draw).toBe(0);
+  expect((await keeper()).gun).toBe(false);
+});

@@ -12,7 +12,7 @@ import { $, rand } from "../core/utils";
 import { camera, renderer, scene } from "../render/renderer.js";
 import { fireBarrels } from "../world/props.js";
 import { updateInteractables, updateZone } from "../world/zones.js";
-import { keeperTick } from "../world/gunStand.js";
+import { keeperTick } from "../world/keeper.js";
 import { updateBulletHoles } from "../render/bulletHoles.js";
 import { updateBlood } from "../render/blood.js";
 import { bloodPS, sparkPS, spawnParticles, updateArcs, updateAsh, updateDecals, updateParticles, updateTracers } from "../render/particles.js";

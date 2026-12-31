@@ -50,7 +50,7 @@ function local(joint,parentQ,q){ joint.quaternion.copy(q1.copy(parentQ).invert()
 
 /* ---------------------------------------------------------------- how each gun is held */
 var holds={};
-function holdFor(i,parts){
+export function holdFor(i,parts){
   var w=WEAPONS[i], own=matchGun(w.id), kind=own&&own.kind, id=w.id+(parts?parts.butt.toFixed(3):"");
   if (holds[id]) return holds[id];
   if (w.melee||w.gear) return holds[id]={kind:w.melee?"blade":"gear",grip:new V(0,0,0),fore:null};
